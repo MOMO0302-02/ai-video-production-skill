@@ -4,9 +4,9 @@
 
 ---
 
-## 核心特性（v1.4.0）
+## 核心特性（v1.4.1）
 
-- **工具链完全无关**：不管使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI、任意自定义 REST 接口，还是**零 API 的纯网页版工具（可灵/即梦/Midjourney/剪映网页版）**，均按同一套“能力抽象 → 四级选型与量化溢流 → 5 原语适配 → 幂等账本 / 两阶段手工交接”跑通。
+- **工具链完全无关 + 自动探新汰旧**：不管使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI、任意自定义 REST 接口，还是**零 API 的纯网页版工具（可灵/即梦/Midjourney/剪映网页版）**，均按同一套“能力抽象 → 四级选型与实时探新汰旧 → 5 原语适配 → 幂等账本 / 两阶段手工交接”跑通；遇新模型发布、关键参数/计费变化或同价汰旧自动联网查官方文档并在任务末递交更新/删旧补丁。
 - **工业级防翻车工艺**：
   - 70% 首帧 + 30% 单镜 `2–5s` 微动/本地 0 帧硬切/真手机光学还原（禁用人为过锐化，先柔底片再叠锐字）；
   - 扁平星型母图锚定（防多跳色温漂移）、防否定句字面泄露、正版包装 2× 验字防白牌、单 SKU 纯净裁图防克隆、平铺↔对镜镜像手性与纯配乐闭口防对口型；
@@ -53,7 +53,7 @@ python -X utf8 tools/validate_skill.py
 
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
-python -X utf8 tools/build_release.py --version 1.4.0
+python -X utf8 tools/build_release.py --version 1.4.1
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

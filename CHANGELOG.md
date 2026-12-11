@@ -2,6 +2,10 @@
 
 All notable changes to `ai-video-production-skill` are documented in this file.
 
+## [1.4.1] - 2026-12-11
+### Added
+- **「新模型发布 / 关键参数变化 / 同价汰旧」自动联网探新与进化补丁机制**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [references/model-field-guide.md](skill/ai-video-production/references/model-field-guide.md)）：明确手册只沉淀“官方文档不写的实盘暗坑”与已核语法边界，开工查池遇到新模型发布、参数/计费变化、同价汰旧、老模型下线或超 60 天未核验时，自动联网核查官方定价页与 API Schema（拒信无参数软文，老避坑须经 `/probe` 实测才摘除），并在任务末尾附 3 行新增/修改/删旧补丁建议供决策者一键迭代 Skill。
+
 ## [1.4.0] - 2026-12-11
 ### Added
 - **全球全市场本地化无死角**（[references/localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md)）：升级为覆盖中国大陆、欧美澳新、东南亚（TikTok Shop SEA / Shopee / Lazada 六国字形排版、Halal 红线、热带场景、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化规范）与拉美（pt-BR / 拉美西语）的全球市场矩阵。
