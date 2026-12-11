@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0",
+  "video_id": "V01_product_demo_9x16",
+  "output": {
+    "final_mp4": "deliverables/V01_product_demo_9x16/01_final.mp4",
+    "qa_contact_sheet": "deliverables/V01_product_demo_9x16/02_qa_contact_sheet.jpg",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "color_space": "bt709",
+    "pix_fmt": "yuv420p",
+    "crf": 17
+  },
+  "optics_profile": {
+    "mode": "ugc_tier_a_2_0",
+    "apply_before_overlays": true,
+    "disable_artificial_sharpen": true,
+    "neutral_awb_highlight_protect": true,
+    "mtf_soften_radius_px": 0.45,
+    "chroma_420_soften": true,
+    "handheld_micro_shake_px": 3.0,
+    "luma_cmos_grain_sigma": 1.25,
+    "skip_optics_on_web_recordings": true
+  },
+  "segments": [
+    {
+      "seg_id": "SEG_01",
+      "source_type": "ai_clip",
+      "path": "production/V01_product_demo_9x16/clips/V01_unfold_fl2v.mp4",
+      "in_s": 0.1,
+      "dur_s": 2.4,
+      "speed": 1.0,
+      "keep_audio": false,
+      "transition_out": "hard_cut_0f"
+    },
+    {
+      "seg_id": "SEG_02",
+      "source_type": "web_recording",
+      "path": "assets/web_recordings/R01_site_browse_1080x1920.mp4",
+      "in_s": 0.4,
+      "dur_s": 3.2,
+      "speed": 0.95,
+      "keep_audio": false,
+      "transition_in": "blend_4f_dark_to_light"
+    }
+  ],
+  "overlays": [
+    {
+      "id": "CAP_01",
+      "t0": 0.0,
+      "t1": 2.3,
+      "style": "bold_callout_badge",
+      "font_size_px": 64,
+      "full_line_backing": true,
+      "max_width_px": 868,
+      "auto_wrap": true,
+      "text": "Folds completely flat in 1 second",
+      "safe_zone_anchor": "upper_center",
+      "y_px": 260
+    },
+    {
+      "id": "CTA_END",
+      "enabled": false,
+      "t0": 3.8,
+      "t1": 5.6,
+      "style": "dual_layer_cta_card",
+      "headline": "example.com",
+      "button_text": "Explore Now >",
+      "safe_zone_anchor": "lower_safe",
+      "y_px": 1340
+    }
+  ],
+  "audio_mix": {
+    "sample_rate": 48000,
+    "channels": 2,
+    "target_rms_dbfs": -16.0,
+    "true_peak_ceiling_dbtp": -2.0,
+    "vo_path": "production/V01_product_demo_9x16/audio/vo_main_tight.wav",
+    "vo_highpass_hz": 80,
+    "vo_consonant_safe_trim": true,
+    "bgm_path": "production/V01_product_demo_9x16/audio/bgm_lofi.mp3",
+    "bgm_start_s": 4.0,
+    "bgm_duck_db_under_vo": -6.0,
+    "bgm_duck_attack_alpha": 0.65,
+    "bgm_duck_release_alpha": 0.14,
+    "bgm_intro_duck_until_s": null,
+    "room_tone_dbfs": -52.0,
+    "foley_inserts": [
+      {
+        "at_s": 0.65,
+        "path": "assets/sfx/metal_hinge_click_cc0.wav",
+        "gain_db": -8.0
+      }
+    ],
+    "soft_tap_times_s": [3.4],
+    "whisper_phantom_speech_checked": false
+  },
+  "qa_contact_sheet": {
+    "ref_images": [
+      "assets/refs/SKU_01/03_folded_flat.jpg",
+      "assets/refs/SKU_01/02_open_angle.jpg"
+    ],
+    "sample_action_timestamps_s": [0.3, 0.9, 1.5, 2.1, 3.0, 4.2]
+  }
+}

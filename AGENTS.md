@@ -1,0 +1,54 @@
+# ai-video-production-skill 项目维护总规（AGENTS.md）
+
+> **新对话接棒必读入口**：
+> 1. 本文件 `AGENTS.md`（项目定位、唯一真源边界、维护红线与发版纪律）
+> 2. [README.md](README.md)（架构总览与快速命令）
+> 3. [CHANGELOG.md](CHANGELOG.md)（历史版本演进与打磨背景）
+> 4. [skill/ai-video-production/SKILL.md](skill/ai-video-production/SKILL.md)（Skill 总控正文）
+
+---
+
+## 一、项目定位与唯一真源边界
+
+- **项目使命**：独立研发、评估与发行通用、供应商无关的电商 AI 视频生产 Skill —— **`ai-video-production`**。
+- **物理隔离原则**：
+  - `skill/ai-video-production/` 是**唯一可分发真源**，只放使用者实际需要的 `SKILL.md`、`references/`、`assets/`（以及未来经批准新增的 `scripts/`）。
+  - 评估题集（`evals/`）、项目自检与打包脚本（`tools/`）、发行压缩包（`dist/`）及本仓库运维文档（`README.md` / `AGENTS.md` / `CHANGELOG.md`）**严禁放进 `skill/ai-video-production/` 内部**。
+
+---
+
+## 二、6 条维护硬红线（改 Skill 前必读）
+
+1. **零业务绑定与零密钥泄露**：
+   - `skill/ai-video-production/` 内**严禁出现**特定公司/店铺名、专属商品黑名单、归因参数、内部文档 ID、本机绝对路径或明文 API Key/Token/密码；所有接口凭据仅引用环境变量名。
+2. **保持主控 `SKILL.md` 精简 + 按需挂载（防语法串味）**：
+   - `SKILL.md` 目标保持 **`<= 200` 行**（硬上限 `500` 行）；具体垂类、模型语法、本地化规则与技术阈值一律放入 `references/` 独立按需手册，并在 `SKILL.md` 导航表写明触发加载条件。
+3. **宁缺毋滥，拒绝凭空编造**：
+   - 未经官方文档核对或真实 3 镜沙盒验证的模型能力/参数，一律标注 `[待3镜沙盒自测]`；每次更新模型手册同步刷新 `last_verified` 日期（超 60 天提醒复核）。
+4. **模板预执行状态卫生**：
+   - `assets/templates/*.template.json` 中凡涉及“需运行核验才能确认”的字段（`live_status`、`watermark_free`、`compliance_check.*`、`whisper_phantom_speech_checked` 等）必须默认保持 `"PENDING_..."` 或 `false`，绝不预设 `true` 诱发假通过；
+   - `provider_config.template.json` 的 `capability_bindings` 严禁包含未在 `providers` 声明的悬空前缀；
+   - 所有示例 Prompt 严禁包含 5 类 AI 假光毒词与变形诱导词（**含否定式如 `zero morphing`**）。
+5. **每次修改必须过自动化校验**：
+   - 任何涉及 `skill/ai-video-production/` 的改动完成后，提交或打包前**必须运行**：
+     ```powershell
+     python -X utf8 tools/validate_skill.py
+     ```
+   - 必须 0 错误通过（Frontmatter 规范、全部 Markdown 相对链接可达、全部 JSON 合法、预执行卫生、Provider 引用完整性、零业务词与零密钥泄露）。
+6. **统一通过发版脚本打包**：
+   - 严禁手动右键压缩。统一执行：
+     ```powershell
+     python -X utf8 tools/build_release.py --version <X.Y.Z>
+     ```
+   - 同步更新 `CHANGELOG.md`，并在有结构性改动时对照 `evals/evals.json` 跑增量回归评估。
+
+---
+
+## 三、目录约定速查
+
+- `skill/ai-video-production/SKILL.md`：总控入口与导航
+- `skill/ai-video-production/references/`：10 份按需手册（工作流、能力路由、API 适配、真实感与物理、题材矩阵、电商 4 大垂类与转化混剪、国内与多语本地化、10 大模型与开源栈避坑、6 模式与 JSON 规范、QA 与录屏母带）
+- `skill/ai-video-production/assets/`：标准模板（三层 JSON 契约、自定义 API 配置、合规表、零 API 手工单、3 镜探雷日志）
+- `evals/`：27 项加严断言回归集及 `runs/` 历史评估基准
+- `tools/`：零依赖校验器 `validate_skill.py` 与发版脚本 `build_release.py`
+- `dist/`：打包生成的 `.zip` 与 `.skill` 成品

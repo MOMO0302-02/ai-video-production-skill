@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "video_id": "V01_product_demo_9x16",
+  "archetype_or_format": "ugc-ecom-9x16",
+  "aspect_ratio": "9:16",
+  "target_resolution": "1080x1920",
+  "target_fps": 30,
+  "target_duration_s": 18.0,
+  "audio_mode": "vo_plus_bgm",
+  "primary_goal": "Demonstrate one-hand folding mechanism and drive search/click to landing page",
+  "featured_items": ["SKU_01"],
+  "lighting_anchor": {
+    "style_track": "ugc_real_phone",
+    "environment": "5600K cool overhead bedroom/desk LED, natural shadows, lived-in clutter",
+    "anchor_keyframe_id": "K01_closed_hero"
+  },
+  "voiceover": {
+    "enabled": true,
+    "capability": "audio.tts",
+    "provider": "auto",
+    "model": "elevenlabs_v4",
+    "voice_id": "locked_series_voice_01",
+    "script": "Stop carrying chunky desk stands that snap in your bag. Watch this hinge fold completely flat in one move...",
+    "char_count": 112,
+    "est_cost": 0.03
+  },
+  "bgm": {
+    "enabled": true,
+    "capability": "audio.bgm_sfx",
+    "provider": "auto",
+    "model": "suno_v6_instrumental_or_cc0",
+    "style": "clean lo-fi chill beat, 102 BPM, instrumental only, warm subtle groove",
+    "negative_tags": "vocals, singing, harsh distortion, cheesy corporate jingle",
+    "est_cost": 0.06
+  },
+  "keyframes": [
+    {
+      "id": "K01_closed_hero",
+      "role": "anchor_and_first_frame",
+      "capability": "image.realism_reflock",
+      "preferred_model": "auto_from_provider_config",
+      "fallback_models": ["nano_banana_3", "seedream_4_5"],
+      "resolution": "1K",
+      "refs": ["assets/refs/SKU_01/03_folded_flat.jpg", "assets/refs/SKU_01/04_retail_box.jpg"],
+      "prompt": "Raw unedited iPhone smartphone snapshot, 45-degree handheld POV over a lived-in oak study desk. A matte slate anodized aluminum folding stand lies 100% CLOSED and completely flat into two parallel vertical bars next to its matte white retail box with crisp black 'BRAND' text; a casual human right hand hovers 6cm above the hinge ready to lift it, natural visible skin texture. Everyday notebook edge and USB cable in soft background. Flat 5600K cool indoor overhead LED light with real hard shadow beneath the stand, strong dark contact shadows directly under stand and box, soft natural ambient occlusion in contact crevices, subtle environmental color bounce onto aluminum edges, seamless optical integration, zero cutout outlines, zero glowing halos, clean surface free of overlaid text or watermarks.",
+      "gate1_static_check": "Confirm stand is 100% CLOSED flat, single circular rivet visible, retail box 'BRAND' text legible at 2x zoom, hand positioned 5-8cm away, cool 5600K lighting with no warm AI glow.",
+      "est_cost": 0.0
+    },
+    {
+      "id": "K01_open_last",
+      "role": "last_frame_for_fl2v",
+      "capability": "image.realism_reflock",
+      "preferred_model": "auto_from_provider_config",
+      "fallback_models": ["nano_banana_3", "seedream_4_5"],
+      "resolution": "1K",
+      "refs": ["@keyframe:K01_closed_hero", "assets/refs/SKU_01/02_open_angle.jpg"],
+      "prompt": "Raw unedited iPhone smartphone snapshot from the exact same 45-degree desk camera position and exact same 5600K cool indoor lighting as image 1. Keeping the exact same oak desk, retail box, notebook, and USB cable unchanged, the right hand now holds the matte slate aluminum stand unfolded upright into its open working triangle with the single circular pivot rivet intact and dark grey silicone pads facing up. Strong dark contact shadow under the stand base, seamless optical integration, zero cutout outlines, zero extra struts or phantom hinges.",
+      "gate1_static_check": "Confirm identical desk/lighting/box to K01_closed_hero, exact same hinge rivet topology, natural fingers gripping stand, zero extra phantom struts.",
+      "est_cost": 0.0
+    }
+  ],
+  "videos": [
+    {
+      "id": "V01_unfold_fl2v",
+      "stage_role": "Hook + mechanical proof",
+      "capability": "video.fl2v_physics",
+      "preferred_model": "auto_from_provider_config",
+      "fallback_models": ["kling_4_0", "seedance_2_mini", "minimax_h3_i2v"],
+      "resolution": "720p",
+      "duration_s": 4,
+      "first_frame": "K01_closed_hero",
+      "last_frame": "K01_open_last",
+      "generate_audio": false,
+      "unidirectional_action": true,
+      "prompt": "Continuous single take, uninterrupted real-time shot, zero cuts, zero dissolves, zero transitions. Keeping the exact same oak desk, retail box, and matte slate aluminum stand from the first frame unchanged: 0-2s the right hand smoothly lifts and unfolds the two parallel hinge arms outward around the single circular pivot rivet into the open working stand; 2-4s the hand settles the stand firmly grounded on the desk with subtle natural handheld camera micro-breathing and settles static. STRICT GEOMETRY LOCK: single circular pivot rivet only, ZERO extra upper hinge, ZERO phantom struts, ZERO rubber-like bending of rigid aluminum bars. Natural 5600K indoor lighting.",
+      "fallback_prompt": "Continuous single take, uninterrupted real-time handheld desk shot. 0-2s: right hand smoothly lifts and unfolds the matte slate folding aluminum stand from completely flat into its upright open stance while keeping the single silver pivot rivet rigid and straight. 2-4s: stand rests firmly grounded on the oak desk with steady contact shadow. Camera settles static with rigid continuous geometry and locked perspective, zero cuts.",
+      "est_cost": 0.16
+    }
+  ],
+  "web_clips": [
+    {
+      "id": "W01_site_browse",
+      "src": "assets/web_recordings/R01_site_browse_1080x1920.mp4",
+      "qa_strip": "assets/web_recordings/_qa_frames/R01_qa.jpg",
+      "slices": [
+        {
+          "slice_id": "W01_a",
+          "in_s": 0.4,
+          "dur_s": 3.2,
+          "note": "Smooth scroll to product card + green tap ripple"
+        }
+      ]
+    }
+  ],
+  "budget_summary": {
+    "currency": "USD",
+    "image_est": 0.0,
+    "video_est": 0.16,
+    "audio_est": 0.09,
+    "total_est": 0.25,
+    "cap_limit": 0.35,
+    "approval_status": "PENDING_USER_APPROVAL"
+  },
+  "compliance_check": {
+    "_note": "Keep every flag false until actually verified during Stage 0 / Gate 0; flip to true only with evidence.",
+    "real_product_verified_in_stock": false,
+    "no_fake_ai_web_ui": false,
+    "no_unbranded_white_label_wash": false,
+    "no_hardcoded_fluctuating_price_or_shipping_promise": false,
+    "no_exaggerated_claims_or_fake_personal_test": false,
+    "no_secrets_in_files": false
+  }
+}

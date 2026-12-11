@@ -1,0 +1,76 @@
+# ai-video-production-skill
+
+一个专注**电商与品牌短视频（并以通用底座预留扩展能力）**的独立 Skill 研发仓库。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
+
+---
+
+## 核心特性（v1.3.0）
+
+- **工具链完全无关**：不管使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI、任意自定义 REST 接口，还是**零 API 的纯网页版工具（可灵/即梦/Midjourney/剪映网页版）**，均按同一套“能力抽象 → 5 原语适配 → 幂等账本 / 两阶段手工交接”跑通。
+- **工业级防翻车工艺**：
+  - 70% 首帧 + 30% 单镜微动/本地 0 帧硬切/真手机光学还原（禁用人为过锐化，先柔底片再叠锐字）；
+  - 扁平星型母图锚定（防多跳色温漂移）、防否定句字面泄露、正版包装 2× 验字防白牌；
+  - 6 大机械物理 FL2V 双帧锁 + 5–8cm 起手对准 + Gate 1 机械 6 项表 + 3 抽/2 连败止损；
+  - 局部返修“全片横向 4 项扫表” + 确定性 Layer 1 技术探针 + 无剧透 Layer 2 盲审。
+- **全域电商业务与主流模型全覆盖（v1.2–v1.3）**：
+  - 4 大高难垂直品类专项（服饰 VTON、食品食欲感暖光例外、美妆试色与 Before/After 红线、家居大件尺度防微缩）；
+  - 客单价分层脚本、商详 1:1 & 3:4 **静音主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵、商家实拍丑素材 + AI 混合流；
+  - 国内电商平台（抖音/巨量千川、小红书 3:4、淘宝/天猫、视频号、《广告法》红线）与多语出海防膨胀爆框（含泰语 HarfBuzz 声调渲染与多语 TTS 语种核验）本地化规范；
+  - 10 大图像/视频模型家族避坑（含 Runway Gen-4/Gen-4.5）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / Remotion），未实测项严守 `[待3镜沙盒自测]` 标注。
+- **三层声明式数据契约**：`hero_refs.json`（真实资产锁定）→ `storyboard.json`（DAG 生成与合规/预算门禁）→ `assembly_spec.json`（0 成本本地无限次返修）。
+
+---
+
+## 目录结构
+
+```text
+ai-video-production-skill/
+├── README.md                          # 项目说明（本文件）
+├── AGENTS.md                          # 新开对话接棒总规与维护红线
+├── CHANGELOG.md                       # 版本演进日志
+├── skill/ai-video-production/         # ← 唯一纯净可分发真源
+│   ├── SKILL.md                       # 精简总控入口（按需加载导航）
+│   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
+│   └── assets/                        # 7 份标准 JSON / Markdown 模板
+├── evals/                             # 回归测试集与历次对照评估基准
+│   ├── evals.json                     # 5 场景 45 项加严回归断言
+│   └── runs/                          # iteration-1 / 2 / 3 基准与审阅页
+├── tools/
+│   ├── validate_skill.py              # 零第三方依赖全自动校验器
+│   └── build_release.py               # 一键校验并打出 .zip 与 .skill 发行包
+└── dist/                              # 本地打包输出（默认 gitignore）
+```
+
+---
+
+## 快速命令（PowerShell / 任意 Python 3.10+）
+
+### 1. 运行全自动校验（每次改完 Skill 必跑）
+```powershell
+python -X utf8 tools/validate_skill.py
+```
+
+### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
+```powershell
+python -X utf8 tools/build_release.py --version 1.3.0
+```
+打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
+- 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；
+- 或将 `.skill` 直接导入支持 `.skill` 安装包的客户端。
+
+---
+
+## 回归评估实绩
+
+基于 [evals/evals.json](evals/evals.json) 累计覆盖 **5 类高难实战场景、45 项加严断言**（`fal.ai` 机械带货、零 API 网站宣发矩阵、四坑翻车救援与私有 REST 探雷、国内多平台实拍混剪/静音主图/广告法/投后复盘、英德泰三语出海食品暖光/大件尺度/Runway 规范）：
+- **Iteration 1（Eval 1–3，21 项断言）**：带 Skill `21/21 (100.0%)` vs 无 Skill 基线 `2/21 (9.5%)`（`+90.5%`），并通过隐含声明审计揪出 6 处微瑕疵；
+- **Iteration 2（Eval 1–3 加严至 27 项断言）**：带 Skill `27/27 (100.0%)` vs 无 Skill 基线 `3/27 (11.1%)`（`+88.9%`），6 项针对性打磨全部经 Python 自动化核验 0 违规通过。详见 [evals/runs/iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md)；
+- **Iteration 3（Eval 4–5 新增 18 项专项断言）**：带 Skill `18/18 (100.0%)` vs 无 Skill 基线 `3/18 (16.7%)`（`+83.3%`），覆盖国内电商垂类、实拍混剪、静音商详、三语出海、Runway Gen-4.5 与 LTX-2。详见 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)。
+
+---
+
+## 后续演进路线
+
+1. **电商实战持续沉淀**：遇到新模型版本或新电商细分品类（如宠物活体、3C 拆机、直播切片）时，先通过 `/probe` 与 `/fix` 实测，确认规律后再追加原子条目，杜绝凭空编造规则。
+2. **可选执行脚本扩展**：如后续高频批产需要开箱即用的本地工具，可在充分实测后按需向 `skill/ai-video-production/scripts/` 增补去业务化的通用 CLI（如确定性 QA 探针、A 档 2.0 光学与混音、Playwright 9:16 录屏器）。
+3. **跨赛道插槽扩展**：保持电商为主线的同时，未来如需扩展 16:9 长科普、AI 漫剧或实拍精剪，统一以独立按需手册挂载，绝不破坏主控精简度。

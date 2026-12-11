@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "description": "Provider-agnostic routing and custom API configuration. Secrets must NEVER be written here; reference environment variable names only. In concrete projects, capability_bindings MUST reference only providers declared under 'providers' below (plus 'manual_webui' fallback), and unprobed new APIs stay isolated under 'video.sandbox_probe' until passing /probe.",
+  "active_profile": "auto_discover",
+  "budget_guard": {
+    "require_user_approval_before_paid_run": true,
+    "default_cap_multiplier": 1.2,
+    "max_retries_per_shot": 3,
+    "stop_after_consecutive_same_spot_failures": 2
+  },
+  "capability_bindings": {
+    "image.realism_reflock": ["mcp_pool:nb3", "manual_webui"],
+    "image.dense_text": ["mcp_pool:nb3", "manual_webui"],
+    "image.brand_commercial": ["comfyui:flux_local", "manual_webui"],
+    "video.i2v_workhorse": ["manual_webui"],
+    "video.fl2v_physics": ["manual_webui"],
+    "video.r2v_multiref": ["mcp_pool:omni_1_2", "manual_webui"],
+    "video.sandbox_probe": ["custom_rest_example:default_model"],
+    "audio.tts": ["manual_webui"],
+    "audio.bgm_sfx": ["manual_webui"]
+  },
+  "providers": {
+    "custom_rest_example": {
+      "type": "http_async",
+      "sandbox_probe_only": true,
+      "base_url": "https://api.your-provider.example.com",
+      "auth": {
+        "mode": "bearer_header",
+        "env_var": "YOUR_VIDEO_API_KEY"
+      },
+      "rate_limit": {
+        "min_submit_interval_s": 0.5,
+        "poll_interval_s": 5.0,
+        "max_poll_seconds": 600
+      },
+      "asset_staging": {
+        "mode": "base64_upload_or_data_uri",
+        "upload_endpoint": "/v1/files/upload",
+        "cache_ttl_hours": 20,
+        "isolate_path_template": "{project_id}/{video_id}"
+      },
+      "endpoints": {
+        "schema_discovery": "/v1/models/{model}/schema",
+        "submit": { "method": "POST", "path": "/v1/jobs" },
+        "poll": { "method": "GET", "path": "/v1/jobs/{task_id}" }
+      },
+      "error_classification_precedence": [
+        "safety_policy",
+        "insufficient_credit",
+        "rate_limit",
+        "transient_net",
+        "invalid_input"
+      ],
+      "response_mapping": {
+        "task_id_path": "data.task_id",
+        "status_path": "data.status",
+        "succeeded_values": ["succeeded", "completed", "success"],
+        "failed_values": ["failed", "error", "rejected"],
+        "safety_block_keywords": ["copyright", "ip", "safety", "policy", "moderation"],
+        "artifact_urls_path": "data.output.urls"
+      }
+    },
+    "mcp_pool": {
+      "type": "mcp_bridge",
+      "check_queue_before_submit": true,
+      "overflow_to_paid_when_busy": true,
+      "output_dir_template": "production/{video_id}/inbox"
+    },
+    "comfyui": {
+      "type": "comfyui_local",
+      "base_url": "http://127.0.0.1:8188",
+      "workflow_templates_dir": "assets/comfy_workflows"
+    },
+    "manual_webui": {
+      "type": "manual_handoff",
+      "brief_output_template": "production/{video_id}/MANUAL_GENERATION_BRIEF.md",
+      "resume_check_dirs": ["keyframes", "clips", "audio"]
+    }
+  },
+  "job_ledger_schema_example": {
+    "job_id": "V01_unfold_fl2v",
+    "input_fingerprint_sha256": "<sha256_of_canonical_payload_and_ref_hashes>",
+    "provider": "custom_rest_example",
+    "model": "kling_4_0",
+    "remote_task_id": "task_12345",
+    "status": "succeeded",
+    "attempts": 1,
+    "error_class": null,
+    "est_cost": 0.16,
+    "actual_cost": 0.16,
+    "elapsed_s": 84.2,
+    "output_path": "production/V01_product_demo_9x16/clips/V01_unfold_fl2v.mp4",
+    "output_sha256": "<sha256_of_downloaded_file>"
+  }
+}

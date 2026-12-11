@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "project_id": "example-campaign",
+  "updated_at": "2026-12-10",
+  "items": [
+    {
+      "item_id": "SKU_01",
+      "name": "Example Mechanical Folding Desk Stand (Matte Slate)",
+      "source_url": "https://example.com/products/folding-stand",
+      "attribution_url": "https://example.com/products/folding-stand?ref=campaign",
+      "live_status": "PENDING_LIVE_CHECK",
+      "live_checked_at": null,
+      "hero_images": {
+        "front_pack": "assets/refs/SKU_01/01_front_clean.jpg",
+        "mechanism_open": "assets/refs/SKU_01/02_open_angle.jpg",
+        "mechanism_closed": "assets/refs/SKU_01/03_folded_flat.jpg",
+        "packaging_box": "assets/refs/SKU_01/04_retail_box.jpg"
+      },
+      "min_short_edge_px": 1000,
+      "watermark_free": false,
+      "contact_sheet": "assets/refs/SKU_01/_contact_sheet_SKU_01.jpg",
+      "visual_lock_anchors": "Matte slate anodized aluminum folding stand with two parallel hinge arms, single circular silver pivot rivet at center, subtle laser-etched 'BRAND' mark on lower front lip, dark grey silicone anti-slip pads on top cradle, matching matte white retail box with crisp black sans-serif front label.",
+      "packaging_rule": "exact_retail_box_consistent_across_all_shots"
+    }
+  ],
+  "dropped_items_note": [
+    {
+      "item_id": "SKU_DROPPED_01",
+      "reason": "Redirected to out-of-stock / custom order page during Stage 0 live check; replaced with SKU_01."
+    }
+  ]
+}
