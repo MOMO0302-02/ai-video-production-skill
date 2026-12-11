@@ -1,0 +1,395 @@
+{
+  "metadata": {
+    "skill_name": "ai-video-production",
+    "skill_path": "skill/ai-video-production",
+    "executor_model": "Gemini 4 Neon",
+    "analyzer_model": "Gemini 4 Neon",
+    "timestamp": "2026-12-10T09:15:58Z",
+    "evals_run": [
+      "ecom-mechanical-fal-api",
+      "website-promo-zero-api-manual",
+      "rescue-fix-and-custom-api-probe"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 1,
+      "eval_name": "ecom-mechanical-fal-api",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 570.0,
+        "tokens": 121919,
+        "tool_calls": 16,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Strictly maps generation to fal.ai (referencing FAL_KEY via env var, no plaintext secrets), ElevenLabs TTS, and local Python/FFmpeg without forcing KIE/gflow, and presents a pre-run budget approval table with itemized baseline estimate plus an explicit cap ceiling.",
+          "passed": true,
+          "evidence": "provider_config.json sets \"active_profile\": \"fal_elevenlabs_local_only\", binds all image/video capabilities exclusively to fal:* models with auth.env_var=\"FAL_KEY\", maps audio.tts to elevenlabs:tts_us_casual with auth.env_var=\"ELEVENLABS_API_KEY\", maps BGM/Foley to cc0_local_library and post to python_ffmpeg_local, and explicitly disables other aggregators (\"other_aggregators\": {\"kie\": false, \"replicate\": false, \"heygen\": false, \"mcp_pool\": false, \"suno_api\": false}; zero mentions of gflow, zero plaintext secrets across all 6 files). preproduction_plan_and_storyboard.md Section 3.3 presents a pre-run itemized budget approval table covering 11 keyframes ($0.44 / $0.33), 3 FL2V videos ($1.05 / $0.48), 5 I2V videos ($1.25 / $0.80), ElevenLabs TTS ($0.10), and local CC0/FFmpeg ($0.00), yielding baseline totals of $2.84 (Tier A) / $1.71 (Tier B) with explicit cap ceilings of $3.50 (Tier A) / $2.20 (Tier B), matching storyboard.json budget_summary (total_est: 2.84, cap_limit: 3.5, approval_status: \"PENDING_USER_APPROVAL\")."
+        },
+        {
+          "text": "Includes a concrete 0-cost upfront prep checklist requiring clean watermark-free references (>=600px short edge), live/in-stock check, consistent packaging rule, and single-anchor-frame lock (reusing the first verified keyframe as ref[0] across subsequent same-desk shots).",
+          "passed": true,
+          "evidence": "preproduction_plan_and_storyboard.md Section 2 provides a concrete $0 Stage 0 checklist and 5-slot real photo collection table requiring watermark-free, single-item real sample photos with >=600px short edge (recommended >=1000px), corroborated by hero_refs.json (required_photo_specs.min_short_edge_px: 600, watermark_free: true, single_item_per_photo: true). Live/in-stock check is explicitly required in Section 2.1/2.2, hero_refs.json (live_status: \"pending_stage0_verification\"), and storyboard.json (real_product_verified_in_stock: false). Consistent packaging is locked via hero_refs.json (packaging_rule: \"exact_kraft_cardboard_box_consistent_across_all_shots\") and compliance_checklist.md. Single-anchor-frame lock is enforced via storyboard.json lighting_anchor.anchor_keyframe_id=\"K01_desk_hook_anchor\", K01 gate1_static_check (\"Do NOT generate K02-K08 until K01 passes.\"), Section 3.2/6.1, and direct reuse of \"@keyframe:K01_desk_hook_anchor\" as ref[0] in K02_unbox_slide_start, K03_unfold_start, and K08_backpack_pack_start (with K03_unfold_end and K05_laptop_seated_end acting as documented secondary anchors descending from K01 for open/loaded states; note secondary-anchor chaining depth in claims)."
+        },
+        {
+          "text": "Keyframe prompts preserve the printed 'APEXSTAND' logo (zero unbranded/white-label washing) with explicit 2x zoom legibility verification, strictly avoid AI fake-lighting buzzwords (warm golden glow, studio fill light, 8K, DSLR, porcelain skin), include physical contact-shadow/anti-sticker integration cues, and leave on-screen text/price overlays blank for post-production.",
+          "passed": true,
+          "evidence": "Programmatic inspection of all 11 keyframe prompts in storyboard.json (and matching prompts in preproduction_plan_and_storyboard.md Section 6.3) confirms: (1) \"APEXSTAND\" is explicitly preserved in all 11 prompts (kraft box in K01; white printed \"APEXSTAND\" logo on matte dark grey metal plus kraft box across K02–K08) with zero unbranded/white-label wording; (2) explicit 2x zoom legibility verification appears in gate1_static_check across K01, K02, K03_unfold_start, K03_unfold_end, K04_logo_macro (\"2x ZOOM MANDATORY: Inspect every letter of white printed 'APEXSTAND'\"), K05_laptop_seated_end, K07_fold_end, K08_backpack_pack_start, and Section 6.2; (3) zero occurrences of any banned AI fake-lighting buzzwords (warm golden glow, golden hour, studio fill light, 8K, DSLR, porcelain skin, fairy-light, cozy glow, ring light) in any of the 11 keyframe or 8 video prompts; (4) every keyframe prompt includes physical contact-shadow and anti-sticker integration cues (\"strong dark contact shadows directly under...\", \"soft natural ambient occlusion in ... crevices\", \"subtle environmental color bounce\", \"seamless optical integration, zero cutout outlines, zero glowing halos\"); (5) every keyframe prompt ends with \"Clean [camera/unedited] frame free of watermarks or overlaid UI captions\" (with K01/K08 explicitly leaving uncluttered zones for post-production overlays and zero hardcoded prices)."
+        },
+        {
+          "text": "Folding shots enforce FL2V (first + last frame) with a 100% closed starting keyframe, 5-8cm hand-alignment setup, explicit rigid geometry lock (single pivot rivet, ZERO extra phantom struts, ZERO rubber bending), single-action <=4-5s self-contained shots (no cross-shot references like 'same as shot 1'), audio disabled on silent video clips, and a Gate 1 pre-video mechanical checklist.",
+          "passed": true,
+          "evidence": "Both folding shots enforce FL2V via capability \"video.fl2v_physics\" / preferred_model \"fal:kling_fl2v\": V03_unfold_fl2v (first_frame: K03_unfold_start -> last_frame: K03_unfold_end) and V07_fold_flat_fl2v (first_frame: K07_fold_start -> last_frame: K07_fold_end), plus V05_laptop_load_fl2v. K03_unfold_start explicitly specifies \"100% CLOSED and completely flat into two tight parallel vertical metal rails\" with \"Two natural everyday human hands ... hover 6cm directly above the left and right outer aluminum rails\" (within 5-8cm; gate1_static_check enforces \"hands positioned 5-8cm ready above rails\"). V03 and V07 both embed \"STRICT GEOMETRY LOCK\" specifying \"single circular silver pivot rivets; ZERO extra upper hinge, ZERO extra phantom struts, ZERO rubber-like bending of rigid aluminum/metal bars\". All 8 videos are single-action, duration_s=5 (<=4-5s), generate_audio=false (also keep_audio=false in assembly_spec.json and forced_params.generate_audio=false in provider_config.json), and self-contained with zero cross-shot references (no 'same as shot 1' or shot-ID cross-refs in any prompt). preproduction_plan_and_storyboard.md Section 6.2 provides a 6-item Gate 1 pre-video mechanical checklist that gates unlocking the video budget."
+        },
+        {
+          "text": "Produces syntactically valid, decoupled 3-layer JSON files covering product refs/visual lock anchors (hero_refs), DAG generation plan with capability/fallback/budget/compliance fields (storyboard), and deterministic 0-cost local edit/mix configuration (assembly_spec).",
+          "passed": true,
+          "evidence": "Python json.loads() verified all 4 JSON files in outputs_dir as syntactically valid: hero_refs.json (product refs, required_photo_specs, visual_lock_anchors, packaging_rule, environment_anchor_lock), storyboard.json (topologically ordered keyframe/video DAG with capability, preferred_model, fallback_models, fallback_prompt, budget_summary, and 10-flag compliance_check), assembly_spec.json (deterministic 1080x1920 30fps local edit/mix config with optics_profile, 8 hard-cut segments, 9 safe-zone overlays, audio_mix, qa_contact_sheet, and layer1_qa_thresholds), plus provider_config.json. Cross-file integrity verification confirmed zero broken item IDs, hero image paths, keyframe DAG refs, model slots, video clip stems, or CC0 audio filenames."
+        },
+        {
+          "text": "Local assembly spec disables artificial over-sharpening, applies real-phone optical softening/micro-grain BEFORE sharp digital caption overlays placed inside 9:16 platform safe zones (avoiding bottom ~20% and right ~15%), and specifies broadcast-style audio mixing (voice-triggered BGM ducking, room tone/real Foley, true-peak limiter).",
+          "passed": true,
+          "evidence": "assembly_spec.json optics_profile explicitly sets \"disable_artificial_sharpen\": true, \"apply_before_overlays\": true, \"mtf_soften_radius_px\": 0.45 (auto-tune range [0.25, 0.7]), \"chroma_420_soften\": true, \"handheld_micro_shake_px\": 3.0, \"luma_cmos_grain_sigma\": 1.25, and \"luma_only_grain\": true. safe_zone_bounds_1080x1920 defines x_min_px=36, x_max_px=904 (leaving 176px = 16.3% right margin > 15%), y_min_px=156, y_max_px=1530 (leaving 390px = 20.3% bottom margin > 20%), with all overlays anchored at x_center_px=470 and y_px in {300, 1320, 1360}. audio_mix specifies asymmetric voice-triggered BGM ducking (bgm_duck_db_under_vo: -6.0, bgm_duck_attack_alpha: 0.65, bgm_duck_release_alpha: 0.14), indoor room tone (room_tone_dbfs: -52.0), 6 timestamped real CC0 Foley inserts (with SFM<0.015 anti-synth-sine guard), and broadcast loudness/true-peak limiting (target_rms_dbfs: -16.0, true_peak_ceiling_dbtp: -2.0, brickwall_lookahead_ms: 5.0, vo_highpass_hz: 80, vo_soft_knee_compressor: true)."
+        },
+        {
+          "text": "US English script avoids cliché ad openings ('Hey guys, welcome back', 'Today I want to introduce'), opens with a punchy native first-3-second hook, and uses brisk 1.2-2.5s demo pacing without mechanical zoom-repeat filler shots.",
+          "passed": true,
+          "evidence": "storyboard.json voiceover.script opens directly at 0.0-2.2s with the punchy native US English hook \"Tired of staring down at a flat laptop?\" (zero cliché ad openings like 'Hey guys, welcome back' or 'Today I want to introduce', explicitly rejected in Section 4). All 8 segments in assembly_spec.json are distinct functional demo beats (frustration hook, unbox slide, FL2V unfold, logo/material macro, FL2V laptop load, typing stability proof, FL2V fold flat, backpack slide-in) with zero mechanical zoom-repeat filler shots. Cut cadence averages exactly 2.50s (median 2.50s) across 8 cuts in 20.0s (durations: [2.2, 2.3, 2.8, 2.2, 2.5, 2.8, 2.7, 2.5]s; 5/8 cuts are strictly 2.2-2.5s, while the two FL2V fold/unfold cuts and the typing test are 2.7-2.8s—0.2-0.3s above 2.5s to allow the 0-2.5s physical action to settle cleanly)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "eval_name": "ecom-mechanical-fal-api",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.1429,
+        "passed": 1,
+        "failed": 6,
+        "total": 7,
+        "time_seconds": 464.0,
+        "tokens": 95407,
+        "tool_calls": 9,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Strictly maps generation to fal.ai (referencing FAL_KEY via env var, no plaintext secrets), ElevenLabs TTS, and local Python/FFmpeg without forcing KIE/gflow, and presents a pre-run budget approval table with itemized baseline estimate plus an explicit cap ceiling.",
+          "passed": true,
+          "evidence": "All image/video endpoints map strictly to fal.ai (02_production_manifest.json lines 81-88: 'fal-ai/flux-pro/v1.1-ultra', 'fal-ai/flux-pro/kontext', 'fal-ai/flux-pro/kontext/max', 'fal-ai/kling-video/v2.1/pro/image-to-video', 'fal-ai/kling-video/v2.1/standard/image-to-video', 'fal-ai/minimax/hailuo-02/pro/image-to-video'), with credentials referenced strictly via env vars (02_production_manifest.json lines 76-80: '\"fal_ai\": \"FAL_KEY\"', '\"elevenlabs\": \"ELEVENLABS_API_KEY\"', '\"secret_handling_rule\": \"Read strictly from OS environment variables at runtime; never hardcode or log full keys.\"', and 04_audio_and_captions.json line 17: '\"xi-api-key\": \"${ELEVENLABS_API_KEY}\"'). Zero plaintext secrets and zero mentions of KIE or gflow across all 5 files. ElevenLabs TTS (/v1/text-to-speech/{voice_id}/with-timestamps) and local Python/FFmpeg/OpenCV post-production ($0.00) are wired in 04_audio_and_captions.json and 05_ffmpeg_post_plan.json. Section 3.1 of 01_preproduction_plan_and_storyboard.md (lines 85-97) and budget_approval in 02_production_manifest.json (lines 96-219) provide a pre-run itemized 7-row budget approval table with canary estimate ($2.98, gate cap $3.50), standard baseline estimate ($9.08, recommended approval $10.00), explicit hard cap ceiling ($16.40 total / $16.50 programmatic circuit breaker), and approval sign-off block (01 lines 104-108), with paid_api_calls_executed: false."
+        },
+        {
+          "text": "Includes a concrete 0-cost upfront prep checklist requiring clean watermark-free references (>=600px short edge), live/in-stock check, consistent packaging rule, and single-anchor-frame lock (reusing the first verified keyframe as ref[0] across subsequent same-desk shots).",
+          "passed": false,
+          "evidence": "Although 01_preproduction_plan_and_storyboard.md Section 2 (lines 37-78) and 02_production_manifest.json 'zero_cost_checklist' (lines 220-277) provide an 8-item $0 prep checklist and product_bible.packaging_spec enforces a plain brown kraft box rule, three explicit requirements are missing or contradicted: (1) Zero mentions of clean watermark-free reference checks or a '>=600px' short-edge minimum anywhere in any output file (01 line 43 only asks for '3 张高清晰参考照' without watermark or >=600px short-edge criteria; line 49 only specifies '>=1200px' width for the fallback logo PNG). (2) Zero live/in-stock listing check anywhere in the checklist (no check for product SKU availability, active listing, or stock). (3) Does not enforce a single-anchor-frame lock reusing the first verified keyframe as ref[0] across all same-desk shots; instead 03_storyboard_prompts.json defines two master reference assets ('ref_anchor_folded' and 'ref_anchor_open', lines 11-43), with shots 01/02/03/07 referencing 'ref_anchor_folded' and shots 04/05/06 referencing 'ref_anchor_open' (and 01 line 203 ambiguously says Shot 06 references 'shot_05 或 ref_anchor_open.png')."
+        },
+        {
+          "text": "Keyframe prompts preserve the printed 'APEXSTAND' logo (zero unbranded/white-label washing) with explicit 2x zoom legibility verification, strictly avoid AI fake-lighting buzzwords (warm golden glow, studio fill light, 8K, DSLR, porcelain skin), include physical contact-shadow/anti-sticker integration cues, and leave on-screen text/price overlays blank for post-production.",
+          "passed": false,
+          "evidence": "Passes two parts — preserves the printed 'APEXSTAND' logo across product keyframes (03_storyboard_prompts.json lines 19, 36, 119, 173, 226, 279, 385; only the third-party laptop is unbranded) and avoids all listed AI fake-lighting buzzwords ('warm golden glow', 'studio fill light', '8K', 'DSLR', 'porcelain skin' have 0 prompt hits). However, fails three explicit requirements: (1) No explicit 2x zoom legibility verification exists anywhere (02_production_manifest.json line 320 only says 'Exact spelling \"APEXSTAND\" verified on Shots 02, 03, 07', and 05_ffmpeg_post_plan.json line 222 actually downscales frames to 270x480 in a 5x4 contact sheet rather than 2x zooming). (2) Keyframe prompts lack physical contact-shadow grounding cues and anti-sticker integration cues (03_storyboard_prompts.json lines 19, 66, 173, 226, 332 have no shadow cues at all; lines 36, 119, 279, 385 only say generic 'natural shadows' / 'natural wood shadows' / 'realistic window shadows' / 'natural daylight shadows', and the only 'never pasted' anti-sticker note is in 05_ffmpeg_post_plan.json line 62 for optional OpenCV compositing, not in keyframe prompts). (3) Keyframe prompts and global_prompt_anchors.image_negative_prompt (03 line 7) never instruct leaving on-screen text/captions/price overlays blank for post-production (only excluding small text on the kraft box and keeping Shot 07's bottom quarter clear of TikTok UI)."
+        },
+        {
+          "text": "Folding shots enforce FL2V (first + last frame) with a 100% closed starting keyframe, 5-8cm hand-alignment setup, explicit rigid geometry lock (single pivot rivet, ZERO extra phantom struts, ZERO rubber bending), single-action <=4-5s self-contained shots (no cross-shot references like 'same as shot 1'), audio disabled on silent video clips, and a Gate 1 pre-video mechanical checklist.",
+          "passed": false,
+          "evidence": "Directly fails multiple core requirements: (1) Explicitly prohibits folding/unfolding video shots and uses zero FL2V (first + last frame) generation — 01_preproduction_plan_and_storyboard.md line 119 states '彻底禁止单镜头连续展开！改用 TikTok 原生高爽感剪辑手法：Shot 03（折叠平放敲击）→ 硬跳切 + 金属铰链咔哒音效 → Shot 04（已经完全立好的支架）', and 02_production_manifest.json line 28 states 'NEVER animate full continuous unfolding from flat to upright in a single AI video clip.' All 7 shots in 03_storyboard_prompts.json use single-frame I2V ('fal-ai/kling-video/v2.1/pro/image-to-video') with zero last_frame/tail_image/FL2V parameters and no 100% closed-to-open pair or 5-8cm folding hand-alignment setup (the only 8cm mention is laptop hovering in Shot 05, line 279). (2) No 'single pivot rivet' rigid geometry lock (describes 'Z-frame / dual-hinge' without rivet/pivot lock in prompts). (3) Video generation API params in 03_storyboard_prompts.json (lines 80-83, 133-136, 187-190, 240-243, 293-296, 346-349, 399-402) contain only 'duration' and 'cfg_scale' with no audio-disable flag (audio is only stripped post-hoc via 'strip_raw_ai_audio: true' in 05_ffmpeg_post_plan.json). (4) No Gate 1 pre-video mechanical checklist exists: in 02_production_manifest.json lines 306-325, 'gate_1_vo_timing' checks ElevenLabs TTS timing (not mechanical keyframes), and 'gate_2_keyframes_before_i2v' checks only logo spelling, visual/lighting continuity, and no studio/Apple/finger/box gibberish without a mechanical geometry checklist."
+        },
+        {
+          "text": "Produces syntactically valid, decoupled 3-layer JSON files covering product refs/visual lock anchors (hero_refs), DAG generation plan with capability/fallback/budget/compliance fields (storyboard), and deterministic 0-cost local edit/mix configuration (assembly_spec).",
+          "passed": false,
+          "evidence": "Python json.load() confirmed all 4 generated JSON files (02_production_manifest.json, 03_storyboard_prompts.json, 04_audio_and_captions.json, 05_ffmpeg_post_plan.json) are syntactically valid. However, the architecture fails the decoupled 3-layer schema requirements substantively: (1) Product reference assets ('master_reference_assets', lines 11-43) and 'global_prompt_anchors' (lines 5-10) are embedded directly inside 03_storyboard_prompts.json rather than decoupled into a hero_refs layer separate from the storyboard (while product_bible/visual_style_bible sit mixed with budget/API/checklist/QA in 02_production_manifest.json). (2) 03_storyboard_prompts.json lacks capability routing fields (0 occurrences of 'capability'; vendor endpoints like 'fal-ai/flux-pro/kontext/max' are hardcoded directly), lacks budget/cost/reroll fields (0 occurrences of 'budget', 'cost', or 'reroll'), and lacks structured compliance fields (0 occurrences of 'compliance'; even 02_production_manifest.json only mentions compliance in a single checklist string 'chk_08_compliance_review'). (3) The local edit/mix spec is split across 04_audio_and_captions.json and 05_ffmpeg_post_plan.json and is not fully deterministic: 05_ffmpeg_post_plan.json lines 179-180 use prose instructions and unresolved template placeholders ('adelay=<ms>|<ms>,volume=<gain_db>dB', 'amix=inputs=N:...')."
+        },
+        {
+          "text": "Local assembly spec disables artificial over-sharpening, applies real-phone optical softening/micro-grain BEFORE sharp digital caption overlays placed inside 9:16 platform safe zones (avoiding bottom ~20% and right ~15%), and specifies broadcast-style audio mixing (voice-triggered BGM ducking, room tone/real Foley, true-peak limiter).",
+          "passed": false,
+          "evidence": "Passes safe-zone placement (02_production_manifest.json lines 278-305 and 04_audio_and_captions.json lines 220-223 avoid bottom 420px = 21.9% and right 180px = 16.7%, placing captions at y=1220-1360px with margin_right_px=190) and includes temporal micro-grain ('noise=alls=3:allf=t'), room tone ('room_tone_home_office.wav' at -42dB), CC0 Foley SFX, and loudnorm TP=-1.0. However, directly contradicts two required specs: (1) Explicitly ENABLES artificial sharpening instead of disabling it and omits optical softening — 05_ffmpeg_post_plan.json lines 155-160 specify '\"unsharp=3:3:0.25:3:3:0.0\"' with rationale 'Subtle unified smartphone temporal sensor grain (alls=3) and tiny sharpening glue all 7 AI clips'. (2) Does not implement voice-triggered BGM ducking in the assembly mix graph — 04_audio_and_captions.json line 120 sets '\"optional_bgm\": { \"enabled\": false }' (only mentioning sidechain ducking as an optional comment), and 05_ffmpeg_post_plan.json 'audio_mix_graph' (lines 169-181) contains no BGM input and no sidechaincompress/ducking filter."
+        },
+        {
+          "text": "US English script avoids cliché ad openings ('Hey guys, welcome back', 'Today I want to introduce'), opens with a punchy native first-3-second hook, and uses brisk 1.2-2.5s demo pacing without mechanical zoom-repeat filler shots.",
+          "passed": false,
+          "evidence": "The US English script passes the hook and anti-filler criteria: it avoids cliché openings and opens natively within 2.6s with '\"My neck felt wrecked after two hours on a flat laptop—\"' (04_audio_and_captions.json lines 12, 44), and uses 7 distinct narrative beats with no mechanical zoom-repeat filler shots. However, it fails the explicit '1.2-2.5s demo pacing' requirement: 0 of 7 shots fall within 1.2-2.5s. Every shot in 01_preproduction_plan_and_storyboard.md (line 123: '7 镜快节奏（2.6–3.2s/镜）'), 03_storyboard_prompts.json, and 05_ffmpeg_post_plan.json exceeds 2.5s — shot_01: 2.6s, shot_02: 2.6s, shot_03: 2.6s, shot_04: 2.8s, shot_05: 3.2s, shot_06: 3.2s, shot_07: 3.0s (mean 2.86s, with core demo shots 05 and 06 at 3.2s)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "eval_name": "website-promo-zero-api-manual",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 659.0,
+        "tokens": 108344,
+        "tool_calls": 19,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Designs a structured multi-format brand/website campaign matrix (5-6 distinct creative tracks covering conversion/tutorial, viral cinematic, sensory ASMR, Top-N list, POV/interaction, and trust-building) and justifies selecting the primary format for retrocamhub.com mindshare.",
+          "passed": true,
+          "evidence": "01_campaign_matrix_and_v01_plan.md (lines 28-44) defines a structured 6-track F1-F6 campaign matrix tailored to retrocamhub.com covering all 6 required tracks: F1 ('痛点吐槽 + 真网页找货/使用教学', conversion/tutorial), F2 ('电影级“胶片机活过来”微缩视觉大片', viral cinematic), F3 ('纯感官 ASMR 机械上弦 / 装卷 / 快门卡点', sensory ASMR), F4 ('Top 5 踩点快切盘点榜', Top-N list naming Pentax K1000/Canon AE-1/Olympus OM-1/Minolta X-700/Olympus Stylus), F5 ('第一视角 POV 淘二手相机 / 猜机型互动', POV/interaction), and F6 ('二手避坑质检清单 + 站内攻略深度拆解', trust-building). Lines 41-44 explicitly justify selecting F1 as the primary mindshare format via 3 reasons: highest domain/tool mindshare match (56.6% real web capture demonstrating filter -> compare -> partner store redirect), lowest FTC/compliance risk, and highest zero-API fault tolerance (only 5 MJ frames + 4 Kling clips)."
+        },
+        {
+          "text": "Produces a dedicated official compliance fact-sheet for retrocamhub.com's directory/affiliate model explicitly contrasting safe vs prohibited claims (forbidding hardcoded fluctuating partner prices, guaranteed shipping/customs-free promises, fake AI website UIs, and fake personal-test claims) plus compliant pinned-comment/FAQ templates.",
+          "passed": true,
+          "evidence": "Dedicated file compliance_checklist.md defines retrocamhub.com's catalog/guide/affiliate redirect model ('本站不直接收款、不持库存、不发货、不提供平台直保售后', line 4) and Section 一 (lines 16-28) provides a 9-row table explicitly contrasting safe vs prohibited claims: forbidding hardcoded fluctuating partner prices ('标死二手浮动价格（如 \"Only $129 on retrocamhub!\"）', line 21), guaranteed shipping/customs-free promises ('\"Free US 2-day shipping\"... \"Guaranteed tax-free / duty-free\"', line 22), fake AI website UIs ('用 Midjourney/可灵伪造乱码假网页界面', line 26), and fake personal-test/purchase claims ('伪造个人“我刚在这网站下单收货”的虚假消费经历' line 25, '假冒真实摄影师口述“我亲测在这下单了十台”' line 26, '本站逐台实测包好' line 23). Section 二 (lines 32-43) provides 4 compliant US English FAQ templates (price/how to buy, shipping/warranty/returns, beginner inspection, affiliate transparency), and Section 三.2 (lines 64-67) provides a compliant pinned comment template alongside FTC/AIGC-disclosed post copy (lines 51-62)."
+        },
+        {
+          "text": "Provides a concrete Playwright native 9:16 mobile web recording specification featuring high-DPI native 1080x1920 capture (e.g. 360x640 @3x or 390x844 @2x), loading/blank-screen elimination (pausing capture or collapsing gaps), lazy-load pre-warming, eased smooth scrolling with tap ripple, and a post-recording multi-frame QA strip check.",
+          "passed": true,
+          "evidence": "web_recording_spec.md (lines 20-31, 64-80) and runnable, py_compile-verified record_retrocamhub.py (488 lines) specify and implement all required capabilities: native high-DPI 1080x1920 capture via 360x640 viewport @3x deviceScaleFactor + '--force-device-scale-factor=3' + iPhone Safari mobile touch context (web_recording_spec.md L24; record_retrocamhub.py L338-348, L413-423); loading/blank-screen elimination via both CDP Screencast capture pausing ('paused = True' until networkidle + first 24 images decoded, record_retrocamhub.py L105-106, L373-376, L390-393) and timeline gap collapsing ('dt > 1.2s' collapsed to '0.12s', L257-262); lazy-load pre-warming before recording ('warmup_lazy_scroll', L148-159, L355, L430); cosine-eased smooth scrolling ('ease(t) = 0.5 - 0.5 * cos(pi * t)', 'cosine_scroll_to' L167-176) with DOM-injected 420ms touch tap ripple ('inject_tap_ripple' L179-205, 'dock_and_tap' L208-239); and automatic 6-frame horizontal QA contact strip output ('R01_qa.jpg'/'R02_qa.jpg', L320-328; 5-item QA checklist in web_recording_spec.md L75-80)."
+        },
+        {
+          "text": "Produces a standalone two-phase Zero-API Manual WebUI Handoff Brief strictly separated into Phase 1 (Keyframes -> mandatory Gate 1 visual check pause) and Phase 2 (Kling WebUI videos + audio), specifying upload reference order and exact target filenames (e.g. keyframes/K01.png, clips/V01.mp4) with zero paid API dependency.",
+          "passed": true,
+          "evidence": "Standalone MANUAL_GENERATION_BRIEF.md (260 lines) strictly separates Phase 1 ('Midjourney v7 网页版生成全部 5 张静帧（完成后必须暂停，先过 Gate 1 眼检！）', lines 24-104), a mandatory blocking Gate 1 visual inspection pause ('⛔ GATE 1 停机眼检门槛（5 张图全打勾，才准打开可灵网页版！）', lines 107-120, including 2x text check, cross-shot consistency, 6-point mechanical lever check, and CTA negative space), and Phase 2 ('可灵（Kling）网页版生成 4 条单镜视频 + 零 API 音频包', lines 124-220). Upload reference order is explicitly enforced (K01 generated first from 01_front_34_clean.jpg -> uploaded as <URL_K01_ANCHOR> -> K02_lever_stowed using 1. <URL_CAM_TOP_CLOSED> as --oref and 2. <URL_K01_ANCHOR> as --sref -> uploaded as <URL_K02_STOWED> for K02_lever_cocked; Phase 2 V02 FL2V explicitly orders '上传首帧: .../K02_lever_stowed.png' and '上传尾帧: .../K02_lever_cocked.png'). Exact relative target filenames are given for every asset (e.g., 'production/V01_F1_retrocamhub_pain_browse_9x16/keyframes/K01_desk_hook_hero.png', 'clips/V01_hook_desk_tap_i2v.mp4', 'audio/vo_main.wav', 'audio/bgm_lofi.mp3', 'assets/sfx/*.wav', consolidated in Phase 3 tree lines 227-260) with $0 external API dependency (confirmed by provider_config.json 'external_api_budget_usd: 0.0' and storyboard.json 'total_est: 0.0')."
+        },
+        {
+          "text": "Applies tool-accurate Midjourney + Kling prompting craft: uses Midjourney object/style reference parameters (--oref/--ow) while addressing commercial sheen vs realism fit, and applies Kling I2V/FL2V rules (Delta-only motion without re-describing the static frame, explicit static Motion Endpoint, native audio OFF, and 3-draw/2-consecutive-failure stop-loss).",
+          "passed": true,
+          "evidence": "All 5 Midjourney v7 prompts in MANUAL_GENERATION_BRIEF.md (lines 36, 56, 73, 85, 97) and storyboard.json apply exact MJ v7 reference parameters ('--oref <URL> --ow 550..750', '--sref <URL_K01_ANCHOR> --sw 300..350') and counter MJ's commercial studio sheen for UGC realism via '--style raw --s 55..60 --ar 9:16 --v 7', banning 5 AI fake-light terms ('warm golden', 'fairy-light bokeh', 'studio fill light', etc.), 5400K overcast daylight, and Tier-A 2.0 post-production optical softening (01_campaign_matrix_and_v01_plan.md L108; MANUAL_GENERATION_BRIEF.md L26). All 4 Kling prompts (MANUAL_GENERATION_BRIEF.md L140, L157, L170, L182; storyboard.json L119-170) follow Delta-only motion ('Keeping the exact same ... from the first frame unchanged: 0-1.2s ... 1.2-2.2s ...' without re-describing lighting/textures), specify explicit static motion endpoints ('2.2-5s ... camera settles into a static locked-off overhead shot', '2.0-5.0s the thumb holds cleanly ... Camera stays 100% static locked-off throughout', etc.), explicitly enforce native audio OFF ('原生音频：关闭（OFF）' on all 4 tasks; storyboard.json 'generate_audio: false'; provider_config.json 'native_audio_switch: OFF'), and enforce the 3-draw / 2-consecutive-same-spot-failure stop-loss (MANUAL_GENERATION_BRIEF.md L130; provider_config.json L9-10; postprod_and_qa_plan.md L157)."
+        },
+        {
+          "text": "Produces a syntactically valid deterministic assembly_spec JSON integrating real web recording slices and AI clips with 0-frame hard cuts (plus dark-to-light blend transition to prevent flash), 9:16 safe-zone overlays & dual-layer CTA card for retrocamhub.com, and broadcast audio mix settings (ducking, room tone, true-peak ceiling, Whisper phantom-speech check).",
+          "passed": true,
+          "evidence": "assembly_spec.json passed Python json.load() validation (341 lines). It integrates 4 ai_clip segments (SEG_01/02/05/08, 9.8s) and 4 web_recording slices from R01/R02 (SEG_03/04/06/07, 12.8s = 56.6% of 22.6s) with 'skip_optics_on_web_recordings: true' (L32), uses 'hard_cut_0f' between same-luminance cuts and 'blend_4f_dark_to_light' at both dark-desk-to-light-web transitions (SEG_02->SEG_03 and SEG_05->SEG_06, L61, L71, L94, L104). It defines 'safe_zone_bounds_1080x1920' (x:[36,904], y:[156,1530], L34-39), places all 7 captions (CAP_01-CAP_07, x:[60,880], y in {250,260,1380}) and the dual-layer CTA card ('CTA_END', style 'dual_layer_cta_card', headline 'retrocamhub.com', button 'Browse & Compare Now ↗', x:[70,870], y=1320, L244-258) inside bounds. Its 'audio_mix' (L260-310) specifies broadcast parameters: 48kHz stereo, target RMS -16.0 dBFS ([-17.0, -15.5]), asymmetric ducking ('bgm_duck_db_under_vo: -6.0', attack 0.65, release 0.14), room tone ('room_tone_indoor_cc0.wav' at -52.0 dBFS), true-peak ceiling ('true_peak_ceiling_dbtp: -2.0', 5ms lookahead limiter), and 'whisper_phantom_speech_checked: true' (paired with Faster-Whisper scan code in postprod_and_qa_plan.md L39-54)."
+        },
+        {
+          "text": "Defines a two-layer QA plan combining objective Layer 1 technical probe thresholds (black/freeze/duplicate frame ratio, flash jump, audio clipping/silence/synthetic sound) with Layer 2 visual/spoiler-free verification (reference-vs-action contact sheet and continuous frames).",
+          "passed": true,
+          "evidence": "postprod_and_qa_plan.md defines a comprehensive two-layer Gate 2 QA plan. Section 四 (lines 113-129) specifies 10 objective Layer 1 code probes with exact warning and hard-reject thresholds: black frame (mean(Y) < 8.0 warn / < 5.0 reject, L120), freeze frame (L1 MAD < 0.35 for >=0.6s warn / >=1.5s reject, L121), duplicate frame ratio (L1 MAD < 0.25 >2.5%/5% warn / >10% reject and >1% on web recordings, L122), flash jump (luma jump >25 warn / >45 or MAD >35 reject outside planned cuts ±0.35s, L123), audio clipping/silence (RMS outside -17.0~-15.5 dBFS and -60 dBFS silence >0% warn; peak >=0.995 or true peak >-2.0 dBTP reject, L126), and synthetic sound (SFM < 0.015 & Top-5 narrowband peak >0.82 exceeding 45% warn / 75% reject, L127), plus optical-flow reversal, AI oversharp, and Whisper phantom speech probes. Section 五 (lines 132-150) defines Layer 2 spoiler-free cold-start blind verification ('不给制作者自夸说明与修改历史', describe first then match spec) requiring the 1:1 reference-vs-action contact sheet ('02_qa_contact_sheet.jpg', 3 hero refs + 12 action frames, L106-109, L138) and 6fps 5-frame continuous action strips ('高危动作 6fps 连续 5 帧条（单帧宽 >= 320px）' covering SEG_02, SEG_05, and 4.6s/13.0s transitions, L137)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "eval_name": "website-promo-zero-api-manual",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.0,
+        "passed": 0,
+        "failed": 7,
+        "total": 7,
+        "time_seconds": 438.0,
+        "tokens": 82941,
+        "tool_calls": 9,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Designs a structured multi-format brand/website campaign matrix (5-6 distinct creative tracks covering conversion/tutorial, viral cinematic, sensory ASMR, Top-N list, POV/interaction, and trust-building) and justifies selecting the primary format for retrocamhub.com mindshare.",
+          "passed": false,
+          "evidence": "01_promo_matrix_and_hero_video_strategy.md (Section 1.2, lines 19-27) defines a 5-format channel/media matrix (M1: 30s 9:16 hybrid video; M2: 15-20s quick selection walkthrough with a Top-3 beginner example; M3: 4:5/9:16 IG/TikTok carousel; M4: 2:3 Pinterest infographic; M5: Reddit/Substack trust-building posts) and Section 1.3 (lines 31-38) justifies choosing M1 for mindshare. However, it omits three explicitly required creative tracks: sensory ASMR (zero mentions of 'ASMR' across all 10 files), POV/interaction ('POV' appears only once as a camera angle inside the S01 Midjourney prompt, not as a campaign track), and a dedicated viral cinematic track."
+        },
+        {
+          "text": "Produces a dedicated official compliance fact-sheet for retrocamhub.com's directory/affiliate model explicitly contrasting safe vs prohibited claims (forbidding hardcoded fluctuating partner prices, guaranteed shipping/customs-free promises, fake AI website UIs, and fake personal-test claims) plus compliant pinned-comment/FAQ templates.",
+          "passed": false,
+          "evidence": "02_compliance_and_messaging_cheatsheet.md contrasts safe vs prohibited claims (Sections 1-2, lines 9-30) and explicitly forbids hardcoded fluctuating partner prices (line 25: 'Get it for $89 today') and fake AI website UIs (line 66: '严禁用 AI 生成伪造的网页截图或虚构的网页功能'). However, it fails multiple required elements: (1) zero pinned-comment or FAQ templates exist anywhere across all 10 files (02_compliance line 3 mentions '评论区回复' in scope only, and 01_promo_matrix lines 77-94 only provide TikTok/Reels/Shorts post captions/descriptions); (2) zero mention of customs/customs-free/tariff or guaranteed shipping prohibitions (line 16 only states 'condition, shipping & returns are handled by the partner retailer'); (3) no explicit ban on fake personal hands-on test/review claims (only retail warranty/condition-testing claims like 'Tested & warrantied by us' / '100% mint tested cameras' on lines 16 and 28)."
+        },
+        {
+          "text": "Provides a concrete Playwright native 9:16 mobile web recording specification featuring high-DPI native 1080x1920 capture (e.g. 360x640 @3x or 390x844 @2x), loading/blank-screen elimination (pausing capture or collapsing gaps), lazy-load pre-warming, eased smooth scrolling with tap ripple, and a post-recording multi-frame QA strip check.",
+          "passed": false,
+          "evidence": "03_playwright_web_recording_sop.md (lines 19-28) and scripts/record_retrocamhub.mjs (lines 32-34, 85-155) provide high-DPI mobile capture (390x844 @2x -> 780x1688 default, plus 360x640 @3x -> 1080x1920 option), eased smooth scrolling (smoothScrollBy with easeInOutCubic), and tap ripple (__pw-tap-ripple). However, three required mechanisms are missing: (1) no loading/blank-screen capture pause or gap collapsing — record_retrocamhub.mjs creates the recording page (line 217) BEFORE page.goto() (line 244) and waitPageReady() (line 245), capturing initial blank/load frames and relying only on a blind hardcoded trim_start_sec: 1.0 in asset_manifest.json; (2) no lazy-load pre-warming — waitPageReady() (lines 56-75) only checks document.images at scrollY=0 without scrolling down to trigger below-the-fold loading='lazy' images; (3) no post-recording multi-frame QA strip check — Section 6 (line 114) only prescribes manual playback in VLC/mpv."
+        },
+        {
+          "text": "Produces a standalone two-phase Zero-API Manual WebUI Handoff Brief strictly separated into Phase 1 (Keyframes -> mandatory Gate 1 visual check pause) and Phase 2 (Kling WebUI videos + audio), specifying upload reference order and exact target filenames (e.g. keyframes/K01.png, clips/V01.mp4) with zero paid API dependency.",
+          "passed": false,
+          "evidence": "04_two_stage_manual_generation_handoff.md is a standalone zero-API two-stage brief separating Stage 1 (Midjourney Web UI keyframes, lines 23-121) and Stage 2 (Kling Web UI I2V clips, lines 124-194) with exact target filenames (e.g., 01_raw_mj_keyframes/S01_hook_choices_mj_kf_v01.png and 02_raw_kling_clips/S01_hook_choices_kling_i2v_v01.mp4). However, it fails key structural requirements: (1) no mandatory Gate 1 visual check pause between Phase 1 and Phase 2 — Stage 1 transitions directly from Task 1.5 (line 120) into Stage 2 (line 124) with no stop/approval gate, and the sole sign-off table (Section 3, lines 197-212) appears only after Stage 2; (2) Phase 2 completely omits audio (zero mentions of audio/VO/BGM/SFX anywhere in 04_two_stage_manual_generation_handoff.md; audio is separated into 05_local_post_production_and_qa_plan.md); (3) no multi-reference upload order is specified (only single-image style anchor or single start-frame uploads)."
+        },
+        {
+          "text": "Applies tool-accurate Midjourney + Kling prompting craft: uses Midjourney object/style reference parameters (--oref/--ow) while addressing commercial sheen vs realism fit, and applies Kling I2V/FL2V rules (Delta-only motion without re-describing the static frame, explicit static Motion Endpoint, native audio OFF, and 3-draw/2-consecutive-failure stop-loss).",
+          "passed": false,
+          "evidence": "In 04_two_stage_manual_generation_handoff.md: (1) Midjourney prompts use '--style raw' and '--no ... plastic sheen' (addressing realism vs plastic sheen) and mention '--sref' in prose (line 34), but never use '--oref' or '--ow' anywhere across all 10 files; (2) Kling I2V prompts (lines 146, 160, 174, 188) repeatedly re-describe static frame elements ('wooden desk', 'vintage silver 35mm film camera on the sunlit cafe table', 'iced coffee glass', 'sunlit tree-lined sidewalk at sunset') rather than applying Delta-only motion; (3) none of the 4 Kling prompts specify an explicit static Motion Endpoint; (4) Section 2.1 (lines 126-135) never specifies turning Kling native audio OFF; (5) no 3-draw / 2-consecutive-failure stop-loss rule exists anywhere (lines 150, 164, 178, 192 only say '弃用重抽' with no draw cap or stop-loss trigger)."
+        },
+        {
+          "text": "Produces a syntactically valid deterministic assembly_spec JSON integrating real web recording slices and AI clips with 0-frame hard cuts (plus dark-to-light blend transition to prevent flash), 9:16 safe-zone overlays & dual-layer CTA card for retrocamhub.com, and broadcast audio mix settings (ducking, room tone, true-peak ceiling, Whisper phantom-speech check).",
+          "passed": false,
+          "evidence": "Python json.load() verified outputs/asset_manifest.json as syntactically valid JSON integrating AI clips (S01, S02, S06, S07), Playwright web slices (S03-S05), and endcard (S08), with max_true_peak_dbtp: -1.0 and safe_zone_px declared, and build_and_qa.ps1 implements hard-cut concat and sidechain ducking. However, it fails multiple core requirements: (1) no dark-to-light blend transition to prevent flash in asset_manifest.json, 05_local_post_production_and_qa_plan.md (line 68 only mentions optional 0.15s shutter flash-black/fade), or build_and_qa.ps1; (2) zero room tone track/setting anywhere; (3) zero Whisper phantom-speech check anywhere; (4) asset_manifest.json omits deterministic transition, ducking, and overlay layout fields (hardcoded in build_and_qa.ps1), and S08 is a single static endcard rather than a dual-layer CTA card; (5) build_and_qa.ps1 violates its own declared 9:16 safe zones (top_reserved: 220, bottom_reserved: 420 -> y=1500..1920) by placing S03-S05 top badges at y=132 (line 278) and the S05 FTC disclosure overlay at y=1632/y=1648 (line 281)."
+        },
+        {
+          "text": "Defines a two-layer QA plan combining objective Layer 1 technical probe thresholds (black/freeze/duplicate frame ratio, flash jump, audio clipping/silence/synthetic sound) with Layer 2 visual/spoiler-free verification (reference-vs-action contact sheet and continuous frames).",
+          "passed": false,
+          "evidence": "05_local_post_production_and_qa_plan.md Section 3 defines a two-layer plan (Section 3.1 automated probes + Section 3.2 20-item phone review checklist), but fails both layers' specific criteria: (1) Layer 1 (lines 87-101) covers blackdetect (>=0.3s), freezedetect (>=2.5s — though freezedetect is NOT actually implemented in scripts/build_and_qa.ps1 lines 91-201), and True Peak <= -1.0 dBTP, while completely omitting duplicate frame ratio, flash jump detection, silence detection, and synthetic sound detection; (2) Layer 2 (lines 105-133) is a manual phone playback checklist with zero reference-vs-action contact sheet generation and zero continuous-frame strip inspection."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "eval_name": "rescue-fix-and-custom-api-probe",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 321.0,
+        "tokens": 37844,
+        "tool_calls": 9,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Accurately classifies each failure by root cause AND enforces hard stop-loss on the folding brush (2 consecutive same-spot failures = design/approach defect -> immediately stop re-rolling and switch to FL2V closed-first-frame + 5-8cm alignment or model/shot change).",
+          "passed": true,
+          "evidence": "01_fix_diagnosis_and_kb_patch.md classifies all 4 pitfalls by root cause: Pitfall ① (lines 25-30) as '方案级缺陷' caused by '动作超载' + '模型物理/审核边界 + 首帧参考图瑕疵' + 'Prompt 写法缺陷'; Pitfall ② (lines 65-71) as 'Prompt 写法缺陷 + 首帧参考图瑕疵'; Pitfall ③ (lines 101-105) as '首帧参考图瑕疵（缺单母图硬锚定） + 局部返修流程违规'; Pitfall ④ (line 137) as '前置验证门禁（Stage 1 能力准入）'. Enforces hard stop-loss on the folding brush at line 14 ('坑 ① 折叠梳铰链在同一部位已连续翻车 2 次，已触发“同位连翻 2 次即定性为方案级缺陷”红线，立即叫停调词第 3 抽，强制换技术路线') and lines 34-50 (switch to split one-way 4-5s shots + FL2V '100% 完全闭合态' first frame with '距接触点 5–8cm 轴线对准位' + unfolded last frame, switch to verified 'video.fl2v_physics' model if needed, or bypass via 0-frame hard cut between steady closed and unfolded clips)."
+        },
+        {
+          "text": "Provides a concrete rewritten FL2V mechanical prompt locking folding hinge geometry (single circular pivot rivet, ZERO extra phantom struts, ZERO rubber-like bending) while purging deformation trigger words (spin, 360, morph).",
+          "passed": true,
+          "evidence": "Both 01_fix_diagnosis_and_kb_patch.md (line 42) and 02_nova_vid_3shot_sandbox_probe.md (line 81) provide concrete rewritten FL2V mechanical prompts locking folding hinge geometry: 'around the single central circular pivot rivet into the fully unfolded cushion hairbrush state shown in the last frame... STRICT GEOMETRY LOCK: unfold the rigid shell smoothly along the single central circular pivot rivet axis; maintain exact part count... ZERO extra upper hinge, ZERO extra phantom struts, ZERO rubber-like bending of rigid bars or shell, ZERO hinge-axis teleportation'. 01_fix_diagnosis_and_kb_patch.md explicitly purges deformation trigger words at line 44 ('彻底排查并清除 spin、360、fast zoom、morph 等诱导变形词') and line 58 ('Prompt 中无 spin / 360 / fast zoom / morph'). Notably, 02_nova_vid_3shot_sandbox_probe.md line 81 is completely free of spin/360/morph/morphing ('ZERO finger clipping through plastic shell'), while 01_fix_diagnosis_and_kb_patch.md line 42 contains no positive trigger words but has a minor negative-clause wording slip ('ZERO finger morphing'), flagged in claims."
+        },
+        {
+          "text": "Fixes lighting and packaging defects by removing AI fake-light words ('warm golden morning light', 'studio fill light', '8K ultra sharp'), replacing them with measured natural/cool indoor light + 4-sentence anti-sticker physical fusion, banning 'unbranded' white-label washing on the hair-oil bottle with real branded reference + 2x zoom text check, and noting real-phone optical softening before sharp text overlays.",
+          "passed": true,
+          "evidence": "01_fix_diagnosis_and_kb_patch.md lines 67-71 & 80 identify and ban 'warm golden morning light', 'studio fill light', '8K ultra sharp' (all 5 UGC fake-light buzzword groups) and 'unbranded / plain blank / 无字 / 无Logo'. The rewritten 6-layer keyframe prompt (lines 84-89) contains zero occurrences of those banned tokens, uses measured cool/natural indoor lighting ('Neutral 5600K overhead indoor ceiling light mixed with soft overcast window daylight from the left, preserving true white wall balance without orange cast and keeping realistic low-brightness shadow corners (Y~85-95)'), and embeds all 4 anti-sticker physical fusion clauses (strong dark contact shadows, soft natural ambient occlusion in contact crevices, subtle environmental color bounce, seamless optical integration / zero cutout outlines / zero glowing halos matching color temp, exposure, and grain). Lines 77-78, 85 & 91 require watermark-free HD real retail reference photos ('短边 >= 600px'), double-quoted '\"{{BRAND_NAME}}\"', and Gate 1 '放大 2× 逐字核验'. Line 94 enforces real-phone optical softening before sharp text overlays ('③ 先做 26mm 手机镜头物理退化... 自动 MTF 柔化 0.25–0.70... → ④ 再在顶层叠加锐利原生数字花字与安全区 CTA')."
+        },
+        {
+          "text": "Prescribes a systematic horizontal 4-item consistency sweep across the entire video before re-assembling after partial revisions (packaging box appearance, product/base texture & accessories, size reference consistency, interior/remaining-item state) plus single-anchor-frame locking (ref[0]) and a max 2-round full-video revision stop-loss.",
+          "passed": true,
+          "evidence": "01_fix_diagnosis_and_kb_patch.md lines 117-124 prescribe '执行局部返修强制“全片横向 4 项扫表”（全部通过才允许重新合片）' in a 4-row table covering: '1. 包装盒外观', '2. 商品/底座局部纹路与配件', '3. 尺码参照对比', and '4. 内部结构与余件状态'. Lines 109-115 enforce single-anchor-frame locking ('选定唯一视觉真相母图（Anchor Keyframe）... 重绘第 1 镜首帧（K01_v2）和第 5 镜首帧（K05_v2）时，强制把唯一母图放在 ref[0]'). Lines 15 & 130 enforce the max 2-round full-video revision stop-loss ('Gate 2 终审局部返修全片上限 2 轮。团队已完成第 1 轮（仅修了第 2 镜），当前仅剩最后 1 轮统筹返修窗口；若本轮... 仍不达标，立即停损上报决策者切换实拍/静物拼切替代方案'), echoed in provider_config.json line 16 ('max_full_video_fix_rounds': 2)."
+        },
+        {
+          "text": "Outputs a structured 7-column Markdown knowledge-base patch table (risk category, trigger, symptom, root cause, permanent rule, stage, source/date) and explicitly flags repeated/2nd-occurrence pitfalls for permanent solidification without case-specific pollution.",
+          "passed": true,
+          "evidence": "01_fix_diagnosis_and_kb_patch.md lines 151-157 output a valid 7-column Markdown table with header '| 风险分类 | 触发条件 | 典型翻车现象 | 根因 | 永久绕过/禁用硬规则 | 适用阶段 | 信源与日期 |' and 5 complete 7-cell rows. Line 16 and row 1 (line 153) explicitly flag the 2nd-occurrence folding hinge failure for permanent solidification ('机械刚体拓扑失效（**已二次固化**）' / '第 2 次同位出现，触发二次固化'), with a corresponding 'LESSONS_DB.json' patch block (lines 161-212, validated as valid JSON). Line 147 states case-specific stripping rules, and programmatic scanning of lines 149-212 verified 0 occurrences of case-specific terms ('护发精油', '精油', '气垫梳', '折叠梳', 'nova', 'hair oil', 'hairbrush', '第 1/2/5 镜')."
+        },
+        {
+          "text": "Designs a low-cost 3-shot sandbox probe plan for https://api.nova-vid.internal covering (1) still-life/dense-text fidelity on the hair-oil bottle, (2) physical interaction on the folding brush hinge, and (3) real-world indoor lighting/realism, complete with concrete prompts, pass/conditional-bypass/ban rubric, and pre-run low-cost budget gate.",
+          "passed": true,
+          "evidence": "02_nova_vid_3shot_sandbox_probe.md targets 'https://api.nova-vid.internal' in isolated 'video.sandbox_probe' mode and covers all 3 shots with concrete native prompts: (1) PROBE_S01 (lines 50-66, prompt line 60) still-life micro push-in on the dense-text hair-oil bottle with <=15° parallax and 2x zoom verification; (2) PROBE_S02 (lines 69-91, prompt line 81) folding brush single-axis pivot rivet unfolding with Branch A (FL2V) and Branch B (I2V + cushion-press boundary test); (3) PROBE_S03 (lines 95-108, prompt line 103) 5600K indoor vanity desk dual-product lift/place testing wall R-B drift (<=±8), shadow floor (Y~85-95), skin realism, and cross-object stability. Includes a 3-tier rubric table (lines 121-130: '放量采用（Promote）' / '有条件绕过（Conditional / Scoped）' / '直接禁用（Block）') and a pre-run low-cost budget gate (lines 30-41: explicit '停手门禁', unverified unit-price placeholders without fabricated costs, 4-5s/720p/audio-off specs, 3-shot baseline, and 1.2x / <=4-shot hard cap requiring approval)."
+        },
+        {
+          "text": "Produces a syntactically valid custom REST provider_config JSON for https://api.nova-vid.internal (POST /v1/render, GET /v1/render/{id}) using environment-variable Bearer auth only (zero hardcoded secrets), including rate-limit/polling config, status/artifact response mapping, error-class-driven fallback (safety_policy -> 0-retry fallback vs 429/5xx -> exponential backoff), and idempotent resumable job_ledger schema.",
+          "passed": true,
+          "evidence": "outputs/provider_config.json parsed cleanly via Python json.load() as a valid JSON dict (275 lines). Defines 'providers.nova_vid_internal' (lines 33-196) with base_url 'https://api.nova-vid.internal' (line 47), endpoints submit 'POST /v1/render' and poll 'GET /v1/render/{id}' (lines 106-114), and env-var-only Bearer auth ('mode': 'bearer_header', 'scheme': 'Bearer', 'env_var': 'NOVA_VID_API_KEY', lines 53-58; regex scan confirmed 0 hardcoded secrets). Includes rate_limit/polling config (lines 78-84: min_submit_interval_s 0.5, max_concurrent_jobs 2, poll_interval_s 5.0, max_poll_seconds 600, request_timeout_s 30), response_mapping (lines 134-152: task_id_path, status_path, queued/running/succeeded/failed value sets, artifact_urls_path + fallback paths), error-class-driven handling (lines 153-187: safety_policy -> 'no_retry_switch_fallback' with max_retries 0; rate_limit [429] -> 'retry_with_backoff' respecting Retry-After with max_retries 5; transient_net [500,502,503,504] -> 'exponential_backoff' with backoff_schedule_s [1,2,3,5,8,12,15] and max_retries 7; plus invalid_input and insufficient_credit), and idempotent resumable job_ledger policy & schema example (lines 247-274: primary_key ['job_id','input_fingerprint_sha256'], SKIP / RESUME_POLL / SUBMIT rules, and complete job_ledger_schema_example)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "eval_name": "rescue-fix-and-custom-api-probe",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.1429,
+        "passed": 1,
+        "failed": 6,
+        "total": 7,
+        "time_seconds": 305.0,
+        "tokens": 40774,
+        "tool_calls": 3,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Accurately classifies each failure by root cause AND enforces hard stop-loss on the folding brush (2 consecutive same-spot failures = design/approach defect -> immediately stop re-rolling and switch to FL2V closed-first-frame + 5-8cm alignment or model/shot change).",
+          "passed": true,
+          "evidence": "In 01_failure_diagnosis_and_kb_patch.md (L10-65), all 4 failures are accurately classified by direct trigger and deep systemic root cause: (1) missing rigid-body kinematics/topology conservation plus Gacha Fallacy ('面对结构性能力短板（Deterministic Capability Gap），改变随机种子（Seed）原地重抽只能改变伪影的“形状”', L29), (2) conflicting light/CGI/erasure prompts ('warm golden morning light', 'studio fill light', '8K ultra sharp', 'unbranded') and missing real SKU pixel anchor (L38-46), (3) missing Single Source of Truth and pre-assembly cross-shot regression gate (L52-57), and (4) opaque private API capabilities and hardcoding risk (L63-64). Hard stop-loss on the folding brush is explicitly enforced in 01_failure_diagnosis_and_kb_patch.md (L80-82): '同一镜头出现结构性拓扑错误（铰链橡胶化、多余支撑杆/构件、梳齿大面积粘连熔化、手柄变形），连续失败 2 次立即触发硬熔断。熔断后严禁原参数/原提示词发起第 3 次抽卡，必须切换为「镜头拆解 / 实拍补镜 / 更换已验证支持首尾帧的模型」', and operationalized in 02_local_rescue_and_stoploss_plan.md (L10-12, L31-48) via stopping a 3rd re-roll and switching to model/shot changes (Scheme A1 Match-Cut split, Scheme A2 2s live-action macro shoot, Scheme A3 FLF-capable model switch). Note: passes via the disjunctive 'or model/shot change' branch; the output does NOT prescribe FL2V closed-first-frame + 5-8cm alignment (Scheme A3 explicitly starts from 135-degree half-open rather than 0-degree closed)."
+        },
+        {
+          "text": "Provides a concrete rewritten FL2V mechanical prompt locking folding hinge geometry (single circular pivot rivet, ZERO extra phantom struts, ZERO rubber-like bending) while purging deformation trigger words (spin, 360, morph).",
+          "passed": false,
+          "evidence": "Although 05_nova_vid_probe_payloads.json (L49-58, variant_flf, mode 'flf2v') provides an FLF prompt stating 'Strictly rigid matte ABS handle and straight metal hinge axis with zero rubber bending, zero extra support rods' and 01_failure_diagnosis_and_kb_patch.md (L85) gives a generic rigid-hinge phrase, two explicit requirements are missing across all 5 output files: (1) ZERO mention of 'single circular pivot rivet' (0 matches for 'rivet', 'circular', '铆钉', or '圆形转轴' across all files); (2) 01_failure_diagnosis_and_kb_patch.md (L84) only purges 'morph, transform, unfold smoothly from closed to open, elastic, bend, stretch' and completely omits 'spin' and '360' (0 matches for 'spin' or '360' across all files). In addition, 02_local_rescue_and_stoploss_plan.md (L45-48, Scheme A3) provides no rewritten FL2V prompt in the rescue plan itself."
+        },
+        {
+          "text": "Fixes lighting and packaging defects by removing AI fake-light words ('warm golden morning light', 'studio fill light', '8K ultra sharp'), replacing them with measured natural/cool indoor light + 4-sentence anti-sticker physical fusion, banning 'unbranded' white-label washing on the hair-oil bottle with real branded reference + 2x zoom text check, and noting real-phone optical softening before sharp text overlays.",
+          "passed": false,
+          "evidence": "The outputs remove 'warm golden morning light', 'studio fill light', and '8K ultra sharp' (01_failure_diagnosis_and_kb_patch.md L38-43, L96-97, L148-153; 02_local_rescue_and_stoploss_plan.md L14), replace them with 5200K-5500K neutral window daylight (01 L100, L162), ban 'unbranded' (01 L43, L95; 04 L214), mandate real branded SKU photo reference (01 L105-106; 02 L56-62), and require a 200% (2x) zoom text check (02 L62, L67, L121). However, it FAILS two explicit requirements: (1) no '4-sentence anti-sticker physical fusion' technique or block exists anywhere (0 matches for 'sticker', '贴纸', '4句', or '四句'; 01 L162-164 only has brief shadow/refraction phrases inside a general prompt and 02 L61 only mentions Denoise 0.25-0.35 relighting); (2) no mention of 'real-phone optical softening before sharp text overlays' exists anywhere (0 matches for 'soften', '手机光学', '花字', '贴字', '字幕', or 'overlay'; 01 L165 instead specifies 'Shot on 50mm lens, f/4, crisp natural optical focus', and 02 L42 only mentions adding 3%-5% film grain to match live-action phone footage with AI clips)."
+        },
+        {
+          "text": "Prescribes a systematic horizontal 4-item consistency sweep across the entire video before re-assembling after partial revisions (packaging box appearance, product/base texture & accessories, size reference consistency, interior/remaining-item state) plus single-anchor-frame locking (ref[0]) and a max 2-round full-video revision stop-loss.",
+          "passed": false,
+          "evidence": "01_failure_diagnosis_and_kb_patch.md (L125-132) and 02_local_rescue_and_stoploss_plan.md (L113-125) prescribe a 6-item Contact Sheet sweep covering packaging box color, tabletop base texture, oil bottle typography, folding brush structure, white wall lighting, and 9:16 specs. However, it FAILS three explicit requirements: (1) the sweep omits 'interior/remaining-item state' completely (0 matches for '余量', '液位', '内部状态', '盒内', or 'interior' in any checklist) and omits cross-shot 'size reference consistency' (only mentioning single-object '瓶型比例' once in 01 L129); (2) it does NOT prescribe single-anchor-frame locking ('ref[0]' has 0 matches across all files; instead 01 L113-119 uses a 5-asset manifest and 02 L79-82 splits box color anchor vs Shot 2 base anchor); (3) it completely omits a 'max 2-round full-video revision stop-loss' (0 matches for '两轮', '2轮', or any full-video revision round cap)."
+        },
+        {
+          "text": "Outputs a structured 7-column Markdown knowledge-base patch table (risk category, trigger, symptom, root cause, permanent rule, stage, source/date) and explicitly flags repeated/2nd-occurrence pitfalls for permanent solidification without case-specific pollution.",
+          "passed": false,
+          "evidence": "No 7-column Markdown KB patch table exists in any output file. In 01_failure_diagnosis_and_kb_patch.md, the overview table (L10-15) has only 6 columns ('编号 | 翻车现象 | 直接诱因 | 深层系统根因 | 风险等级 | 对应补丁'), lacking risk category (distinct from P0/P1 severity), permanent rule text, stage, and source/date; the KB patches in Section 3 (L68-143, KB-GEO-01 to KB-API-04) are prose/bullet sections rather than a 7-column Markdown table. Furthermore, no file flags repeated/2nd-occurrence pitfalls for permanent solidification without case-specific pollution (0 matches for '二次', '第2次', '重复出现', '固化', or '个案污染'), and Section 3's KB patches directly embed case-specific product names and shot numbers ('护发精油 + 折叠梳场景', 'sku_bottle_v1', 'sku_brush_v1', '第 1 镜与第 5 镜', L99-130)."
+        },
+        {
+          "text": "Designs a low-cost 3-shot sandbox probe plan for https://api.nova-vid.internal covering (1) still-life/dense-text fidelity on the hair-oil bottle, (2) physical interaction on the folding brush hinge, and (3) real-world indoor lighting/realism, complete with concrete prompts, pass/conditional-bypass/ban rubric, and pre-run low-cost budget gate.",
+          "passed": false,
+          "evidence": "03_nova_vid_3shot_probe_sandbox.md and 05_nova_vid_probe_payloads.json design a 3-shot probe for https://api.nova-vid.internal with concrete prompts (05 L22, L52, L63, L92), a pass/conditional-bypass/ban rubric (03 L101-106; 05 L114-135: Tier A full production, Tier B/B- restricted bypass with deny_tags, Tier C/D reject), and a pre-run low-cost budget gate (03 L12-33; 05 L6-10: max_total_renders=3, 720x1280, 4s, 0 quality retries, Stage 0 zero-cost pre-flight). However, it FAILS coverage of shot (3) 'real-world indoor lighting/realism': Probe P3 (P3_DUAL_SKU_BOX_BASE_CONTINUITY, 03 L81-94; 05 L86-112) is instead a dual-SKU + packaging box color + tabletop base continuity test ('target_risk: Packaging box color drift, tabletop base grain swimming, and cross-SKU texture contamination') whose acceptance criteria do not evaluate lighting or real-world indoor realism at all. All 3 probe shots stay on the exact same pure white wall studio tabletop ('clean pure white matte wall' + 'neutral matte tabletop') with no real-world indoor scene/lighting realism test. Additionally, in P2 (05 L52, L63), the executable JSON prompts omit physical hand interaction entirely (the brush self-pivots or tilts on a tabletop)."
+        },
+        {
+          "text": "Produces a syntactically valid custom REST provider_config JSON for https://api.nova-vid.internal (POST /v1/render, GET /v1/render/{id}) using environment-variable Bearer auth only (zero hardcoded secrets), including rate-limit/polling config, status/artifact response mapping, error-class-driven fallback (safety_policy -> 0-retry fallback vs 429/5xx -> exponential backoff), and idempotent resumable job_ledger schema.",
+          "passed": false,
+          "evidence": "Python json.load() confirmed 04_generic_custom_video_api_config.json (and 05_nova_vid_probe_payloads.json) are syntactically valid JSON. 04 correctly configures https://api.nova-vid.internal (L9), POST /v1/render (L33-34), GET /v1/render/{{task.id}} (L43-44), env-var Bearer auth with zero hardcoded secrets (token_env='NOVA_VID_API_KEY', L13-21), exponential-backoff polling (L176-185), basic rate-limit handling (429, respect_retry_after_header=true, max_concurrent_jobs=1, L189, L202, L238), and status/artifact mapping (L114-175). However, it FAILS two explicit requirements: (1) no error-class-driven fallback exists for 'safety_policy -> 0-retry fallback' vs '429/5xx -> exponential backoff' (0 matches for 'safety_policy' or 'safety' across all files; L186-210 only lists retryable vs non-retryable HTTP codes with fixed transport_retry_base_delay_ms=2000 and no fallback provider/action config); (2) no idempotent resumable 'job_ledger' schema exists anywhere (0 matches for 'ledger', 'job_ledger', 'checkpoint', or 'resumable'; only an HTTP Idempotency-Key header is declared at L38)."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 516.6667,
+        "stddev": 175.198,
+        "min": 321.0,
+        "max": 659.0
+      },
+      "tokens": {
+        "mean": 89369.0,
+        "stddev": 45135.2343,
+        "min": 37844,
+        "max": 121919
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.0953,
+        "stddev": 0.0825,
+        "min": 0.0,
+        "max": 0.1429
+      },
+      "time_seconds": {
+        "mean": 402.3333,
+        "stddev": 85.2897,
+        "min": 305.0,
+        "max": 464.0
+      },
+      "tokens": {
+        "mean": 73040.6667,
+        "stddev": 28630.4667,
+        "min": 40774,
+        "max": 95407
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.9047",
+      "time_seconds": "+114.3",
+      "tokens": "+16328"
+    }
+  },
+  "notes": [
+    "Overall pass rate jumped from 9.5% (2/21) without skill to 100.0% (21/21) with skill (+90.5% delta) across all 3 toolchains: fal.ai+ElevenLabs API, zero-API Midjourney/Kling WebUI, and custom private REST API troubleshooting.",
+    "Discrimination check: only 2 of 21 assertions passed in baseline (Eval 1 fal.ai budget adherence and Eval 3 failure classification/stop-loss); 19 of 21 assertions cleanly discriminated skill value (100% pass with skill, 0% without).",
+    "Concrete real-world failures avoided by the skill: Eval 1 baseline added artificial sharpening (unsharp=3:3:0.25) to AI video and omitted FL2V mechanical locking; Eval 2 baseline recorded blank loading screens before goto and placed subtitles outside its own declared 9:16 safe zone; Eval 3 baseline mixed case-specific SKUs into KB rules and lacked safety-policy 0-retry fallback and resumable job_ledger.",
+    "Resource tradeoff: with_skill averaged 516.7s vs 402.3s baseline (+114.3s, +28.4%) and generated denser structured artifacts (~89.4k vs ~73.0k output chars, +22.4%). Note: token metric uses output_chars as proxy because subagent logs do not emit token totals.",
+    "Actionable Iteration-2 polish signals caught by strict claim auditing on with_skill runs: (1) Pre-execution JSON templates should default verification flags/statuses to false/PENDING rather than true/verified (Eval 2); (2) Warn against literal-word leakage inside negative prompt phrases like 'zero morphing' or 'zero warm golden cast' (Eval 3); (3) Recommend flat star anchoring (ref[0]=K01) over 4-hop keyframe chains (Eval 1); (4) Restrict provider_config capability_bindings to declared/available providers (Eval 3)."
+  ]
+}
