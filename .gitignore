@@ -1,0 +1,16 @@
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Build artifacts & local secrets
+dist/
+.env
+.env.*
+.local-blocklist.txt
+
+# Large transient eval outputs / interactive static HTML viewers (keep benchmark.md/json tracked)
+evals/workspace/
+evals/runs/*/eval_review.html
