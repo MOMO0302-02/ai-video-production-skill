@@ -4,19 +4,20 @@
 
 ---
 
-## 核心特性（v1.3.0）
+## 核心特性（v1.4.0）
 
-- **工具链完全无关**：不管使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI、任意自定义 REST 接口，还是**零 API 的纯网页版工具（可灵/即梦/Midjourney/剪映网页版）**，均按同一套“能力抽象 → 5 原语适配 → 幂等账本 / 两阶段手工交接”跑通。
+- **工具链完全无关**：不管使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI、任意自定义 REST 接口，还是**零 API 的纯网页版工具（可灵/即梦/Midjourney/剪映网页版）**，均按同一套“能力抽象 → 四级选型与量化溢流 → 5 原语适配 → 幂等账本 / 两阶段手工交接”跑通。
 - **工业级防翻车工艺**：
-  - 70% 首帧 + 30% 单镜微动/本地 0 帧硬切/真手机光学还原（禁用人为过锐化，先柔底片再叠锐字）；
-  - 扁平星型母图锚定（防多跳色温漂移）、防否定句字面泄露、正版包装 2× 验字防白牌；
+  - 70% 首帧 + 30% 单镜 `2–5s` 微动/本地 0 帧硬切/真手机光学还原（禁用人为过锐化，先柔底片再叠锐字）；
+  - 扁平星型母图锚定（防多跳色温漂移）、防否定句字面泄露、正版包装 2× 验字防白牌、单 SKU 纯净裁图防克隆、平铺↔对镜镜像手性与纯配乐闭口防对口型；
   - 6 大机械物理 FL2V 双帧锁 + 5–8cm 起手对准 + Gate 1 机械 6 项表 + 3 抽/2 连败止损；
   - 局部返修“全片横向 4 项扫表” + 确定性 Layer 1 技术探针 + 无剧透 Layer 2 盲审。
-- **全域电商业务与主流模型全覆盖（v1.2–v1.3）**：
-  - 4 大高难垂直品类专项（服饰 VTON、食品食欲感暖光例外、美妆试色与 Before/After 红线、家居大件尺度防微缩）；
-  - 客单价分层脚本、商详 1:1 & 3:4 **静音主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵、商家实拍丑素材 + AI 混合流；
-  - 国内电商平台（抖音/巨量千川、小红书 3:4、淘宝/天猫、视频号、《广告法》红线）与多语出海防膨胀爆框（含泰语 HarfBuzz 声调渲染与多语 TTS 语种核验）本地化规范；
-  - 10 大图像/视频模型家族避坑（含 Runway Gen-4/Gen-4.5）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / Remotion），未实测项严守 `[待3镜沙盒自测]` 标注。
+- **全品类、全制作形态与全球全市场覆盖（v1.2–v1.4）**：
+  - 统一覆盖 **纯 AIGC、真人实拍、合规二创/混剪重构、实拍 + AI 混合流** 四大电商视频形态；
+  - 5 大高难垂直品类专项（服饰 VTON、食品食欲感暖光例外、美妆试色与审核红线、家居大件尺度防微缩、**手办/潮玩/盲盒强 IP 路由与拆盒隔离**）；
+  - 客单价分层脚本、商详 1:1 & 3:4 **静音主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵；
+  - **全球所有主流市场本地化规范**：中国大陆（抖音/千川、小红书、淘宝/天猫、视频号、《广告法》）、欧美澳新（TikTok/Meta/Amazon、FTC/`#ad`）、东南亚（TikTok Shop SEA/Shopee/Lazada 六国字形、Halal 红线、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化红线）及拉美（pt-BR/拉美西语）；
+  - **12 大图像/视频模型家族避坑**（含 NB3 同价汰旧、FLUX 3 Klein、Kling 4.0 Flash 无尾帧红线、Runway Gen-4/4.5、HappyWan 2s 短镜/`edit`、PixVerse v6 / Vidu Q4 / Wan 3.0）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / Remotion），未实测项严守 `[待3镜沙盒自测]` 标注。
 - **三层声明式数据契约**：`hero_refs.json`（真实资产锁定）→ `storyboard.json`（DAG 生成与合规/预算门禁）→ `assembly_spec.json`（0 成本本地无限次返修）。
 
 ---
@@ -52,7 +53,7 @@ python -X utf8 tools/validate_skill.py
 
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
-python -X utf8 tools/build_release.py --version 1.3.0
+python -X utf8 tools/build_release.py --version 1.4.0
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

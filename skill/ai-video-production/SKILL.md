@@ -1,19 +1,18 @@
 ---
 name: ai-video-production
 description: >-
-  End-to-end, provider-agnostic AI e-commerce video production system synthesizing industrial
-  short-video workflows, vertical category craft (gadgets, apparel/VTON, food, beauty, large
-  appliances), silent PDP & paid-ad conversion strategy, real+AI hybrid editing, CN/global
-  localization, universal API/MCP/local/WebUI execution, mobile web screen-recording, broadcast
-  post-production, and multi-gate QA. Use whenever planning, scripting, storyboarding, prompting,
-  budgeting, generating, assembling, troubleshooting, or QA-ing an e-commerce or brand video,
-  connecting any API/MCP/ComfyUI/custom REST/zero-API WebUI, probing a new model, or fixing AI
-  video defects (fake lighting, morphing hinges, warped logos, audio glitches, pacing issues).
+  End-to-end, provider-agnostic AI and hybrid e-commerce video production system covering AIGC,
+  live-action shooting, compliant remix/re-editing, and real+AI workflows across all categories
+  (gadgets, apparel/VTON, food, beauty, large appliances, collectibles/blind boxes) and all global
+  markets (US/EU, CN, SEA, JP/KR, MENA, LATAM — TikTok, Meta, Shopee, Lazada, Amazon, Douyin).
+  Covers scripting, storyboarding, capability routing, prompting, budgeting, API/MCP/local/WebUI
+  execution, mobile web recording, broadcast post-production, and multi-gate QA. Use for planning,
+  generating, editing, remixing, localizing, troubleshooting, or QA-ing any e-commerce video.
 ---
 
 # Universal AI Video Production System
 
-一套**供应商无关、工具链无关**的工业级 AI 视频制作总控方法论与工程规范。无论使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI / 开源模型、自定义 REST 接口，还是**零 API 的纯网页版工具**，都可以按同一套“前置 0 成本定基 → 能力路由 → 高保真首帧 → 单镜微动 → 本地确定性合成 → 硬质检闭环”跑通高转化成片。
+一套**供应商无关、工具链无关、全品类全市场通用**的工业级电商视频生产总控方法论，统一覆盖 **纯 AIGC、真人实拍、合规二创/混剪重构、以及实拍 + AI 混合流** 四大制作形态。无论使用者手头是聚合网关 API、官方直连 API、MCP 工具池、本地 ComfyUI / 开源模型、自定义 REST 接口、真实手机/相机拍摄素材，还是**零 API 的纯网页版工具**，均可按同一套“前置 0 成本定基 → 能力路由 → 画面定型与剪辑 → 本地确定性后期 → 硬质检闭环”跑通高转化成片。
 
 > **为什么这套架构有效？**
 > 实战证明，成片真实感 **70% 决定于首帧底图**（真实商品参考、自然肤质/杂物、准确物理光源与接地），**30% 决定于单镜单动作微动 + 本地 0 帧硬切 + 真手机光学/广播级音频后处理**。同时，把“策划/生成/剪辑”拆成三层声明式文件，可以让审片后的绝大多数修改（删镜、重配音、改字幕、加 CTA、调节奏）以 **0 API 成本**在本地分钟级重渲。
@@ -31,9 +30,9 @@ description: >-
 | 接入任意 API / 聚合网关 / MCP / ComfyUI / 自定义 REST / 零 API 网页手工交接 | [references/api-adapters.md](./references/api-adapters.md) |
 | 首帧 6 层公式、去 AI 假光、机械物理双帧锁、A 档 2.0 光学退化 | [references/craft-realism-and-physics.md](./references/craft-realism-and-physics.md) |
 | 5 大题材原型、F1–F6 多形式宣传矩阵、去广告腔剧本、48h 测流 | [references/archetypes.md](./references/archetypes.md) |
-| 电商 4 大难点品类（服饰/食品/美妆/大件）、客单价/静音主图/投后归因、实拍 AI 混剪 | [references/ecom-verticals-and-conversion.md](./references/ecom-verticals-and-conversion.md) |
-| 国内电商平台（抖音/小红书/淘宝/视频号）与多语出海本地化规范 | [references/localization-cn-and-global.md](./references/localization-cn-and-global.md) |
-| 10 大模型家族（NB/GPT/Seedream/FLUX/MJ/Veo/Seedance/MiniMax/Sora/Kling/Runway）与开源栈（Wan 2.2/LTX-2）避坑 | [references/model-field-guide.md](./references/model-field-guide.md) |
+| 电商 5 大垂直品类（服饰/食品/美妆/大件/潮玩手办）、客单价/静音主图/投后归因、真人实拍与合规二创混剪 | [references/ecom-verticals-and-conversion.md](./references/ecom-verticals-and-conversion.md) |
+| 全球所有市场本地化（国内/欧美/东南亚/日韩/中东/拉美画幅、字形、合规与多语复用） | [references/localization-cn-and-global.md](./references/localization-cn-and-global.md) |
+| 12 大模型家族（NB3/GPT/Seedream/FLUX 3/MJ/Veo/Omni/Seedance/MiniMax/Sora/Kling 4/Runway/HappyWan/PixVerse/Vidu/Wan 3）与开源栈避坑 | [references/model-field-guide.md](./references/model-field-guide.md) |
 | 6 大工作模式（`/create` `/probe` `/fix` `/digest` `/research` `/init`）与三层 JSON 规范 | [references/modes-and-schemas.md](./references/modes-and-schemas.md) |
 | 自动化技术探针阈值、无剧透盲审、Playwright 9:16 真机录屏、广播级母带混音 | [references/qa-and-postprod.md](./references/qa-and-postprod.md) |
 
@@ -66,11 +65,11 @@ description: >-
    - **活跃 MCP 工具**：检查当前会话是否已挂载图像/视频/音频生成 MCP 及其实时队列负载。
    - **本地运行环境**：检查本地 ComfyUI 端口、Python（PyAV / PIL / NumPy / Playwright）、FFmpeg、Faster-Whisper 或 Remotion。
    - **零 API 降级**：若用户只有网页版工具（可灵/即梦/Runway/Midjourney/剪映等），自动切换至 **Manual WebUI Handoff 模式**——导出带编号 Prompt、参考图路径、参数和**严格目标文件名**的 `MANUAL_GENERATION_BRIEF.md`，用户拖入产出文件后无缝接管后续本地合成与 QA。
-2. **分镜只声明抽象能力，执行时再绑定具体后端**：
+2. **分镜只声明抽象能力，执行时按四级裁决优先级绑定具体后端**：
    - 例如 `image.realism_reflock`、`image.dense_text`、`video.i2v_workhorse`、`video.fl2v_physics`、`video.r2v_multiref`、`video.native_audio`、`audio.tts`、`audio.bgm`。
-   - 同一系列/同一账号尽量锁定同一套主力模型，保持画风、人声与质感连贯；免费/本地池被高优批量任务占满时，其他并发任务自动分流至高性价比 API 通道。
+   - **四级裁决顺序**：`① 本片/单镜物理与合规需求 + 同价新模型淘汰老模型红线（第一原则） > ② 动态算力通道避让（优先同宗跨通道平替） > ③ 同号同类型尽量沿用主引擎保画风 > ④ 性价比微调`。严禁为“同号固定”硬套已被同价替代的老模型。
 3. **先报预算明细，获批再调用付费接口**：
-   - 实时核查所用接口的最新模型与单价（不凭旧记忆硬选老模型），列出逐张/逐镜预计消耗与封顶预算（通常基准 + 20% 封顶），经用户确认后再发起生成；全过程维护幂等断点续传账本 `job_ledger.json`，绝不因中断重跑重复扣费。
+   - 实时核查所用接口的最新模型与单价，列出逐张/逐镜预计消耗与封顶预算（基准 + 20% 封顶），经用户确认后再发起付费生成（纯免费/本地 `0` 成本通道仅发 1 行选型与负载报备即可直跑）；全过程维护幂等断点续传账本 `job_ledger.json`，绝不因中断重跑重复扣费。
 
 ---
 
@@ -80,9 +79,9 @@ description: >-
 
 1. **动作物理化**：禁写抽象词（“高级感”“优雅展示”），必须翻译为可拍的接触点、施力方向、位移幅度与物理轨迹。
 2. **镜头完全自包含**：每一镜都独立写清主体、商品/道具、动作、场景、光源与运镜；**严禁出现“延续上一镜”“同图 2 姿势”等跨镜指代**（模型读不到上镜上下文，只会自由发挥导致漂移）。
-3. **单镜单动作 + 本地 0 帧硬切**：单条 AI 镜头控制在 `3–5s` 且仅承载 **1 个单向连续微动作**；逆向复合动作（如刮净→舀起、拆开→复原）强制拆成两镜；一切快切、变装、节奏卡点交本地 0 帧硬切完成，严禁靠“把前拍放大 28% 复读”凑时长。
+3. **单镜单动作 + 本地 0 帧硬切**：单条 AI 镜头控制在 `2–5s`（支持 `2s` 精准短镜控费的新一代模型优先按动作取 `2–3s`）且仅承载 **1 个单向连续微动作**；逆向复合动作（如刮净→舀起、拆开→复原）强制拆成两镜；一切快切、变装、节奏卡点交本地 0 帧硬切完成，严禁靠“把前拍放大 28% 复读”凑时长。
 4. **商品/UI 保真与后期分工**：
-   - 真实商品严禁纯 T2V，必须“真品高清参考图（短边 `>=600px`、无水印、校验在售非死链）→ 高保真首帧锁大标并 `2×` 验字 → I2V/FL2V 微动”或实拍合成；**严禁写 `unbranded/无字` 把正版带标商品洗成廉价白牌**。
+   - 真实商品严禁纯 T2V，必须“真品高清单品参考图（短边 `>=600px`、无水印、多瓶套装先裁纯净单 SKU 防克隆副瓶、校验在售非死链）→ 高保真首帧锁大标并 `2×` 验字 → I2V/FL2V 微动”或实拍合成；**严禁写 `unbranded/无字` 把正版带标商品洗成廉价白牌**。
    - **屏上价签、参数条、花字、CTA 按钮一律留白交后期代码叠加**；**网站/APP 界面一律用真实浏览器 9:16 移动端录屏**，严禁让 AI 伪造乱码网页 UI。
 5. **双轨光影边界与光学顺序**：
    - 素人 UGC / 带货 / 人设号永久禁用 5 类 AI 假光词（`warm golden glow`、`fairy-light bokeh`、`cozy warm glow`、`studio fill light`、`8K/DSLR/porcelain skin`）与变形诱导词（`spin/360/fast zoom/morph`），**连 `zero morphing` / `zero warm golden` 这类否定式反写也要清零**（防模型字面抓取），一律按实测物理光源与刚体正向直写，并在后期严格执行 **“先做镜头光学柔化与微颗粒，再在顶层叠加带安全区折行的锐利原生数字花字”**（禁用人为过锐化）。

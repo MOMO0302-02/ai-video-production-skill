@@ -2,6 +2,16 @@
 
 All notable changes to `ai-video-production-skill` are documented in this file.
 
+## [1.4.0] - 2026-12-11
+### Added
+- **全球全市场本地化无死角**（[references/localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md)）：升级为覆盖中国大陆、欧美澳新、东南亚（TikTok Shop SEA / Shopee / Lazada 六国字形排版、Halal 红线、热带场景、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化规范）与拉美（pt-BR / 拉美西语）的全球市场矩阵。
+- **全形态制作与潮玩收藏品类补全**（[references/ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md)）：新增 **手办/潮玩/盲盒收藏品** 专项（强 IP 路由热回退、漆面/透明件防融化、拆盒状态隔离）以及 **纯真人实拍电商规范** 与 **合规二创/授权混剪结构重构**，使 Skill 完整覆盖 AIGC / 二创 / 真人实拍 / 半 AI 混合全电商视频形态。
+- **模型实战手册扩充至 12 大模型家族**（[references/model-field-guide.md](skill/ai-video-production/references/model-field-guide.md)）：新增 **Alibaba HappyWan / Prime**（2s 短镜攻坚、≤50 图、`edit` 强制 `duration=-1` + `aspect_ratio="adaptive"`、首尾帧与参考图互斥、输入视频双边计费）、**PixVerse v6 / Vidu Q4 / Wan 3.0 商业云端**、**FLUX 3 Klein**（精准编辑必关 `enhance_prompt=false`）、**Kling 4.0 Flash 仅首帧无尾帧红线**、**Seedream 5.5** 透明 PNG 与输入图逐张计费避坑，所有未实测新项均标注 `[待3镜沙盒自测]`。
+- **通用实盘物理与剪辑新坑固化**（[references/craft-realism-and-physics.md](skill/ai-video-production/references/craft-realism-and-physics.md) · [references/workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md)）：单 SKU 纯净裁剪防克隆副瓶、衬衫平铺↔对镜镜像手性闭环、纯配乐露脸闭口微笑防无声对口型与高频眨眼、硬切前手势提前 `>=0.35s` 收势、跨拍时间窗 `0.00s` 零重叠防同景别跳切、返修前清空旧自检包缓存及 `top 22%` 顶部安全留白。
+
+### Changed
+- **四级选型裁决优先级 + 同价汰旧 + 量化动态溢流**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/capability-routing.md](skill/ai-video-production/references/capability-routing.md)）：确立 `① 本片/单镜物理与合规需求 + 同价新模型淘汰老模型 > ② 动态算力通道避让（优先同宗跨通道） > ③ 同号同类尽量沿用 > ④ 性价比微调` 唯一裁决顺序，淘汰同价老版 `NB 2.1` 默认推荐；补齐共享池忙态阈值（P0 批量在跑或排队 `>=6`）、非急单双方案报价与 `0` 成本池报备直跑边界；单镜时长下限放宽至 `2–5s` 适配 `2s` 精准短镜控费。
+
 ## [1.3.0] - 2026-12-11
 ### Added
 - 扩展 [references/model-field-guide.md](skill/ai-video-production/references/model-field-guide.md) 至 **10 大模型家族**：基于官方文档新增 **Runway Gen-4 Turbo / Gen-4.5**（`POST /v1/image_to_video` 固定 `ratio` 像素比白名单、`0.5–2.0` 输入宽高比、`<=1000` 字符纯变化量 4 轨道、`promptExpansionMode` 与单首帧机械边界），并升级本地开源栈至 **Wan 2.2**（`TI2V-5B` / `MoE A14B` 显存档位）与 **LTX-2 / LTX-2.3**（原生音画联合、FL2V、`8n+1` 帧数硬约束、`32/64` 宽高倍数、4–8 句现在时段落语法）；所有未实盘压测条目统一标注 `[待3镜沙盒自测]`。

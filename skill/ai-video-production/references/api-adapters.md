@@ -12,7 +12,7 @@
 | :--- | :--- | :--- | :--- |
 | **1. 聚合网关 HTTP API** | KIE、fal.ai、Replicate、HeyGen、Atlas Cloud 等 | 环境变量（`KIE_API_KEY` / `FAL_KEY` / `REPLICATE_API_TOKEN` / `HEYGEN_API_KEY` 等） | 一个 Key 调多家模型，最方便跨厂商回退 |
 | **2. 官方直连 API** | Google Gemini/Veo、OpenAI Images/Sora、Kling Official、MiniMax、Runway、ElevenLabs、Suno | 对应官方 Env Var（`GEMINI_API_KEY` / `OPENAI_API_KEY` / `KLING_API_KEY` / `MINIMAX_API_KEY` / `RUNWAYML_API_SECRET` / `ELEVENLABS_API_KEY`） | 一手最新模型与完整参数、无中转加价 |
-| **3. MCP 工具池桥接** | `gflow-plus`、`kie` MCP 或任意自定义媒体生成 MCP | 检查当前 Agent 会话可用 MCP 工具列表与池状态 | 免写 HTTP 脚手架，可享免费/多账号池自动调度 |
+| **3. MCP 工具池桥接** | 多账号共享生图/生视频 MCP、聚合网关 MCP 或任意自定义媒体生成 MCP | 检查当前 Agent 会话可用 MCP 工具列表与池状态 | 免写 HTTP 脚手架，可享免费/多账号池自动调度 |
 | **4. 本地算力 / 开源服务** | ComfyUI（`localhost:8188`）、本地 Wan/LTX、Faster-Whisper、本地 TTS | 探测本地端口心跳或本机 CLI 可执行性 | 0 边际成本、极强可控性（ControlNet/LoRA）、隐私数据不出本机 |
 | **5. 零 API 网页手工模式** | 可灵/即梦/Runway/Midjourney/海螺/Suno/剪映网页版 | 无可用生成 API/MCP，或用户指定手动生成 | **零门槛通用兜底**，仍可 100% 享用方法论、分镜排雷、本地后期与 QA 体系 |
 
