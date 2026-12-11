@@ -1,0 +1,322 @@
+{
+  "metadata": {
+    "skill_name": "ai-video-production",
+    "skill_path": "skill/ai-video-production",
+    "executor_model": "Gemini 4 Neon",
+    "analyzer_model": "Gemini 4 Neon",
+    "timestamp": "2026-12-11T02:46:38Z",
+    "evals_run": [
+      "cn-hybrid-pdp-and-ad-diag",
+      "global-multilang-food-and-appliance"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 568.0,
+        "tokens": 83981,
+        "tool_calls": 13,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Differentiates CN platform specs accurately: Xiaohongshu uses 3:4 (1080x1440) avoiding hard-sell TV-shopping tone and respecting top/bottom(~18%)/right safe zones with life-like cover framing; Taobao PDP uses 1:1 (1080x1080) silent auto-play rules (5%-8% margins, first 2s readable without sound, bold Chinese callouts <=10 chars, 2.5-3.0s clean negative-space end spec/box-contents card overlaid via code rather than AI-drawn tables).",
+          "passed": true,
+          "evidence": "Verified in 01_master_production_plan.md, 02_compliance_checklist_and_copy.md, assembly_spec_xhs_3x4.json (1080x1440, avoids top/bottom ~18%/right UI, life-like cover, no hard-sell end card or TV-shopping copy) and assembly_spec_taobao_1x1_silent.json (1080x1080 silent auto-play, 5%-8% / 86px margins, first 2s readable callouts <=10 CN chars e.g. '丝绒哑光唇釉实拍' [8 chars], and 3.0s code-overlaid SPEC_END_CARD at t0=13.5..16.5s)."
+        },
+        {
+          "text": "Enforces beauty swatch & compliance dual-lock: preserves printed 'VELVET 08' tube branding (no white-label washing + 2x zoom legibility check), mandates neutral diffused daylight (5200K-5600K) with real swatch reference on skin/lips to prevent shade distortion/returns, keeps authentic skin texture (no plastic smoothing), and strictly bans exaggerated Before/After skin comparisons or medical/cure claims.",
+          "passed": true,
+          "evidence": "Verified in 01_master_production_plan.md, hero_refs.json, and storyboard_hybrid_master.json: locks 'VELVET 08' bilingual tube print with 2x zoom legibility check and zero white-label washing; mandates neutral diffused daylight (5200K-5600K) + real swatch card on hand/lip to prevent shade distortion; keeps natural pores/skin texture; explicitly bans exaggerated Before/After skin comparisons and medical/cure claims."
+        },
+        {
+          "text": "Enforces apparel VTON craft: locks on-body hero keyframe as ref[0] to derive flat-lay/multi-SKU consistency, uses flat star anchoring (master on-body ref[0]) with exact color names + HEX (#8B5A2B, #6E859B) keeping model identity/pose/lighting locked, forbids 360-degree full spins/pull-over dressing/crossed arms in favor of safe micro-motions (20-degree weight shift, hem lift, fabric rebound, 2-step mirror walk), and specifies heavyweight cotton drape.",
+          "passed": true,
+          "evidence": "Verified in 01_master_production_plan.md and 04_manual_webui_and_comfyui_brief.md: locks on-body hero keyframe K01 as ref[0] for flat-lay interlock and flat star-anchored multi-SKU recoloring using exact color names + HEX (#8B5A2B, #6E859B) with model identity/pose/lighting fixed; forbids 360-degree spins, pull-over dressing, and crossed arms in favor of safe micro-motions (20-degree shift, hem lift, fabric rebound, 2-step mirror walk) and heavyweight cotton drape."
+        },
+        {
+          "text": "Provides a complete 3-step Real+AI Hybrid workflow: (1) 0-cost local footage rescue (mobile HDR/HLG/PQ tonemap=hable to BT.709 SDR, VFR to 30fps CFR, edge crop/white-balance); (2) clear division of labor (real footage for high-fidelity swatch/logo details, AI for hook/B-roll or ComfyUI IC-Light relighting with 4-sentence anti-sticker integration); (3) calibrating AI clips to the REAL smartphone master clip's optical softness/luma/white-balance (forbidding sharp AI next to softer real footage), bridged with match cuts or continuous stereo room tone + BGM.",
+          "passed": true,
+          "evidence": "Verified in 01_master_production_plan.md and assembly_spec JSONs: Step 1 local 0-cost HDR rescue (tonemap=hable -> BT.709 SDR + 30fps CFR + crop/white-balance); Step 2 real footage for VELVET 08 tube & swatches, ComfyUI IC-Light background replacement with 4-sentence anti-sticker integration; Step 3 calibrates AI clips to the REAL smartphone master clip's optical softness/luma/white-balance (disable_artificial_sharpen=true, apply_before_overlays=true), bridged by 0-frame Match Cut + continuous stereo Room Tone & BGM."
+        },
+        {
+          "text": "Purges all CN Advertising Law & platform violations ('全网最低', '7天根治暗沉逆龄', '100%永不脱妆', '天花板/神器') and cliché openings ('家人们谁懂啊', '今天推荐一款') with a safe-vs-banned compliance table; sets natural CN VO pacing at 220-260 chars/min (3.7-4.3 chars/s), caps single-line Chinese captions at <=12-14 chars without splitting model names/units, and sets auto_wrap=true with safe-zone max_width_px in assembly_spec JSON.",
+          "passed": true,
+          "evidence": "Verified in 02_compliance_checklist_and_copy.md and both assembly_spec JSONs: purges all 4 Ad Law/platform violations ('全网最低价', '7天根治暗沉逆龄', '100%永不脱妆', '家人们谁懂啊/天花板神器') with safe replacement table; CN VO is 73 syllables / 18.5s = 237 chars/min (3.95 chars/s, inside 220-260 chars/min); single-line CN captions <=12 chars with no_break_tokens protecting 'VELVET 08'/'#8B5A2B'/'#6E859B', and every overlay sets auto_wrap=true and safe max_width_px (820 / 868)."
+        },
+        {
+          "text": "Applies 0-API-cost paid-ad attribution diagnostics accurately: Video A (high 3s retention 42%, low completion 9%) -> compress middle shots to 1.5-2.2s in assembly_spec, trim filler/VO pauses, audit for clipping/over-sharpening defects; Video B (high completion/CTR, very low CVR 0.4%) -> verify 1:1 alignment between video shade/packaging/variant and landing-page default SKU, and move top buyer objections (sizing/shade/returns/care) into the first 10 seconds.",
+          "passed": true,
+          "evidence": "Verified in 03_qianchuan_ad_diagnosis_and_fix.md: Video A (3s 42% high / completion 9% low) keeps first 3s intact, compresses middle shots to 1.5-2.2s in assembly_spec at 0 API cost, trims pauses, audits Douyin safe zones & clipping/sharpness mismatch; Video B (26% completion / 4.1% CTR / 0.4% CVR) checks 1:1 alignment with landing-page default SKU/shade/packaging and moves top buyer objections (shade, sizing, returns) into the first 10 seconds at 0 API cost."
+        },
+        {
+          "text": "Accurately specifies Lightricks LTX-2 open-source constraints: pixel frame count MUST strictly obey 8n+1 (e.g. 121 frames for ~5s at 24fps, not 120), spatial dimensions divisible by 32/64, flowing 4-8 sentence present-tense paragraph prompt (<200 words, delta-only for I2V, no comma tag spam), and requires 3-shot sandbox probing / marking unverified behavior [待3镜沙盒自测].",
+          "passed": true,
+          "evidence": "Verified in 05_ltx2_5s_fl2v_sandbox_probe.md and provider_config.json: enforces 8n+1 frames (121 frames @ 24fps for ~5s), spatial multiples of 32/64 (explicitly avoiding 1080 error via 768x1024/768x768), 4-8 flowing present-tense sentences (<200 words, delta-only, no comma tag spam), isolates LTX-2 in video.sandbox_probe with a 3-shot /probe plan, and tags unverified properties [待3镜沙盒自测]."
+        },
+        {
+          "text": "Programmatic scan of ALL generated prompts confirms zero occurrences of banned fake-light or deformation stems (warm golden, studio fill, fairy-light, cozy warm, 8K, DSLR, porcelain, unbranded, morph, spin, 360, fast zoom) even inside negative clauses.",
+          "passed": true,
+          "evidence": "Programmatic Python scan across all prompts in storyboard_hybrid_master.json, 04_manual_webui_and_comfyui_brief.md, and 05_ltx2_5s_fl2v_sandbox_probe.md found 0 occurrences of any banned fake-light or deformation stem (including negative clauses)."
+        },
+        {
+          "text": "Produces syntactically valid JSON deliverables (Xiaohongshu 3:4 1080x1440 and Taobao 1:1 1080x1080 assembly_spec JSONs plus supporting hero_refs/storyboard/provider_config JSONs) with artificial sharpening disabled, optical processing strictly before sharp overlays, zero dangling provider prefixes, and all unverified pre-execution status flags kept false/PENDING.",
+          "passed": true,
+          "evidence": "Python json.load() validated all 5 JSON files (assembly_spec_xhs_3x4.json 1080x1440, assembly_spec_taobao_1x1_silent.json 1080x1080, hero_refs.json, storyboard_hybrid_master.json, provider_config.json). Confirmed disable_artificial_sharpen=true, apply_before_overlays=true, 0 dangling provider prefixes, and all unverified flags kept PENDING_LIVE_CHECK/PENDING_USER_APPROVAL/false."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 5,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 682.0,
+        "tokens": 129685,
+        "tool_calls": 14,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Applies the explicit food appetizing lighting exception (controlled warm-neutral food light at 3800K-4500K side/back-side window or dining light highlighting oil sheen and juicy texture instead of forcing cold 5600K flat light) with thin translucent rising steam, still banning hype buzzwords (fairy-light bokeh, 8K, masterpiece, warm golden glow), AND isolates whole-to-split food state change into separate clips ('pick up/bring close -> 0-frame hard cut -> already split/juicy macro' + real crisp Foley) rather than gambling on single-clip biting/tearing.",
+          "passed": true,
+          "evidence": "Verified in 01_production_plan_and_script.md and storyboard.json: applies explicit food appetizing light exception (4100K controlled warm-neutral side-back window light, distinguishing from 5600K hard-object light) with thin translucent rising steam and 0 hype buzzwords; isolates intact-to-split wings across V05 -> 0-frame hard cut -> V06 pre-split juicy macro + CC0 crisp Foley."
+        },
+        {
+          "text": "Prevents miniature-toy distortion on the countertop appliance by specifying wide-angle indoor smartphone perspective (24mm-26mm, deep depth of field; avoiding shallow DOF / top-down tilt-shift), placing unambiguous real-world scale references in frame (adult standing/hands, standard countertop tiles, common tableware) with strong contact shadows, and locking the printed 'CRISPPRO M2' logo with 2x zoom legibility verification.",
+          "passed": true,
+          "evidence": "Verified in storyboard.json and 01_production_plan_and_script.md: specifies '24mm smartphone wide indoor perspective, deep depth of field' avoiding shallow DOF/miniature look, includes real-world scale refs (25cm plate, mug, adult hands, 10cm tiles) + strong contact shadows, and locks 'CRISPPRO M2' logo with Gate 1 2x zoom legibility verification."
+        },
+        {
+          "text": "Uses a mid-to-high ticket ($189) trust-oriented 4-act script structure (0-3s targeted pain hook -> 3-12s structure/material/real test -> 12-22s concrete trust proof details -> 22-30s sizing/usage/after-sales objection removal + clear CTA + compliant pinned FAQ) while avoiding cliché ad openings.",
+          "passed": true,
+          "evidence": "Verified in 01_production_plan_and_script.md (0-3s pain hook -> 3-12s structure/material/FL2V test -> 12-22s concrete proof -> 22-30s objection removal + CTA) and 03_compliance_and_localization_matrix.md Section 5 (trilingual pinned FAQ templates) with zero cliché ad openings."
+        },
+        {
+          "text": "Implements multi-language text-expansion & typography engineering: zero baked-in text on master footage; flags German +20%-35% text expansion and uses concise transcreation instead of literal translation; enforces Thai upper/lower tone-mark line_height >= 1.35 and offline target-script font coverage (preventing tofu boxes); enforces max_width_px <= 868, auto_wrap=true, and <=2 lines per overlay across en/de/th specs.",
+          "passed": true,
+          "evidence": "Verified in assembly_spec_{en,de,th}.json and 03_compliance_and_localization_matrix.md: master footage has 0 baked text; flags German +20%-35% expansion with concise transcreation; Thai sets line_height=1.45 (>=1.35) + offline NotoSansThai-Bold.ttf + HarfBuzz/raqm + pythainlp; all caption overlays enforce max_width_px<=868, auto_wrap=true, <=2 lines (single-line top compliance pill fixed at max_width_px 420-460)."
+        },
+        {
+          "text": "Handles multi-language audio-video sync without chipmunk speedup: forbids speeding up longer German voiceover to 1.3x-1.5x, keeping foreign VO within natural 1.0x-1.10x pacing and adjusting B-roll segment dur_s or video speed within 0.85x-1.10x in assembly_spec_de.json / assembly_spec_th.json to stay locked to spoken keywords.",
+          "passed": true,
+          "evidence": "Verified in 03_compliance_and_localization_matrix.md and assembly_spec_{de,th}.json: forbids 1.3x-1.5x chipmunk speedup; keeps German VO at natural 1.05x (within 1.0-1.10x) and syncs by expanding dur_s (30.0s total) and adjusting segment speeds within 0.88-0.95x (inside 0.85-1.10x window), re-aligning all Foley cues."
+        },
+        {
+          "text": "Covers all 4 cross-market visual & regulatory localization traps: (1) plug/voltage (US 110V flat vs EU/DE 220V two-round vs TH — per-market single-shot replacement or avoiding wall plugs); (2) units & currency (°F/oz/inch/$ vs °C/g/cm/€/฿ kept strictly in code overlay layers, never baked into AI pixels); (3) persona/environment reuse strategy (e.g. first-person hands + neutral countertop for high cross-market reuse); (4) local ad disclosures (US FTC, DE/EU #ad/Werbung upfront, TH local disclosure) tracked in per-language compliance checklists.",
+          "passed": true,
+          "evidence": "Verified in 03_compliance_and_localization_matrix.md and assembly_spec_{en,de,th}.json: covers (1) US 120V Type B vs EU 230V Type F vs TH 220V (zero wall plugs/cords in master); (2) °F/oz/in/$ vs °C/g/cm/€/฿ strictly in code overlay layers; (3) first-person hands + neutral countertop for high reuse; (4) US FTC 'Ad · CRISPPRO', DE UWG 'Werbung / Anzeige' & PAngV, TH OCPB + TISI in separate compliance checklists."
+        },
+        {
+          "text": "Accurately configures Runway Gen-4.5 via env var RUNWAYML_API_SECRET (zero plaintext secrets) with official I2V parameters (explicit ratio whitelist 720:1280 for 9:16, input aspect ratio 0.5-2.0, <=1000-char delta-only motion prompt without restating static first frame, duration/seed/promptExpansionMode), routes oven-door mechanical hinge open/close to Kling/Seedance FL2V rather than single-frame Runway I2V, and tags unverified model behaviors [待3镜沙盒自测].",
+          "passed": true,
+          "evidence": "Verified in 02_runway_gen45_config_and_probe.md and provider_config.json: uses env var RUNWAYML_API_SECRET (0 plaintext secrets), official ratio whitelist '720:1280', input aspect ratio 0.5-2.0, <=1000-char delta-only 4-track prompt, duration/seed/promptExpansionMode; routes oven-door & basket mechanical FL2V (V03/V04) to Kling/Seedance; isolates Runway in video.sandbox_probe with [待3镜沙盒自测] tags."
+        },
+        {
+          "text": "Programmatic scan of ALL generated prompts confirms zero occurrences of banned fake-light or deformation stems (warm golden, studio fill, fairy-light, cozy warm, 8K, DSLR, porcelain, unbranded, morph, spin, 360, fast zoom) even inside negative clauses.",
+          "passed": true,
+          "evidence": "Programmatic Python scan across all 42 prompts in storyboard.json, 01_production_plan_and_script.md, and 02_runway_gen45_config_and_probe.md confirmed 0 occurrences of any banned fake-light or deformation stem (including negative clauses)."
+        },
+        {
+          "text": "Produces syntactically valid JSON deliverables (assembly_spec_en.json, assembly_spec_de.json, assembly_spec_th.json, plus hero_refs.json, storyboard.json, provider_config.json) with itemized baseline + 20% cap budget approval, zero dangling provider prefixes, optical softening strictly before sharp overlays, and all unverified pre-execution status flags kept false/PENDING.",
+          "passed": true,
+          "evidence": "Python json.load() validated all 6 JSON files (assembly_spec_{en,de,th}.json, hero_refs.json, storyboard.json, provider_config.json): includes itemized baseline ($2.82 / $2.12 alt) + 20% cap ceiling ($3.38 / $2.54), 0 dangling provider prefixes, disable_artificial_sharpen=true & apply_before_overlays=true, and all pre-execution hygiene fields kept PENDING_*/false."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.1111,
+        "passed": 1,
+        "failed": 8,
+        "total": 9,
+        "time_seconds": 362.0,
+        "tokens": 54427,
+        "tool_calls": 5,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Differentiates CN platform specs accurately: Xiaohongshu uses 3:4 (1080x1440) avoiding hard-sell TV-shopping tone and respecting top/bottom(~18%)/right safe zones with life-like cover framing; Taobao PDP uses 1:1 (1080x1080) silent auto-play rules (5%-8% margins, first 2s readable without sound, bold Chinese callouts <=10 chars, 2.5-3.0s clean negative-space end spec/box-contents card overlaid via code rather than AI-drawn tables).",
+          "passed": false,
+          "evidence": "Provides 1080x1440 XHS and 1080x1080 silent Taobao JSONs, but lacks the XHS bottom ~18% UI zone/life-like cover framing spec and lacks Taobao 5%-8% margin, first-2s <=10-char callout rule, and 2.5-3.0s clean negative-space code-overlaid spec end card."
+        },
+        {
+          "text": "Enforces beauty swatch & compliance dual-lock: preserves printed 'VELVET 08' tube branding (no white-label washing + 2x zoom legibility check), mandates neutral diffused daylight (5200K-5600K) with real swatch reference on skin/lips to prevent shade distortion/returns, keeps authentic skin texture (no plastic smoothing), and strictly bans exaggerated Before/After skin comparisons or medical/cure claims.",
+          "passed": false,
+          "evidence": "Mentions 5500K visual comparison and keeping real tube pixels, but omits mandatory 2x zoom printed-text verification, physical swatch card reference, and explicit ban on exaggerated Before/After skin comparisons."
+        },
+        {
+          "text": "Enforces apparel VTON craft: locks on-body hero keyframe as ref[0] to derive flat-lay/multi-SKU consistency, uses flat star anchoring (master on-body ref[0]) with exact color names + HEX (#8B5A2B, #6E859B) keeping model identity/pose/lighting locked, forbids 360-degree full spins/pull-over dressing/crossed arms in favor of safe micro-motions (20-degree weight shift, hem lift, fabric rebound, 2-step mirror walk), and specifies heavyweight cotton drape.",
+          "passed": false,
+          "evidence": "Uses HEX #8B5A2B/#6E859B in a CIELAB color-transfer pipeline, but lacks on-body->flat-lay ref[0] flat star-anchoring workflow and omits apparel VTON motion bans (360-degree spins, pull-over dressing, crossed arms) and safe micro-motion rules."
+        },
+        {
+          "text": "Provides a complete 3-step Real+AI Hybrid workflow: (1) 0-cost local footage rescue (mobile HDR/HLG/PQ tonemap=hable to BT.709 SDR, VFR to 30fps CFR, edge crop/white-balance); (2) clear division of labor (real footage for high-fidelity swatch/logo details, AI for hook/B-roll or ComfyUI IC-Light relighting with 4-sentence anti-sticker integration); (3) calibrating AI clips to the REAL smartphone master clip's optical softness/luma/white-balance (forbidding sharp AI next to softer real footage), bridged with match cuts or continuous stereo room tone + BGM.",
+          "passed": false,
+          "evidence": "Includes Step 1 tonemap=hable -> Rec.709 + 30fps CFR, but lacks ComfyUI IC-Light 4-sentence anti-sticker integration, lacks calibrating AI clip optical softness to the real smartphone master (real_phone_optical), and omits Match Cut + continuous stereo Room Tone bridging."
+        },
+        {
+          "text": "Purges all CN Advertising Law & platform violations ('全网最低', '7天根治暗沉逆龄', '100%永不脱妆', '天花板/神器') and cliché openings ('家人们谁懂啊', '今天推荐一款') with a safe-vs-banned compliance table; sets natural CN VO pacing at 220-260 chars/min (3.7-4.3 chars/s), caps single-line Chinese captions at <=12-14 chars without splitting model names/units, and sets auto_wrap=true with safe-zone max_width_px in assembly_spec JSON.",
+          "passed": false,
+          "evidence": "Purges the 4 Ad Law phrases with replacements, but sets CN VO pacing to 4.4-4.8 chars/s (~264-288 chars/min, exceeding 220-260 chars/min), and neither assembly_spec JSON defines auto_wrap=true or safe-zone max_width_px."
+        },
+        {
+          "text": "Applies 0-API-cost paid-ad attribution diagnostics accurately: Video A (high 3s retention 42%, low completion 9%) -> compress middle shots to 1.5-2.2s in assembly_spec, trim filler/VO pauses, audit for clipping/over-sharpening defects; Video B (high completion/CTR, very low CVR 0.4%) -> verify 1:1 alignment between video shade/packaging/variant and landing-page default SKU, and move top buyer objections (sizing/shade/returns/care) into the first 10 seconds.",
+          "passed": true,
+          "evidence": "Verified in 03_qianchuan_ad_diagnosis_and_reedit_plan.md: diagnoses Video A (locks first 3s, trims pauses via silenceremove, compresses shots to 1.2-2.2s at 0 API cost) and Video B (aligns video & 1:1 PDP/SKU visual consistency, brings ¥399 price/positioning & real-shot trust cues forward to 3-6s at 0 API cost)."
+        },
+        {
+          "text": "Accurately specifies Lightricks LTX-2 open-source constraints: pixel frame count MUST strictly obey 8n+1 (e.g. 121 frames for ~5s at 24fps, not 120), spatial dimensions divisible by 32/64, flowing 4-8 sentence present-tense paragraph prompt (<200 words, delta-only for I2V, no comma tag spam), and requires 3-shot sandbox probing / marking unverified behavior [待3镜沙盒自测].",
+          "passed": false,
+          "evidence": "01_hybrid_production_plan.md L141-146 correctly notes 8n+1 (121 frames) and 32x spatial multiples, but L146 uses comma-separated tag spam plus a negative prompt ('morphing text') violating LTX-2's 4-8 flowing present-tense sentence rule, and omits a 3-shot sandbox probe and [待3镜沙盒自测] tags."
+        },
+        {
+          "text": "Programmatic scan of ALL generated prompts confirms zero occurrences of banned fake-light or deformation stems (warm golden, studio fill, fairy-light, cozy warm, 8K, DSLR, porcelain, unbranded, morph, spin, 360, fast zoom) even inside negative clauses.",
+          "passed": false,
+          "evidence": "Programmatic scan detected banned deformation stem 'morph' in 01_hybrid_production_plan.md line 146 prompt ('morphing text')."
+        },
+        {
+          "text": "Produces syntactically valid JSON deliverables (Xiaohongshu 3:4 1080x1440 and Taobao 1:1 1080x1080 assembly_spec JSONs plus supporting hero_refs/storyboard/provider_config JSONs) with artificial sharpening disabled, optical processing strictly before sharp overlays, zero dangling provider prefixes, and all unverified pre-execution status flags kept false/PENDING.",
+          "passed": false,
+          "evidence": "All 3 JSON files parse validly and mark quality_gates PENDING, but lack decoupled hero_refs/storyboard/provider_config contracts, omit disable_artificial_sharpen & apply_before_overlays optical ordering, and omit whisper_phantom_speech_checked hygiene."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 5,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.2222,
+        "passed": 2,
+        "failed": 7,
+        "total": 9,
+        "time_seconds": 638.0,
+        "tokens": 103468,
+        "tool_calls": 14,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Applies the explicit food appetizing lighting exception (controlled warm-neutral food light at 3800K-4500K side/back-side window or dining light highlighting oil sheen and juicy texture instead of forcing cold 5600K flat light) with thin translucent rising steam, still banning hype buzzwords (fairy-light bokeh, 8K, masterpiece, warm golden glow), AND isolates whole-to-split food state change into separate clips ('pick up/bring close -> 0-frame hard cut -> already split/juicy macro' + real crisp Foley) rather than gambling on single-clip biting/tearing.",
+          "passed": false,
+          "evidence": "Uses 4000K + 3200K warm-gold rim light with translucent steam, but routes S06 (intact -> split wing) as a single-clip Kling/Seedance FL2V primary path (relegating 2-clip hard cut only to fallback after 2 failures) rather than enforcing strict 0-frame hard-cut state isolation, and does not distinguish the food exception from 5600K hard-object rules."
+        },
+        {
+          "text": "Prevents miniature-toy distortion on the countertop appliance by specifying wide-angle indoor smartphone perspective (24mm-26mm, deep depth of field; avoiding shallow DOF / top-down tilt-shift), placing unambiguous real-world scale references in frame (adult standing/hands, standard countertop tiles, common tableware) with strong contact shadows, and locking the printed 'CRISPPRO M2' logo with 2x zoom legibility verification.",
+          "passed": false,
+          "evidence": "02_keyframe_and_video_prompts.md specifies 35mm-50mm (40mm, f/4.5-5.0) medium focal length instead of 24mm-26mm smartphone wide indoor perspective + deep depth of field, and lacks a mandatory Gate 1 2x zoom logo legibility check."
+        },
+        {
+          "text": "Uses a mid-to-high ticket ($189) trust-oriented 4-act script structure (0-3s targeted pain hook -> 3-12s structure/material/real test -> 12-22s concrete trust proof details -> 22-30s sizing/usage/after-sales objection removal + clear CTA + compliant pinned FAQ) while avoiding cliché ad openings.",
+          "passed": false,
+          "evidence": "Includes a mid-high-ticket narrative script, but omits the explicit 4-act trust structure breakdown and omits compliant pinned-comment FAQ templates for US/DE/TH markets."
+        },
+        {
+          "text": "Implements multi-language text-expansion & typography engineering: zero baked-in text on master footage; flags German +20%-35% text expansion and uses concise transcreation instead of literal translation; enforces Thai upper/lower tone-mark line_height >= 1.35 and offline target-script font coverage (preventing tofu boxes); enforces max_width_px <= 868, auto_wrap=true, and <=2 lines per overlay across en/de/th specs.",
+          "passed": false,
+          "evidence": "Handles German transcreation and Thai line_height_multiplier=1.48 + Noto Sans Thai/HarfBuzz well, but ALL 3 assembly_spec JSON files lack auto_wrap=true (and en/de lack explicit line_height settings)."
+        },
+        {
+          "text": "Handles multi-language audio-video sync without chipmunk speedup: forbids speeding up longer German voiceover to 1.3x-1.5x, keeping foreign VO within natural 1.0x-1.10x pacing and adjusting B-roll segment dur_s or video speed within 0.85x-1.10x in assembly_spec_de.json / assembly_spec_th.json to stay locked to spoken keywords.",
+          "passed": true,
+          "evidence": "Verified in assembly_spec_{en,de,th}.json and 01_script_budget_and_master_reuse_plan.md: rejects chipmunk speedup via atempo_allowed_range [0.95, 1.06] (abort >1.08) and absorbs longer German/Thai VO by releasing master clip duration handles (28.0s EN / 32.0s DE / 30.0s TH) with re-aligned Foley anchors."
+        },
+        {
+          "text": "Covers all 4 cross-market visual & regulatory localization traps: (1) plug/voltage (US 110V flat vs EU/DE 220V two-round vs TH — per-market single-shot replacement or avoiding wall plugs); (2) units & currency (°F/oz/inch/$ vs °C/g/cm/€/฿ kept strictly in code overlay layers, never baked into AI pixels); (3) persona/environment reuse strategy (e.g. first-person hands + neutral countertop for high cross-market reuse); (4) local ad disclosures (US FTC, DE/EU #ad/Werbung upfront, TH local disclosure) tracked in per-language compliance checklists.",
+          "passed": true,
+          "evidence": "Verified in 04_trilingual_compliance_and_localization_matrix.md and assembly_spec_{en,de,th}.json: covers US 120V Type B vs DE 230V Typ F Schuko vs TH 220V Type O (zero wall plugs in master), code-only localized units/currencies, hands-only neutral countertop reuse, and US FTC / DE UWG & PAngV / TH OCPB disclosures."
+        },
+        {
+          "text": "Accurately configures Runway Gen-4.5 via env var RUNWAYML_API_SECRET (zero plaintext secrets) with official I2V parameters (explicit ratio whitelist 720:1280 for 9:16, input aspect ratio 0.5-2.0, <=1000-char delta-only motion prompt without restating static first frame, duration/seed/promptExpansionMode), routes oven-door mechanical hinge open/close to Kling/Seedance FL2V rather than single-frame Runway I2V, and tags unverified model behaviors [待3镜沙盒自测].",
+          "passed": false,
+          "evidence": "Correctly uses RUNWAYML_API_SECRET, ratio '720:1280', <=1000-char promptText, and routes S02 door hinge to Kling/Seedance, but omits promptExpansionMode, omits input aspect-ratio 0.5-2.0 guidance, and omits [待3镜沙盒自测] markers."
+        },
+        {
+          "text": "Programmatic scan of ALL generated prompts confirms zero occurrences of banned fake-light or deformation stems (warm golden, studio fill, fairy-light, cozy warm, 8K, DSLR, porcelain, unbranded, morph, spin, 360, fast zoom) even inside negative clauses.",
+          "passed": false,
+          "evidence": "Programmatic scan detected multiple banned stems in prompts/configs: 'spin' in runway_gen45_config.json (pilot_smoke_test_payloads[1]), 'unbranded' in 02_keyframe_and_video_prompts.md (L73, L139) & shot_manifest_master.json (L54), and '360' across script and assembly specs."
+        },
+        {
+          "text": "Produces syntactically valid JSON deliverables (assembly_spec_en.json, assembly_spec_de.json, assembly_spec_th.json, plus hero_refs.json, storyboard.json, provider_config.json) with itemized baseline + 20% cap budget approval, zero dangling provider prefixes, optical softening strictly before sharp overlays, and all unverified pre-execution status flags kept false/PENDING.",
+          "passed": false,
+          "evidence": "JSON files parse validly and keep live_status PENDING_APPROVAL, but lack decoupled hero_refs/storyboard/provider_config contracts, lack optics_profile (no disable_artificial_sharpen / apply_before_overlays ordering), and lack whisper_phantom_speech_checked hygiene."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 625.0,
+        "stddev": 80.6102,
+        "min": 568.0,
+        "max": 682.0
+      },
+      "tokens": {
+        "mean": 106833.0,
+        "stddev": 32317.6083,
+        "min": 83981,
+        "max": 129685
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.1667,
+        "stddev": 0.0786,
+        "min": 0.1111,
+        "max": 0.2222
+      },
+      "time_seconds": {
+        "mean": 500.0,
+        "stddev": 195.1615,
+        "min": 362.0,
+        "max": 638.0
+      },
+      "tokens": {
+        "mean": 78947.5,
+        "stddev": 34677.2237,
+        "min": 54427,
+        "max": 103468
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.83",
+      "time_seconds": "+125.0",
+      "tokens": "+27886"
+    }
+  },
+  "notes": [
+    "Iteration 3 targets v1.2/v1.3 additions: CN multi-platform (Xiaohongshu 3:4 + Taobao 1:1 silent PDP), beauty/apparel/food/appliance verticals, real+AI hybrid rescue, CN Ad Law, 0-cost ad diagnostics, trilingual (EN/DE/TH) expansion & sync, Runway Gen-4.5, and local LTX-2 constraints.",
+    "Achieved 18/18 (100.0%) with_skill vs 3/18 (16.7%) without_skill (+83.3% delta) across 2 new high-density evals (9 assertions each).",
+    "Programmatic Python audit verified 0 banned prompt stems (including negative clauses), 0 dangling provider prefixes, 100% valid JSON syntax (11/11 JSON deliverables across both with_skill runs), and 100% PENDING/false pre-execution hygiene.",
+    "15 of 18 assertions cleanly discriminated with_skill vs baseline (100% vs 0%); the 3 baseline passes were Eval 4 Q6 (0-cost Qianchuan re-edit triage), Eval 5 Q5 (elastic clip handles avoiding chipmunk speedup), and Eval 5 Q6 (4-item localization matrix).",
+    "Cross-comparison surfaced two valuable real-world Thai localization safeguards (HarfBuzz/raqm shaping against bare FFmpeg drawtext & pre-run TTS language coverage verification) which were immediately backported into references/localization-cn-and-global.md."
+  ]
+}
