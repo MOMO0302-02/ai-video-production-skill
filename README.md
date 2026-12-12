@@ -1,77 +1,128 @@
-# ai-video-production-skill
+<h1 align="center">🎬 ai-video-production-skill</h1>
 
-一个专注**电商与品牌短视频（并以通用底座预留扩展能力）**的独立 Skill 研发仓库。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
+<p align="center">
+  Provider-agnostic AI &amp; hybrid e-commerce video production system for coding agents.
+</p>
 
----
+<p align="center">
+  <strong>English</strong> · <a href="README_CN.md">简体中文</a>
+</p>
 
-## 核心特性（v1.4.1）
-
-- **工具链完全无关 + 自动探新汰旧**：不管使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI、任意自定义 REST 接口，还是**零 API 的纯网页版工具（可灵/即梦/Midjourney/剪映网页版）**，均按同一套“能力抽象 → 四级选型与实时探新汰旧 → 5 原语适配 → 幂等账本 / 两阶段手工交接”跑通；遇新模型发布、关键参数/计费变化或同价汰旧自动联网查官方文档并在任务末递交更新/删旧补丁。
-- **工业级防翻车工艺**：
-  - 70% 首帧 + 30% 单镜 `2–5s` 微动/本地 0 帧硬切/真手机光学还原（禁用人为过锐化，先柔底片再叠锐字）；
-  - 扁平星型母图锚定（防多跳色温漂移）、防否定句字面泄露、正版包装 2× 验字防白牌、单 SKU 纯净裁图防克隆、平铺↔对镜镜像手性与纯配乐闭口防对口型；
-  - 6 大机械物理 FL2V 双帧锁 + 5–8cm 起手对准 + Gate 1 机械 6 项表 + 3 抽/2 连败止损；
-  - 局部返修“全片横向 4 项扫表” + 确定性 Layer 1 技术探针 + 无剧透 Layer 2 盲审。
-- **全品类、全制作形态与全球全市场覆盖（v1.2–v1.4）**：
-  - 统一覆盖 **纯 AIGC、真人实拍、合规二创/混剪重构、实拍 + AI 混合流** 四大电商视频形态；
-  - 5 大高难垂直品类专项（服饰 VTON、食品食欲感暖光例外、美妆试色与审核红线、家居大件尺度防微缩、**手办/潮玩/盲盒强 IP 路由与拆盒隔离**）；
-  - 客单价分层脚本、商详 1:1 & 3:4 **静音主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵；
-  - **全球所有主流市场本地化规范**：中国大陆（抖音/千川、小红书、淘宝/天猫、视频号、《广告法》）、欧美澳新（TikTok/Meta/Amazon、FTC/`#ad`）、东南亚（TikTok Shop SEA/Shopee/Lazada 六国字形、Halal 红线、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化红线）及拉美（pt-BR/拉美西语）；
-  - **12 大图像/视频模型家族避坑**（含 NB3 同价汰旧、FLUX 3 Klein、Kling 4.0 Flash 无尾帧红线、Runway Gen-4/4.5、HappyWan 2s 短镜/`edit`、PixVerse v6 / Vidu Q4 / Wan 3.0）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / Remotion），未实测项严守 `[待3镜沙盒自测]` 标注。
-- **三层声明式数据契约**：`hero_refs.json`（真实资产锁定）→ `storyboard.json`（DAG 生成与合规/预算门禁）→ `assembly_spec.json`（0 成本本地无限次返修）。
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.4.1-blue" />
+  <img alt="Evals" src="https://img.shields.io/badge/evals-45%2F45%20(100%25)-brightgreen" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-132%20lines-informational" />
+  <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
+</p>
 
 ---
 
-## 目录结构
+An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production**. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
+
+## Core Capabilities (v1.4.1)
+
+- **100% Provider- & Stack-Agnostic + Live Model Radar**: Unified abstraction across aggregator APIs (KIE, fal.ai, Replicate, HeyGen), direct APIs (Google, OpenAI, Kling, MiniMax, Runway, ElevenLabs, Suno), MCP tool pools, local ComfyUI/Wan/LTX-2 stacks, custom REST endpoints, and **zero-API WebUI workflows** (Kling, Jimeng, Midjourney, CapCut Web via two-stage manual handoff). Automatically checks live vendor pricing/docs on model launches, parameter/billing changes, or same-price upgrades and proposes minimal patches at task completion.
+- **4 Production Formats × 5 High-Difficulty Verticals × Global Markets**:
+  - Covers **pure AIGC, live-action shooting, compliant remix/re-editing, and real+AI hybrid** pipelines;
+  - Specialized playbooks for **Apparel/VTON, Food, Beauty, Large Appliances, and Collectibles/Blind Boxes**;
+  - Market-specific compliance & typography for **US/EU/ANZ** (TikTok/Meta/Amazon, FTC `#ad`), **China** (Douyin/Qianchuan, Xiaohongshu, Taobao/Tmall, Ad Law), **Southeast Asia** (TikTok Shop SEA/Shopee/Lazada 6-market scripts, Halal rules, regional plugs, COD safe zones), **Japan/Korea**, **MENA** (Arabic RTL shaping), and **LATAM** (pt-BR/ES);
+  - **12 image/video model family field guides** + local open-source stack (`ComfyUI`, `Wan 2.2`, `LTX-2 8n+1`, `Faster-Whisper`, `Remotion`). Unverified items are strictly tagged for 3-shot sandbox testing.
+- **Battle-Tested Anti-Failure Craft**:
+  - `70%` first-frame lock + `2–5s` single-action micro-motion + local `0`-frame hard cuts;
+  - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
+  - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
+- **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) stays at `132` lines; agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+
+---
+
+## End-to-End Pipeline
+
+```text
+Brief & Market Compliance ──▶ Asset Lock (hero_refs.json) ──▶ 4-Tier Routing & Live Model Radar
+                                                                            │
+Layer 1 Probe + Layer 2 Blind QA ◀── Local Assembly (assembly_spec.json) ◀── Shot DAG (storyboard.json) + Budget Gate
+                                                                            │
+                                                               API / MCP / ComfyUI / Zero-API WebUI
+                                                                 └── Gate 1 Physics & Fidelity (3-roll stop-loss)
+```
+
+---
+
+## Empirical Benchmarks
+
+Evaluated against [evals/evals.json](evals/evals.json) across **5 real-world production scenarios and 45 hardened assertions**:
+
+| Iteration | Scope | With Skill | Baseline (No Skill) | Uplift | Report |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Iteration 1** | Eval 1–3 (21 assertions: fal.ai mechanical commerce, zero-API WebUI matrix, 4-pitfall rescue & custom REST) | `21/21 (100.0%)` | `2/21 (9.5%)` | `+90.5%` | [iteration-1/benchmark.md](evals/runs/iteration-1/benchmark.md) |
+| **Iteration 2** | Eval 1–3 hardened to 27 assertions + automated Python audit | `27/27 (100.0%)` | `3/27 (11.1%)` | `+88.9%` | [iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md) |
+| **Iteration 3** | Eval 4–5 (18 assertions: CN/SEA/global compliance, live-action remix, muted PDP video, Runway Gen-4.5 & LTX-2) | `18/18 (100.0%)` | `3/18 (16.7%)` | `+83.3%` | [iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md) |
+
+---
+
+## Quick Start (1 Minute)
+
+### Option 1: Magpie (Recommended, supports auto-updates)
+1. Open **Library → Skills** in Magpie.
+2. Paste `https://github.com/MOMO0302-02/ai-video-production-skill` into the **Find Skills** search bar.
+3. Install `ai-video-production` to your target clients/projects and enable **Auto-update**.
+
+### Option 2: Claude Code / Antigravity / Codex / Cursor
+```bash
+git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
+# Copy skill/ai-video-production into your project's skills directory:
+# .agents/skills/ai-video-production  (Antigravity / Codex / OpenCode)
+# .claude/skills/ai-video-production  (Claude Code / Cursor)
+```
+
+### Option 3: Validate & Build Release Locally (Python 3.10+, zero third-party deps)
+```powershell
+python -X utf8 tools/validate_skill.py
+python -X utf8 tools/build_release.py --version 1.4.1
+```
+Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
+
+---
+
+## 6 Triggerable Modes
+
+| Mode | Purpose |
+| :--- | :--- |
+| `/create` | Full brief-to-delivery pipeline (asset lock → routing → budget gate → shot DAG → local assembly → 2-layer QA) |
+| `/probe` | 3-shot sandbox test for any new model, provider, or custom REST endpoint before production batching |
+| `/fix` | Targeted localized repair with 4-point cross-clip consistency scan (zero-cost re-edit first) |
+| `/digest` | Distill viral reference videos or failed shoots into reusable shot templates & craft guards |
+| `/research` | Live vendor doc/pricing audit for new releases, deprecations, and market compliance changes |
+| `/init` | Initialize `provider_config.json` (API / MCP / local ComfyUI / zero-API WebUI bindings) |
+
+---
+
+## Repository Structure
 
 ```text
 ai-video-production-skill/
-├── README.md                          # 项目说明（本文件）
-├── AGENTS.md                          # 新开对话接棒总规与维护红线
-├── CHANGELOG.md                       # 版本演进日志
-├── skill/ai-video-production/         # ← 唯一纯净可分发真源
-│   ├── SKILL.md                       # 精简总控入口（按需加载导航）
-│   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
-│   └── assets/                        # 7 份标准 JSON / Markdown 模板
-├── evals/                             # 回归测试集与历次对照评估基准
-│   ├── evals.json                     # 5 场景 45 项加严回归断言
-│   └── runs/                          # iteration-1 / 2 / 3 基准与审阅页
-├── tools/
-│   ├── validate_skill.py              # 零第三方依赖全自动校验器
-│   └── build_release.py               # 一键校验并打出 .zip 与 .skill 发行包
-└── dist/                              # 本地打包输出（默认 gitignore）
+├── README.md                          # English landing page (this file)
+├── README_CN.md                       # Full Chinese documentation
+├── AGENTS.md                          # Maintainer rules & single-source boundary
+├── CHANGELOG.md                       # Release history
+├── skill/ai-video-production/         # ← Pure, distributable skill source of truth
+│   ├── SKILL.md                       # Master router (132 lines, progressive loading)
+│   ├── references/                    # 10 on-demand domain & model manuals
+│   └── assets/                        # 7 standard JSON & Markdown templates
+├── evals/                             # 5 scenarios, 45 hardened assertions & benchmarks
+└── tools/                             # Zero-dependency validator & release packager
 ```
+
+> **Note on Reference Language**: `SKILL.md` metadata and README are in English, while the 10 deep-dive manuals in `skill/ai-video-production/references/` are currently authored in Simplified Chinese. Frontier coding agents (Claude, Gemini, GPT) read and apply them natively regardless of your prompt language; an English edition of the reference manuals is on the roadmap below.
 
 ---
 
-## 快速命令（PowerShell / 任意 Python 3.10+）
+## Roadmap
 
-### 1. 运行全自动校验（每次改完 Skill 必跑）
-```powershell
-python -X utf8 tools/validate_skill.py
-```
+1. **Field-Verified Model & Vertical Rules**: Expand model and niche category coverage only after `/probe` and `/fix` verification — zero unverified rules.
+2. **English Reference Manuals**: Translate all 10 `skill/ai-video-production/references/*.md` manuals into English for seamless human readability.
+3. **Optional Local Production Toolkit (`scripts/`)**: Add provider-agnostic, battle-tested CLIs (deterministic FFmpeg QA probe, smartphone-optics & broadcast-loudness mixer, Playwright 9:16 mobile web recorder).
+4. **Cross-Format Expansion Slots**: Modular opt-in manuals for 16:9 explainers, AI comic dramas, and live-action precision editing while keeping `SKILL.md` compact.
 
-### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
-```powershell
-python -X utf8 tools/build_release.py --version 1.4.1
-```
-打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
-- 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；
-- 或将 `.skill` 直接导入支持 `.skill` 安装包的客户端。
-
----
-
-## 回归评估实绩
-
-基于 [evals/evals.json](evals/evals.json) 累计覆盖 **5 类高难实战场景、45 项加严断言**（`fal.ai` 机械带货、零 API 网站宣发矩阵、四坑翻车救援与私有 REST 探雷、国内多平台实拍混剪/静音主图/广告法/投后复盘、英德泰三语出海食品暖光/大件尺度/Runway 规范）：
-- **Iteration 1（Eval 1–3，21 项断言）**：带 Skill `21/21 (100.0%)` vs 无 Skill 基线 `2/21 (9.5%)`（`+90.5%`），并通过隐含声明审计揪出 6 处微瑕疵；
-- **Iteration 2（Eval 1–3 加严至 27 项断言）**：带 Skill `27/27 (100.0%)` vs 无 Skill 基线 `3/27 (11.1%)`（`+88.9%`），6 项针对性打磨全部经 Python 自动化核验 0 违规通过。详见 [evals/runs/iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md)；
-- **Iteration 3（Eval 4–5 新增 18 项专项断言）**：带 Skill `18/18 (100.0%)` vs 无 Skill 基线 `3/18 (16.7%)`（`+83.3%`），覆盖国内电商垂类、实拍混剪、静音商详、三语出海、Runway Gen-4.5 与 LTX-2。详见 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)。
-
----
-
-## 后续演进路线
-
-1. **电商实战持续沉淀**：遇到新模型版本或新电商细分品类（如宠物活体、3C 拆机、直播切片）时，先通过 `/probe` 与 `/fix` 实测，确认规律后再追加原子条目，杜绝凭空编造规则。
-2. **可选执行脚本扩展**：如后续高频批产需要开箱即用的本地工具，可在充分实测后按需向 `skill/ai-video-production/scripts/` 增补去业务化的通用 CLI（如确定性 QA 探针、A 档 2.0 光学与混音、Playwright 9:16 录屏器）。
-3. **跨赛道插槽扩展**：保持电商为主线的同时，未来如需扩展 16:9 长科普、AI 漫剧或实拍精剪，统一以独立按需手册挂载，绝不破坏主控精简度。
+For full historical details and Chinese documentation, see [README_CN.md](README_CN.md) and [CHANGELOG.md](CHANGELOG.md).

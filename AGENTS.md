@@ -2,7 +2,7 @@
 
 > **新对话接棒必读入口**：
 > 1. 本文件 `AGENTS.md`（项目定位、唯一真源边界、维护红线与发版纪律）
-> 2. [README.md](README.md)（架构总览与快速命令）
+> 2. [README.md](README.md) / [README_CN.md](README_CN.md)（英文主门面与中文完整说明）
 > 3. [CHANGELOG.md](CHANGELOG.md)（历史版本演进与打磨背景）
 > 4. [skill/ai-video-production/SKILL.md](skill/ai-video-production/SKILL.md)（Skill 总控正文）
 
@@ -47,7 +47,7 @@
 ## 三、目录约定速查
 
 - `skill/ai-video-production/SKILL.md`：总控入口与导航
-- `skill/ai-video-production/references/`：10 份按需手册（工作流、四级能力路由与溢流、API 适配、真实感与物理、题材矩阵、电商 4 大垂类与转化混剪、国内/东南亚与多语本地化、12 大模型与开源栈避坑、6 模式与 JSON 规范、QA 与录屏母带）
+- `skill/ai-video-production/references/`：10 份按需手册（工作流、四级能力路由与探新汰旧、API 适配、真实感与物理、题材矩阵、电商 5 大垂类与全形态制作、全球全市场本地化、12 大模型与开源栈避坑、6 模式与 JSON 规范、QA 与录屏母带）
 - `skill/ai-video-production/assets/`：标准模板（三层 JSON 契约、自定义 API 配置、合规表、零 API 手工单、3 镜探雷日志）
 - `evals/`：5 场景 45 项加严断言回归集及 `runs/` 历史评估基准
 - `tools/`：零依赖校验器 `validate_skill.py` 与发版脚本 `build_release.py`
