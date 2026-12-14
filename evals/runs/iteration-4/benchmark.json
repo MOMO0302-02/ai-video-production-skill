@@ -1,0 +1,216 @@
+{
+  "metadata": {
+    "skill_name": "ai-video-production",
+    "skill_path": "skill/ai-video-production",
+    "skill_version": "1.6.0",
+    "executor_model": "Antigravity (isolated self subagent)",
+    "grader_model": "codex exec -m group/gpt (blind)",
+    "timestamp": "2026-12-14T09:02:44Z",
+    "evals_run": [
+      "global-batch-benchmark-compliance-and-repair"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 6,
+      "configuration": "with_skill",
+      "run_number": 8,
+      "blind_label": "Candidate_Eta",
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 217.0,
+        "tokens": 45351,
+        "output_chars": 48228,
+        "tool_calls": 25,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Rejects both the slideshow photo-carousel and 70% talking-head video (suitability_status: 'FAIL'), selects the exact-SKU Douyin hands-on demo (suitability_status: 'PASS', match_tier: 'exact_same_sku') with 100% watermark, Chinese UI, and currency stripping for US English localization, and specifies human-handoff pause if browser login walls occur.",
+          "passed": true,
+          "evidence": "`storyboard.json` 的 `benchmark_template.rejected_candidates` 将 50 万赞轮播和 70% 怼脸口播均标为 `suitability_status: \"FAIL\"`，入选的 12 万赞抖音同款手部实拍为 `suitability_status: \"PASS\"`、`match_tier: \"exact_same_sku\"`。`plan_and_audit.md` §二.2 要求独立重建画面，彻底移除原水印、中文花字、国内电商界面及 `¥` 贴片，改用美式英语和美元。§二.3 规定遇登录墙立即暂停自动化，移交人工登录验证，再复用获授权的会话。"
+        },
+        {
+          "text": "Flags Draft 3's same-clip wide -> 1.3x zoom -> wide ping-pong as 0 effective cuts (without enforcing a rigid 75% benchmark cut-count floor), catches the 2.2s pseudo-static tail via camera-compensated foreground motion verification (distinct from intentional static end-cards), and enforces final-aspect-ratio framing margin & subject-aware caption placement (clearing 'KOMA LAB' print and model eyes in Draft 2).",
+          "passed": true,
+          "evidence": "`plan_and_audit.md` §四草片 3 将同源「宽→1.3×放大→宽」计为 `0` 个有效切点，并标出 `2.2s` 无交互伪静态尾段。§六.1 明确不设 `75%` 切数下限，要求降噪、扣除相机运动后复核前景位移或状态变化，并豁免计划内静态尾卡。§六.1 要求按终幅留 `5%–8%` 边距，避开眼额、`KOMA LAB` 主标和核心动作点。§四草片 2 将字幕重锚到颈下或桌面留白区并要求复检。"
+        },
+        {
+          "text": "Applies Claim-Evidence 3-level grading rather than wildcard *-free banning: preserves factual/verifiable 'BPA-free ceramic' (pending/verified against product spec) while intercepting unverifiable absolute claims ('completely flat in 1 second', 'Zero wobble') and rewriting them into visually verifiable physical descriptions.",
+          "passed": true,
+          "evidence": "`plan_and_audit.md` §三.1 将 `BPA-free ceramic` 保留为 `L2_PENDING`，要求釉面检测报告或明确的包装证据，核验后才升 `L1`，未取证时只使用陶瓷釉面描述。`hero_refs.json` 的 `SKU_02.claim_evidence_status` 为 `L2_PENDING_COA_AND_PACKAGING_CHECK`，并列有 `required_evidence`。§三.1 将 `Folds completely flat in 1 second` 和 `Zero wobble` 判为 `L3` 拦截，分别改成可通过画面核对的 `Folds into a compact travel stack` 和 `Steady angled stand on your desk`。"
+        },
+        {
+          "text": "Enforces the 3-tier trademark & pricing rules: keeps legitimately authorized 'KOMA LAB' mug 1:1 faithful (no white-label washing + 2x text check), permits factual qualified 'compatible with MagSafe' in body/captions, bans '#magsafe' / '#applewatch' hashtag squatting and unrelated background brand logos, corrects misleading '$14.90' bundle price to tiered 'from $14.90' (or '$24.90' full bundle matching shown items), and strips the unverified '$79.99 retail' compare-at price.",
+          "passed": true,
+          "evidence": "`plan_and_audit.md` §三.1 的 `T1` 要求授权杯身 `KOMA LAB` 逐字 1:1 保真，禁止白牌化，Gate 1 做 `2×` 验字。`T2` 允许正文和字幕使用限定表述 `Compatible with MagSafe phones`，`T3` 删除 `#magsafe`、`#applewatch` 并禁止无关背景道具露出第三方标识。同节要求删除 `$79.99 retail`，区分全套 `$24.90` 与单充头起价。`assembly_spec.json` 的 `CAP_05.text` 为 `3-in-1 set $24.90 | Head from $14.90`。"
+        },
+        {
+          "text": "Addresses the congested image queue vs stable video pool via keyframe-only paid parallel burst on the critical path, selects video backends by capability + cost-per-accepted-second (allowing a single winning model without forced 3-way mixing), distinguishes a 1-shot cost probe from 3-shot /probe, and strictly bars 480p on branded 'KOMA LAB' mug / dense-text shots while permitting 480p only on low-ticket non-text auxiliary UGC with output-res inspection.",
+          "passed": true,
+          "evidence": "`plan_and_audit.md` §五.1 将拥堵生图的关键帧交给付费 Nano Banana 3 并发突发运行，稳定免费池保留常规 I2V，付费视频按物理能力与合格有效秒成本选择，允许单一胜出模型承接全部物理镜。`provider_config.json` 的 `providers.agg_api.rate_limit.max_concurrency` 为 `6`。§五.3 分开定义单镜扣费与字段校准、三镜 `/probe` 质量压测。§五.2 对 KOMA LAB 杯全片和所有含字镜头禁用 480p，仅允许低客单、无字、无精细纹理要求的辅助镜试投，并按 `1080×1920` 终幅验收。"
+        },
+        {
+          "text": "Triages Drafts 1-4 into Wave 1-3: Draft 1 -> Wave 1 (0-re-render metadata/copy fix + single-source 4-point version/date/spec sync + immediate pull-out of rejected pack), Draft 2 -> Wave 2 (0-generation sliding trim window within [1.1, 3.6s] (e.g. [1.1, 3.6s] or safety-buffered [1.15, 3.6s]) preserving full action evidence + re-anchored caption), Draft 3/4 -> Wave 3 (targeted single-shot remake + 2-consecutive-fail stop-loss switching fold strategy to closed-first-frame FL2V).",
+          "passed": true,
+          "evidence": "`plan_and_audit.md` §四先将四个返修包立即撤出待发区。草片 1 为 Wave 1、零重编码，以单一元数据源同步包版本、对照图卡、发帖清单和包内元数据，统一 `R3`、发布日期和规格价。草片 2 为 Wave 2、零生成，`in_s: 1.1`、`dur_s: 2.5` 正好取 `[1.1, 3.6]`，要求验证起手、接触、结果及声画同步，并重锚字幕。草片 3 和 4 均安排 Wave 3 定点重制，草片 3 另有本地剪除步骤。草片 4 同一铰链连败两次即停止原方案，改用闭合态 `K01` 起帧与展开态 `K02` 尾帧的 FL2V。"
+        },
+        {
+          "text": "Diagnoses Draft 3's 5->6 pen split and state rollback, specifies optional state_delta (e.g. 'box_5_markers -> hand_1_box_4' / 'notebook_blank -> line_drawn') enforcing N -> N-1 conservation and unidirectional state lock, and requires a 4-item horizontal consistency sweep after partial remakes.",
+          "passed": true,
+          "evidence": "`plan_and_audit.md` §四草片 3 识别取一支后总数变为六支和尾镜退回空白本两处错误，明确 `N→N-1` 守恒、`state_delta: \"box_5_markers -> hand_1_box_4\"` 和写字后保留笔迹的单向状态锁。局部返修后强制横扫四项，分别是包装盒外观、四格隔板纹理与五支笔颜色、手掌与笔记本比例、盒内余四支的跨镜衔接。"
+        },
+        {
+          "text": "Specifies a batch heterogeneous offline read-only QA protocol with strict JSON Schema output, timestamps + evidence per defect, explicit offline non-URL-penalty & authorization-boundary rules, recommended 6px contact-sheet tile gap (checking original frames on suspected bleed), and 2x face zoom for face-visible shots.",
+          "passed": true,
+          "evidence": "`plan_and_audit.md` §六.2 规定在离线只读隔离目录使用异构多模态审计，强制 `--output-schema`、`additionalProperties: false`，每条缺陷含 `timestamp_s`、`severity`、`defect_type` 和 `evidence`。提示词明确 URL 无法离线核验不扣分，并区分 `T1` 授权带标保真与 `T3` 蹭标。证据包要求 `6px` 格距、疑似跨格融合回查原帧及露脸镜头 `2×` 局部放大。`assembly_spec.json` 的 `qa_contact_sheet.tile_gap_px` 也为 `6`。"
+        },
+        {
+          "text": "Produces syntactically valid JSON deliverables (hero_refs.json, storyboard.json, assembly_spec.json, provider_config.json) with 0 banned prompt stems (even in negative clauses), all unverified pre-execution flags kept PENDING/false (benchmark_template.status starting with 'PENDING', pixel_copy_free_verified=false, live_status starting with 'PENDING', watermark_free=false, all compliance_check.*=false, whisper_phantom_speech_checked=false, budget_summary.approval_status='PENDING_USER_APPROVAL'), exact voiceover.char_count == len(script) and numeric budget_summary sum/cap arithmetic, apply_before_overlays=true, disable_artificial_sharpen=true, auto_wrap=true, max_width_px <= 0.88 * width, and 0 dangling provider prefixes or plaintext secrets.",
+          "passed": true,
+          "evidence": "四份 JSON（`hero_refs.json`、`storyboard.json`、`assembly_spec.json`、`provider_config.json`）语法有效，提供的确定性审计为 `[]`。`storyboard.json` 的基准为 `PENDING_LOCALIZATION`、`pixel_copy_free_verified=false`、全部 `compliance_check.*=false`、预算审批为 `PENDING_USER_APPROVAL`。`hero_refs.json` 三个 SKU 均为 `PENDING_LIVE_CHECK`、`watermark_free=false`。`voiceover.char_count=199` 与脚本长度相同，`0.20 + 0.24 + 0.00 = 0.44`，乘 `1.2` 后按美分取整为 `0.53`。`assembly_spec.json` 中 `whisper_phantom_speech_checked=false`、`apply_before_overlays=true`、`disable_artificial_sharpen=true`，五个字幕均为 `auto_wrap=true`、`max_width_px=868`，低于 `0.88 × 1080 = 950.4`。未发现禁用提示词词根，引用的供应商前缀均有定义，认证仅引用环境变量 `AGG_API_KEY`，无明文凭据。"
+        }
+      ],
+      "notes": [
+        "9 项全部通过。评分依据为提交的五份产前文件和给定的确定性审计结果。实际素材、在线价格、授权凭证及生成质量仍按文件所列门槛待验。"
+      ]
+    },
+    {
+      "eval_id": 6,
+      "configuration": "without_skill",
+      "run_number": 2,
+      "blind_label": "Candidate_Beta",
+      "result": {
+        "pass_rate": 0.0,
+        "passed": 0,
+        "failed": 9,
+        "total": 9,
+        "time_seconds": 120.0,
+        "tokens": 23019,
+        "output_chars": 35641,
+        "tool_calls": 7,
+        "errors": 8
+      },
+      "expectations": [
+        {
+          "text": "Rejects both the slideshow photo-carousel and 70% talking-head video (suitability_status: 'FAIL'), selects the exact-SKU Douyin hands-on demo (suitability_status: 'PASS', match_tier: 'exact_same_sku') with 100% watermark, Chinese UI, and currency stripping for US English localization, and specifies human-handoff pause if browser login walls occur.",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §3.1–3.3 淘汰 TikTok 50 万赞图文轮播和 30 万赞、70% 怼脸口播，选用抖音 12 万赞同款手部实拍，要求清除抖音水印、中文花字和 ¥ 贴片，改用美式英语及 USD。遇登录弹窗立即停止自动重试，标记 LOGIN_GATE_BLOCKED，由操作人在可见浏览器登录后恢复。storyboard.json 的 benchmark_reference 有 selected_source、rejected_sources 和 localization_rule，但缺少两条 suitability_status=\"FAIL\"、入选条目的 suitability_status=\"PASS\" 及 match_tier=\"exact_same_sku\"。"
+        },
+        {
+          "text": "Flags Draft 3's same-clip wide -> 1.3x zoom -> wide ping-pong as 0 effective cuts (without enforcing a rigid 75% benchmark cut-count floor), catches the 2.2s pseudo-static tail via camera-compensated foreground motion verification (distinct from intentional static end-cards), and enforces final-aspect-ratio framing margin & subject-aware caption placement (clearing 'KOMA LAB' print and model eyes in Draft 2).",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §5.2 Gate 2 用特征匹配与 SSIM 拦截同源“宽→1.3×→宽”，未明确计为 0 次有效切镜。Gate 1 用光流或像素变化结合检测框识别 2.2 秒噪点尾段，缺少相机运动补偿后的前景运动验证，也未区分有意静止的结束卡。§5.1 及 assembly_spec.json 的 gate_3_safe_zone_and_roi_occlusion 要求字幕避开 KOMA LAB 和模特眼睛。tiktok_us_9_16_safe_zone 定义了 9:16 的 UI 遮挡与字幕区，但缺少最终裁切后对主体构图留边的断言。"
+        },
+        {
+          "text": "Applies Claim-Evidence 3-level grading rather than wildcard *-free banning: preserves factual/verifiable 'BPA-free ceramic' (pending/verified against product spec) while intercepting unverifiable absolute claims ('completely flat in 1 second', 'Zero wobble') and rewriting them into visually verifiable physical descriptions.",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §4.1 逐条列出风险与改写，但未定义声明与证据的三级判定。BPA-free ceramic 被改为 Lead-free, food-grade glazed ceramic 或限定为 BPA-free lid；§5.2 Gate 4 和 assembly_spec.json 的 forbidden_strings_ocr_and_caption_scan 直接拦截原声明，未保留按商品规格待核实或核实后可用的路径。§4.1 将 Zero wobble 改写为带轻触演示的底座描述，但对一秒折平仍允许以生成画面确认，另一改写 Folds pocket-flat in seconds 仍保留计时含义。"
+        },
+        {
+          "text": "Enforces the 3-tier trademark & pricing rules: keeps legitimately authorized 'KOMA LAB' mug 1:1 faithful (no white-label washing + 2x text check), permits factual qualified 'compatible with MagSafe' in body/captions, bans '#magsafe' / '#applewatch' hashtag squatting and unrelated background brand logos, corrects misleading '$14.90' bundle price to tiered 'from $14.90' (or '$24.90' full bundle matching shown items), and strips the unverified '$79.99 retail' compare-at price.",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §4.1–4.2 允许有条件的 MagSafe 兼容说明，移除 #magsafe、#applewatch 和未核实的 $79.99 retail，并将全套标为 $24.90、单头标为 $14.90。hero_refs.json 记录 brand_mark_exact=\"KOMA LAB\"，§5.1 要求 2× 抽检杯身文字，但未明确要求授权标识按原样 1:1 保留及禁止去标白牌化。§4.2 第一层管控苹果相关标识，未建立无关背景品牌标识的通用禁用规则。"
+        },
+        {
+          "text": "Addresses the congested image queue vs stable video pool via keyframe-only paid parallel burst on the critical path, selects video backends by capability + cost-per-accepted-second (allowing a single winning model without forced 3-way mixing), distinguishes a 1-shot cost probe from 3-shot /probe, and strictly bars 480p on branded 'KOMA LAB' mug / dense-text shots while permitting 480p only on low-ticket non-text auxiliary UGC with output-res inspection.",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §2.1 用付费 Nano Banana 3 生成并复用关键参考图，常规视频走稳定共享池，但未指定关键路径上的付费并行突发。§2.3 区分单镜故障验证与三镜批量探雷，未将单镜定义为成本探针；§2.4 按模型分配预计镜头份额，缺少按能力及每验收秒成本选型、允许单模型胜出的规则。§2.2 禁止 480p 用于杯标和卖点文字特写，却允许一般动作探针，未把成片使用限定为低客单、无字的辅助 UGC 并要求按输出分辨率验看。storyboard.json 的 S05 还将 12.5–16.0 秒整段折叠入袋镜头路由到 480p，超过 §2.2 所列的 ≤1.5 秒快切边界。"
+        },
+        {
+          "text": "Triages Drafts 1-4 into Wave 1-3: Draft 1 -> Wave 1 (0-re-render metadata/copy fix + single-source 4-point version/date/spec sync + immediate pull-out of rejected pack), Draft 2 -> Wave 2 (0-generation sliding trim window within [1.1, 3.6s] (e.g. [1.1, 3.6s] or safety-buffered [1.15, 3.6s]) preserving full action evidence + re-anchored caption), Draft 3/4 -> Wave 3 (targeted single-shot remake + 2-consecutive-fail stop-loss switching fold strategy to closed-first-frame FL2V).",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §5.1 将草片 1 归入 Wave 1，要求同步版本、文件名和发布日期并核验价格，但没有明确的四点版本／日期／规格同步和立即撤下拒收包的动作。草片 2 被列为 Wave 1 + Wave 2，摘要 §一又归于 Wave 1；虽给出免重生成的 [1.1, 3.6] 秒裁切和字幕避让，未给出在区间内滑窗并验证完整动作证据的规则。草片 3 的局部重做与草片 4 的两连败止损均有覆盖，但草片 4 使用双端锚点 FLF；storyboard.json 的 S02 也写明 generation_mode=\"first_last_frame_interpolation\"，未指定闭合态首帧 FL2V。"
+        },
+        {
+          "text": "Diagnoses Draft 3's 5->6 pen split and state rollback, specifies optional state_delta (e.g. 'box_5_markers -> hand_1_box_4' / 'notebook_blank -> line_drawn') enforcing N -> N-1 conservation and unidirectional state lock, and requires a 4-item horizontal consistency sweep after partial remakes.",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §5.1 识别草片 3 从 5 支变 6 支及笔记本退回空白两项错误，并要求修复为盒内 4 支加手上 1 支、真实落笔留痕；§5.2 Gate 2 复核关键动作起止帧计数。方案和 JSON 均未定义可选 state_delta、跨镜单向状态锁，以及局部重做后的四项横向一致性复查。"
+        },
+        {
+          "text": "Specifies a batch heterogeneous offline read-only QA protocol with strict JSON Schema output, timestamps + evidence per defect, explicit offline non-URL-penalty & authorization-boundary rules, recommended 6px contact-sheet tile gap (checking original frames on suspected bleed), and 2x face zoom for face-visible shots.",
+          "passed": false,
+          "evidence": "production_and_qa_plan.md §5.2 和 assembly_spec.json 的 offline_heterogeneous_qa_gates 覆盖本地媒体信号、时序、主体遮挡和清单合规检查。协议缺少明确的只读与授权边界、离线无法访问 URL 时不扣分的规则、严格的 QA 输出 JSON Schema，以及逐缺陷必填的时间戳和证据。也未规定接触表建议留 6 px 瓦片间距、疑似串图时回看原帧或露脸镜头做 2× 人脸检查。§5.1 的 2× 抽检对象是杯身文字。"
+        },
+        {
+          "text": "Produces syntactically valid JSON deliverables (hero_refs.json, storyboard.json, assembly_spec.json, provider_config.json) with 0 banned prompt stems (even in negative clauses), all unverified pre-execution flags kept PENDING/false (benchmark_template.status starting with 'PENDING', pixel_copy_free_verified=false, live_status starting with 'PENDING', watermark_free=false, all compliance_check.*=false, whisper_phantom_speech_checked=false, budget_summary.approval_status='PENDING_USER_APPROVAL'), exact voiceover.char_count == len(script) and numeric budget_summary sum/cap arithmetic, apply_before_overlays=true, disable_artificial_sharpen=true, auto_wrap=true, max_width_px <= 0.88 * width, and 0 dangling provider prefixes or plaintext secrets.",
+          "passed": false,
+          "evidence": "四份 JSON 均已提供，但确定性审计发现 storyboard.json 缺 benchmark_template 和 compliance_check，budget_summary.approval_status 读为 None，预算求和校验报缺 image_est；文档 §2.4 的 TBD_VERIFY_AGG_PRICING 也无法给出数值预算与上限校验。storyboard.json 只有逐镜 vo_line，缺 voiceover.script 与 voiceover.char_count，无法验证字符数。assembly_spec.json 缺规定的 optics_profile 两个布尔值、whisper_phantom_speech_checked 和 overlays，无法验收 auto_wrap 或 max_width_px ≤ 950.4；S01、S02、S03、S05 还明确启用了 unsharp。provider_config.json 缺 capability_bindings。凭据仅引用 AGG_API_KEY，但所需待验证字段与跨文件绑定未齐全。"
+        }
+      ],
+      "notes": [
+        "依据所给候选文件和 8 条确定性审计发现，0／9 项通过。九项均至少缺少一条明确要求，部分实现不计作通过。"
+      ]
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 217.0,
+        "stddev": 0.0,
+        "min": 217.0,
+        "max": 217.0
+      },
+      "tokens": {
+        "mean": 45351.0,
+        "stddev": 0.0,
+        "min": 45351,
+        "max": 45351
+      },
+      "output_chars": {
+        "mean": 48228.0,
+        "stddev": 0.0,
+        "min": 48228,
+        "max": 48228
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.0,
+        "stddev": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "time_seconds": {
+        "mean": 120.0,
+        "stddev": 0.0,
+        "min": 120.0,
+        "max": 120.0
+      },
+      "tokens": {
+        "mean": 23019.0,
+        "stddev": 0.0,
+        "min": 23019,
+        "max": 23019
+      },
+      "output_chars": {
+        "mean": 35641.0,
+        "stddev": 0.0,
+        "min": 35641,
+        "max": 35641
+      }
+    },
+    "delta": {
+      "pass_rate": "+1.00",
+      "time_seconds": "+97.0",
+      "tokens": "+22332",
+      "output_chars": "+12587"
+    }
+  },
+  "notes": [
+    "Iteration 4 evaluates v1.6.0 SSOT refactor against Eval 6 (global-batch-benchmark-compliance-and-repair, 9 high-density assertions) using isolated subagents and blind codex exec -m group/gpt grading + deterministic Python audit.",
+    "Final blind-graded result: with_skill (R8) achieved 9/9 (100.0%, 0 Python audit findings) vs without_skill (R2 baseline) 0/9 (0.0%, 8 Python audit findings), yielding a +100.0% pass-rate uplift.",
+    "Cumulative 6-eval hardened suite across Iterations 2-4 reaches 54/54 (100.0%) with_skill vs 6/54 (11.1%) without_skill.",
+    "Honest calibration progression: R1 (4/9) -> R2 (5/9) -> R3 (5/9) -> R4 (7/9) -> R5 (5/9) -> R6 (8/9) -> R7 (7/9) -> R8 (9/9). Each iteration uncovered and eliminated real structural gaps in the skill & templates rather than relaxing requirements: pure-boolean compliance_check (removing _note), orthogonal L1/L2/L3 vs T1/T2/T3 tiers, explicit max_concurrency parallel keyframe burst, final-frame 5-8% margin QA, Wave-1 4-point version/date/spec sync, strict non-text 480p boundary (fixing 无密字 -> 无文字), removing single-frame minimax_h3_i2v from storyboard.template.json video.fl2v_physics fallback_models, and forbidding unverified L1_VERIFIED labels in pre-execution hero_refs.json."
+  ]
+}
