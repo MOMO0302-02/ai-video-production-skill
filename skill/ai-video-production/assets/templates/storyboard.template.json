@@ -33,6 +33,7 @@
     "detected_cuts_s": [],
     "action_chain": [],
     "localization_required": false,
+    "suitability_status": "PENDING",
     "pixel_copy_free_verified": false
   },
   "lighting_anchor": {
@@ -46,8 +47,8 @@
     "provider": "auto",
     "model": "elevenlabs_v4",
     "voice_id": "locked_series_voice_01",
-    "script": "Stop carrying chunky desk stands that snap in your bag. Watch this hinge fold completely flat in one move...",
-    "char_count": 112,
+    "script": "Stop carrying chunky desk stands that snap in your bag. Watch this hinge fold flat in one smooth move...",
+    "char_count": 104,
     "est_cost": 0.03
   },
   "bgm": {
@@ -68,7 +69,7 @@
       "fallback_models": ["nano_banana_3", "seedream_4_5"],
       "resolution": "1K",
       "refs": ["assets/refs/SKU_01/03_folded_flat.jpg", "assets/refs/SKU_01/04_retail_box.jpg"],
-      "prompt": "Raw unedited iPhone smartphone snapshot, 45-degree handheld POV over a lived-in oak study desk. A matte slate anodized aluminum folding stand lies 100% CLOSED and completely flat into two parallel vertical bars next to its matte white retail box with crisp black 'BRAND' text; a casual human right hand hovers 6cm above the hinge ready to lift it, natural visible skin texture. Everyday notebook edge and USB cable in soft background. Flat 5600K cool indoor overhead LED light with real hard shadow beneath the stand, strong dark contact shadows directly under stand and box, soft natural ambient occlusion in contact crevices, subtle environmental color bounce onto aluminum edges, seamless optical integration, zero cutout outlines, zero glowing halos, clean surface free of overlaid text or watermarks.",
+      "prompt": "Raw unedited iPhone smartphone snapshot, 45-degree handheld POV over a lived-in oak study desk. A matte slate anodized aluminum folding stand lies 100% CLOSED and flat into two parallel vertical bars next to its matte white retail box with crisp black 'BRAND' text; a casual human right hand hovers 6cm above the hinge ready to lift it, natural visible skin texture. Everyday notebook edge and USB cable in soft background. Flat 5600K cool indoor overhead LED light with real hard shadow beneath the stand, strong dark contact shadows directly under stand and box, soft natural ambient occlusion in contact crevices, subtle environmental color bounce onto aluminum edges, seamless optical integration, zero cutout outlines, zero glowing halos, clean surface free of overlaid text or watermarks.",
       "gate1_static_check": "Confirm stand is 100% CLOSED flat, single circular rivet visible, retail box 'BRAND' text legible at 2x zoom, hand positioned 5-8cm away, cool 5600K lighting with no warm AI glow.",
       "est_cost": 0.0
     },
@@ -91,15 +92,16 @@
       "stage_role": "Hook + mechanical proof",
       "capability": "video.fl2v_physics",
       "preferred_model": "auto_from_provider_config",
-      "fallback_models": ["kling_4_0", "seedance_2_mini", "minimax_h3_i2v"],
+      "fallback_models": ["kling_4_0", "seedance_2_mini", "veo_3_1_fl2v"],
       "resolution": "720p",
       "duration_s": 4,
       "first_frame": "K01_closed_hero",
       "last_frame": "K01_open_last",
       "generate_audio": false,
       "unidirectional_action": true,
+      "state_delta": "stand_folded_flat -> stand_open_triangle_locked",
       "prompt": "Continuous single take, uninterrupted real-time shot, zero cuts, zero dissolves, zero transitions. Keeping the exact same oak desk, retail box, and matte slate aluminum stand from the first frame unchanged: 0-2s the right hand smoothly lifts and unfolds the two parallel hinge arms outward around the single circular pivot rivet into the open working stand; 2-4s the hand settles the stand firmly grounded on the desk with subtle natural handheld camera micro-breathing and settles static. STRICT GEOMETRY LOCK: single circular pivot rivet only, ZERO extra upper hinge, ZERO phantom struts, ZERO rubber-like bending of rigid aluminum bars. Natural 5600K indoor lighting.",
-      "fallback_prompt": "Continuous single take, uninterrupted real-time handheld desk shot. 0-2s: right hand smoothly lifts and unfolds the matte slate folding aluminum stand from completely flat into its upright open stance while keeping the single silver pivot rivet rigid and straight. 2-4s: stand rests firmly grounded on the oak desk with steady contact shadow. Camera settles static with rigid continuous geometry and locked perspective, zero cuts.",
+      "fallback_prompt": "Continuous single take, uninterrupted real-time handheld desk shot. 0-2s: right hand smoothly lifts and unfolds the matte slate folding aluminum stand from closed flat into its upright open stance while keeping the single silver pivot rivet rigid and straight. 2-4s: stand rests firmly grounded on the oak desk with steady contact shadow. Camera settles static with rigid continuous geometry and locked perspective, zero cuts.",
       "est_cost": 0.16
     }
   ],
@@ -124,16 +126,16 @@
     "video_est": 0.16,
     "audio_est": 0.09,
     "total_est": 0.25,
-    "cap_limit": 0.35,
+    "cap_limit": 0.30,
     "approval_status": "PENDING_USER_APPROVAL"
   },
   "compliance_check": {
-    "_note": "Keep every flag false until actually verified during Stage 0 / Gate 0; flip to true only with evidence.",
     "real_product_verified_in_stock": false,
     "no_fake_ai_web_ui": false,
     "no_unbranded_white_label_wash": false,
     "no_hardcoded_fluctuating_price_or_shipping_promise": false,
     "no_exaggerated_claims_or_fake_personal_test": false,
+    "no_absolute_claims_or_unauthorized_trademarks": false,
     "no_unauthorized_pixel_copy": false,
     "no_secrets_in_files": false
   }

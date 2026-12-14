@@ -29,6 +29,7 @@
         "env_var": "YOUR_VIDEO_API_KEY"
       },
       "rate_limit": {
+        "max_concurrency": 4,
         "min_submit_interval_s": 0.5,
         "poll_interval_s": 5.0,
         "max_poll_seconds": 600

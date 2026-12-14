@@ -54,7 +54,7 @@
       "full_line_backing": true,
       "max_width_px": 868,
       "auto_wrap": true,
-      "text": "Folds completely flat in 1 second",
+      "text": "Folds flat for pocket carry",
       "safe_zone_anchor": "upper_center",
       "y_px": 260
     },
@@ -96,6 +96,7 @@
     "whisper_phantom_speech_checked": false
   },
   "qa_contact_sheet": {
+    "tile_gap_px": 6,
     "ref_images": [
       "assets/refs/SKU_01/03_folded_flat.jpg",
       "assets/refs/SKU_01/02_open_angle.jpg"
