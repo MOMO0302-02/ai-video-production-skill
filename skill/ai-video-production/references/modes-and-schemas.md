@@ -13,7 +13,7 @@
 1. **挂载与工具链探测声明**：列出本次仅按需加载的参考手册（1 题材 + 1–2 模型，防语法串味），以及探测到的用户后端（API / MCP / 本地 / 手工网页版）。
 2. **策略定调、能力路由与花费审批门禁**：
    - 明确题材原型（或 F1–F6 赛道）、前 3 秒钩子、0 成本前置件清单（参考图、产品片先跨 TikTok/IG/抖音/小红书/YT Shorts 找最热同款或同类同结构爆款并落盘 `benchmark_template`、合规口径、真录屏）；
-   - 给出每项能力绑定的主力模型、回退链、后期代码/录屏分工，以及**逐项预计花费（基准 + 封顶）**——明确标注“**审批通过后才发起付费生成**”（零 API 用户则标注 0 API 费并切换到手工交接单）。
+   - 给出每项能力绑定的主力模型、回退链、**视频后端按物理/合规能力与单位合格有效秒成本（总实耗÷合格有效秒）的选优规则（明确允许单一全面胜出模型独立承接量产、不强行多模型混流）**、后期代码/录屏分工，以及**逐项预计花费（基准 + 封顶）**——明确标注“**审批通过后才发起付费生成**”（零 API 用户则标注 0 API 费并切换到手工交接单）。
 3. **卡点 1 排雷后的 9 列标准分镜表**（输出前以毒舌质检员逐镜扫描，拆解复杂动作/逆向动作、清跨镜指代、扫 5 类假光词）：
    `| 镜号 | 时长 | 阶段作用 | 景别与运镜 | 主体与具体物理动作（自包含） | 精确场景与光线 | 抽象能力与绑定模型 | 音频/口播/SFX | 质检与高危穿帮点 |`
 4. **首帧图提示词 & 视频原生 Prompt（或落盘 `storyboard.json`）**：
@@ -37,7 +37,7 @@
    - `模型物理/审核边界`（不可硬刚，如某模型强 IP 拦截或复杂刚体解算崩坏）
    - `动作超载`（单镜塞了多动作、逆向动作或跨切点）
    - *硬规则*：若同一位置已连续翻车 2 次，**强制定性为方案级缺陷，立刻叫停调词抽卡**。
-2. **最快止血方案**：给出 1 个见效最快的救片动作（改写后的精确 Prompt，或拆镜/换景别/加首尾帧双锁/换模型/改后期贴片；若属局部返修，同时列出需要横向核查的 4 项关联旧镜）。
+2. **最快止血方案**：给出 1 个见效最快的救片动作（优先排查 0 成本平移裁切窗/微裁避开局部穿帮并复核未裁掉关键动作证据，全段不可用再改写 Prompt 或拆镜/换景别/加双帧锁/换模型/改后期；局部返修附横向 4 项扫表，详细流程见 [workflow-and-gates.md](./workflow-and-gates.md)）。
 3. **`[知识库更新补丁]`**：浓缩为 1 条标准 7 列 Markdown 表格行，标注今日日期及**如实统计的出现次数**（首次出现记 `occurrence_count: 1` / 观察状态；仅确实第 2 次及以上复发才标 `occurrence_count >= 2` 并触发“二次固化强制规则”，切勿把只发生过 1 次的新坑误标为 `2`），供追加至知识库或 `LESSONS_DB.json`（剥离具体商品名防个案污染）：
    `| 风险分类 | 触发条件 | 典型翻车现象 | 根因 | 永久绕过/禁用硬规则 | 适用阶段 | 信源与日期 |`
 
@@ -70,17 +70,17 @@
 ### 三层文件职责、预执行状态卫生与跨文件自洽原则
 
 > **交付前两条铁律（防止假通过与跨文件漂移）**：
-> 1. **未实测状态严禁提前置真**：在尚未实际执行在售校验、去水印检查、音频生成或 Whisper 扫描的产前配置里，`live_status` 必须保持 `"PENDING_LIVE_CHECK"`，`compliance_check.*` / `watermark_free` / `whisper_phantom_speech_checked` 等验收布尔值必须保持 `false`（只有实际完成核验后才可改 `true`）。
-> 2. **落盘前做一轮跨文件数值核对**：核对口播 `word_count` / `char_count`、品牌名拼写与字母数、预算分项加总、Markdown 方案与 `assembly_spec.json` 的花字/CTA 文案一致性，以及总时长计算（若在剪辑间启用重叠淡化 `xfade`，须扣减重叠时长或采用非重叠双帧混叠，确保与 `target_duration_s` 精确一致）。
+> 1. **未实测状态严禁提前置真**：在尚未实际执行在售校验、去水印检查、音频生成或 Whisper 扫描的产前 JSON 里，`live_status` 保持 `"PENDING_LIVE_CHECK"`（任何自建商品规格/理化声明核验字段如 `claim_evidence_status` 同样须保持 `PENDING*` / `L2_PENDING*`，严禁在无实物清点或官方证书输入前标为 `VERIFIED` / `L1_VERIFIED`），`compliance_check.*` **全部布尔键（含 `no_secrets_in_files`）一律保持 `false`**（且 `compliance_check` 内只放纯布尔键，严禁混入 `_note` 等字符串注释键），待 Stage 0/Gate 0 正式签署后统一置 `true`；若已文本预筛出对标候选但尚未实际下载归一化 `bench_norm.mp4`，`benchmark_template.status` **必须严格以 `PENDING` 开头**（如 `"PENDING_INGEST"` 或 `"PENDING_LOCALIZATION"`，严禁自造 `BENCHMARK_SELECTED_...` 等非 `PENDING` 前缀值）（注：已完成候选 3 项适配筛查后，入选条目 `suitability_status` 应标 `"PASS"`、淘汰条目列明 `"FAIL"`，仅未筛查空白模板保留 `"PENDING"`）且 `pixel_copy_free_verified` 保持 `false`。
+> 2. **落盘前做一轮程序数值核对**：**用代码实算 `len(script)` 写入 `voiceover.char_count`（禁止目测估算）**；`budget_summary` 的 `image_est`/`video_est`/`audio_est`/`total_est`/`cap_limit` 必须全为合法数字（未查实时单价前填暂估数字或 `0.0` 并满足加总与 `cap_limit >= total_est`，待查说明写入独立 `pricing_note` 字符串字段，严禁把文本塞进数值字段）；并核对品牌名拼写、方案与 `assembly_spec.json` 花字/CTA 一致性及总时长计算。
 
 1. **`hero_refs.json`**（模板：[hero_refs.template.json](../assets/templates/hero_refs.template.json)）
    - 管理每个主体/SKU 的在售有效性校验（防死链/下架重定向）、高质量去水印 `hero_images` 路径、精确英文 `visual_lock_anchors`（连局部配饰与盒面文字都锁死）、合规直链，以及 `dropped_items_note`（被剔除的死链或低质项备忘）。
 2. **`storyboard.json`**（模板：[storyboard.template.json](../assets/templates/storyboard.template.json)）
-   - 顶层元数据：`video_id`、`archetype_or_format`、`aspect_ratio`、`target_duration_s`、`audio_mode`（`vo_plus_bgm` / `zero_vo_pure_asmr` / `cinema_sfx_only` / `bgm_plus_foley`）、`primary_goal`。
-   - 爆款模板基准（产品为主视频必填）：`benchmark_template{status("PENDING_DISCOVERY"), track, search_pool, match_tier("exact_same_sku" | "same_category_mechanism"), source_platform, source_url, engagement_metrics, normalized_video_path, hook_pattern, detected_cuts_s, action_chain, localization_required, pixel_copy_free_verified}`。
+   - 顶层元数据：`video_id`、`archetype_or_format`、`aspect_ratio`、`target_duration_s`、`audio_mode`（`vo_plus_bgm` / `zero_vo_pure_asmr` / `cinema_sfx_only` / `bgm_plus_foley` / `silent_pdp`）、`primary_goal`。
+   - 爆款模板基准（产品为主视频必填）：`benchmark_template{status("PENDING_DISCOVERY"), track, search_pool, match_tier("exact_same_sku" | "same_category_mechanism"), source_platform, source_url, engagement_metrics, normalized_video_path, hook_pattern, detected_cuts_s, action_chain, localization_required, suitability_status("PENDING" | "PASS" | "FAIL"), pixel_copy_free_verified}`。
    - 音频池：`voiceover{}`、`bgm{}`。
-   - 生成 DAG 资源池：`keyframes[]`（支持引用前序 keyframe `id` 做单母图硬锚定）、`videos[]`（用 ID 绑定 `first_frame` / `last_frame`、声明抽象 `capability` + `preferred_model` + `fallback_models[]` + `generate_audio`）、`web_clips[]`（支持单条真录屏切出多段 `slices`）。
-   - 治理门禁：`budget_summary{image_est, video_est, audio_est, total_est, cap_limit, currency}` + `compliance_check{...boolean}`（全 `true` 才可审批开机）。
+   - 生成 DAG 资源池：`keyframes[]`（支持引用前序 keyframe `id` 做单母图硬锚定）、`videos[]`（用 ID 绑定 `first_frame` / `last_frame`、声明抽象 `capability` + `preferred_model` + `fallback_models[]` + `generate_audio` + 状态变化镜可选 `state_delta`）、`web_clips[]`（支持单条真录屏切出多段 `slices`）。
+   - 治理门禁：`budget_summary{image_est, video_est, audio_est, total_est, cap_limit, currency}` + `compliance_check{...boolean}`（含 `no_absolute_claims_or_unauthorized_trademarks`，全 `true` 才可审批开机）。
 3. **`assembly_spec.json`**（模板：[assembly_spec.template.json](../assets/templates/assembly_spec.template.json)）
    - 确定性剪辑轨道：`segments[]`（精确 `path`、`in_s`、`dur_s`、`speed`、`keep_audio`、`transition`）、`optics_profile`（UGC A 档 2.0 柔化 vs 商业片直出）、`overlays[]`（精确时间段、风格家族、文案、安全区坐标与 CTA 按钮模板）、`audio_mix`（目标响度、闪避参数、前段悬疑压低与卡点 Drop 时间点、`foley_inserts`、触屏微音时间点）以及 `qa_contact_sheet` 参考图列表。
 
