@@ -2,6 +2,23 @@
 
 All notable changes to `ai-video-production-skill` are documented in this file.
 
+## [1.6.0] - 2026-12-14
+### Added & Changed
+- **SSOT 瘦身与披露收敛（120 行主入口 + 全量精简）**（[SKILL.md](skill/ai-video-production/SKILL.md) · `references/*.md`）：
+  - 经 2 轮 8 席异构对抗辩论与多轮真实盲评收口，消除重复长段落与跨文件口径冲突：`SKILL.md` 从 `v1.5.0` 的 `133` 行（`8,546` chars）精简至 **`120` 行（`7,153` chars，减少 `16.3%`）**，`SKILL.md + 10 refs` 从对抗重构前初稿压缩至 **`78,072` chars**（低于 `78,602` chars 初稿基线），保持分发边界严格 `18` 个文件。
+- **声明-证据三级裁决（`L1/L2/L3`）与商标三层边界（`T1/T2/T3`）**（[localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) · [compliance_checklist.template.md](skill/ai-video-production/assets/templates/compliance_checklist.template.md) · [modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md)）：
+  - 废弃对 `*-free`/`zero-*`/`*-proof` 的一刀切误杀，改用独立正交编号：`L1` 有证放行（核实 `BPA-free`/`sugar-free`/测试条件下 `IP68`）、`L2` 缺证待核（`L2_PENDING`，严禁产前自定义核验字段提前标 `VERIFIED`/`L1_VERIFIED`）、`L3` 夸大拦截并改写为肉眼可证物理描述；
+  - 确立 `T1` 授权带标主体 1:1 保真（`2×` 验字禁洗白）、`T2` 限定兼容声明（`compatible with MagSafe`）、`T3` 禁蹭 `#magsafe`/`#applewatch` 等标签及无关背景杂标，并补齐多规格起价（`from $X.XX`）与无来源高价对比价禁用。
+- **双正交节奏、相机补偿伪动态、终幅留边与跨镜 `state_delta` 守恒**（[qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [craft-realism-and-physics.md](skill/ai-video-production/references/craft-realism-and-physics.md) · [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json)）：
+  - **废除 `>= 对标切数 × 75%` 机械下限**，改用双正交节奏（示范拍 `1.2–2.5s`、无新信息驻留 `>3.5s` 告警、`同源往返缩放` 计 `0` 有效切点）；新增降噪并扣除相机运动后的前景位移 `PSEUDO_STATIC` 探针（**显式豁免计划内静态尾卡与读价停留**）；新增最终画幅 `>=5%–8%` 主体留白与避标/避眼字幕校验；
+  - 在 `storyboard.template.json` 引入**仅状态变化镜可选的 `state_delta`**（`N -> N-1` 守恒与单向推进锁），删除 `compliance_check` 内 `_note` 保证纯布尔全 `false` 卫生，并移除仅首帧的 `minimax_h3_i2v` 以防误入 `video.fl2v_physics` 回退链。
+- **关键路径并发突发、严控 `480p` 无文字边界、Wave 1–3 漏斗与异构离线质检**（[capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [provider_config.template.json](skill/ai-video-production/assets/templates/provider_config.template.json) · [assembly_spec.template.json](skill/ai-video-production/assets/templates/assembly_spec.template.json)）：
+  - 规范关键路径生图并发突发调度（`max_concurrency >= 4`）、单位合格有效秒成本选优（允许单模型全面胜出不强行混流）、**1-Shot 扣费探针 vs 3 镜 `/probe`** 分工，以及严格限定 `480p` **仅无文字（`non-text`）**、无精细纹理的低客单 UGC 辅助镜试投且必按最终画幅核验；
+  - 固化爆款 3 项适配筛查（`suitability_status: "PASS" | "FAIL"`，与未拉取时的 `benchmark_template.status: "PENDING_*"` 区分）与登录墙人工协同，固化 **Wave 1（4 处同源版本/日期/规格同步）→ Wave 2（0 成本裁窗复核完整动作）→ Wave 3（单镜重制 + 横向 4 项扫表）** 漏斗，多格拼图**推荐默认 `tile_gap_px: 6`**（`==0` 仅软告警不强报错）及异构离线只读 `--output-schema` 全检协议。
+- **校验器硬化（10/10 变异自测）与 Iteration 4 盲评收敛（`9/9` vs `0/9`）**（[tools/validate_skill.py](tools/validate_skill.py) · [evals/evals.json](evals/evals.json) · [evals/runs/iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md)）：
+  - 重写 `validate_skill.py`（严格布尔/数字/预算加和校验、`@keyframe` 循环与 2-hop 检测、词边界禁用词干与窄匹配 `#` 标签拦截修补 `tripod`/`gallego` 误报、秘密信息脱敏显示），10/10 负例与正例边界全部通过；
+  - 新增高密度 **Eval 6（`global-batch-benchmark-compliance-and-repair`，9 项断言）**，经 `codex exec -m group/gpt` 匿名盲评与 Python 审计实测 `with_skill` **`9/9 (100.0%, 0 findings)`** vs `without_skill` **`0/9 (0.0%, 8 findings)`**（累计 6 场景 54 项断言达 **`54/54 (100.0%)`**）。
+
 ## [1.5.0] - 2026-12-14
 ### Changed & Added
 - **产品为主视频升级为「内外网全平台最热同款/同类爆款模板先找后做」**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [references/ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md) · [references/modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md) · [references/qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json)）：

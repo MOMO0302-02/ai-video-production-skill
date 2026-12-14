@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.5.0-blue" />
-  <img alt="Evals" src="https://img.shields.io/badge/evals-45%2F45%20(100%25)-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-133%20lines-informational" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.6.0-blue" />
+  <img alt="Evals" src="https://img.shields.io/badge/evals-54%2F54%20(100%25)-brightgreen" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-120%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
@@ -19,7 +19,9 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production**. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-## Core Capabilities (v1.5.0)
+## Core Capabilities (v1.6.0)
+
+- **Large-Batch QA, Zero-Waste Repair Funnel & Claim/Trademark Boundaries (v1.6.0)**: Introduces orthogonal Claim-Evidence (`L1/L2/L3`) & Trademark (`T1/T2/T3`) compliance (preventing false bans on verified `*-free` / qualified `compatible with` while blocking `#hashtag` squatting & unverified claims), optional `state_delta` conservation (`N -> N-1`), orthogonal anti-ping-pong pacing (no rigid benchmark cut-count floor), camera-compensated `PSEUDO_STATIC` checks (exempting static end-cards) + `>=5%–8%` final-frame margin QA, recommended `6px` anti-bleed contact-sheet spacing (`tile_gap_px: 6`), offline read-only heterogeneous `--output-schema` batch audits, a **Wave 1 (text/4-point parity) → Wave 2 (0-gen trim window + evidence re-check) → Wave 3 (single-shot remake + 4-item sweep)** funnel, asymmetric keyframe-burst routing (`max_concurrency`), strict non-text `480p` boundaries, and 1-shot billing probes separated from 3-shot `/probe` tests.
 
 - **Product-First Viral Benchmark Workflow (v1.5.0)**: For product-centric videos, replaces cross-category reuse of legacy account clips with live cross-platform discovery across **TikTok, Instagram Reels, Douyin, and Xiaohongshu (plus YouTube Shorts)** using a two-tier match ladder (`exact_same_sku` > `same_category_mechanism`), tracked via `benchmark_template` in `storyboard.json` and `no_unauthorized_pixel_copy` localization checks (100% stripping source watermarks/foreign UI when adapting domestic templates overseas); persona-starter & brand-IP episodic series stay on their dedicated template track and graft single-item viral demo skeletons only during soft commerce episodes.
 
@@ -34,7 +36,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
   - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
 - **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
-- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) stays at `133` lines; agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `120` lines (`7,153` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
 
 ---
 
@@ -53,13 +55,14 @@ Layer 1 Probe + Layer 2 Blind QA ◀── Local Assembly (assembly_spec.json) �
 
 ## Empirical Benchmarks
 
-Evaluated against [evals/evals.json](evals/evals.json) across **5 real-world production scenarios and 45 hardened assertions**:
+Evaluated against [evals/evals.json](evals/evals.json) across **6 real-world production scenarios and 54 hardened assertions** (`54/54` with_skill vs `6/54` baseline across Iterations 2–4):
 
 | Iteration | Scope | With Skill | Baseline (No Skill) | Uplift | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Iteration 1** | Eval 1–3 (21 assertions: fal.ai mechanical commerce, zero-API WebUI matrix, 4-pitfall rescue & custom REST) | `21/21 (100.0%)` | `2/21 (9.5%)` | `+90.5%` | [iteration-1/benchmark.md](evals/runs/iteration-1/benchmark.md) |
 | **Iteration 2** | Eval 1–3 hardened to 27 assertions + automated Python audit | `27/27 (100.0%)` | `3/27 (11.1%)` | `+88.9%` | [iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md) |
 | **Iteration 3** | Eval 4–5 (18 assertions: CN/SEA/global compliance, live-action remix, muted PDP video, Runway Gen-4.5 & LTX-2) | `18/18 (100.0%)` | `3/18 (16.7%)` | `+83.3%` | [iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md) |
+| **Iteration 4** | Eval 6 (9 assertions: batch benchmark screening, `L1/L2/L3` & `T1/T2/T3`, Wave 1–3 triage, `state_delta`, offline schema QA) | `9/9 (100.0%)` | `0/9 (0.0%)` | `+100.0%` | [iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md) |
 
 ---
 
@@ -81,7 +84,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ### Option 3: Validate & Build Release Locally (Python 3.10+, zero third-party deps)
 ```powershell
 python -X utf8 tools/validate_skill.py
-python -X utf8 tools/build_release.py --version 1.5.0
+python -X utf8 tools/build_release.py --version 1.6.0
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 
@@ -109,10 +112,10 @@ ai-video-production-skill/
 ├── AGENTS.md                          # Maintainer rules & single-source boundary
 ├── CHANGELOG.md                       # Release history
 ├── skill/ai-video-production/         # ← Pure, distributable skill source of truth
-│   ├── SKILL.md                       # Master router (133 lines, progressive loading)
+│   ├── SKILL.md                       # Master router (120 lines, progressive loading)
 │   ├── references/                    # 10 on-demand domain & model manuals
 │   └── assets/                        # 7 standard JSON & Markdown templates
-├── evals/                             # 5 scenarios, 45 hardened assertions & benchmarks
+├── evals/                             # 6 scenarios, 54 hardened assertions & benchmarks
 └── tools/                             # Zero-dependency validator & release packager
 ```
 

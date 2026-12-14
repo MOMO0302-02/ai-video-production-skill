@@ -8,7 +8,9 @@
 
 ---
 
-## 核心特性（v1.5.0）
+## 核心特性（v1.6.0）
+
+- **SSOT 精简（120 行）、`L1/L2/L3` 合规分级、大规模离线质检与三级修复漏斗（v1.6.0）**：`SKILL.md` 精简至 **`120` 行**，确立**声明-证据三级（`L1` 有证 / `L2` 待核 / `L3` 夸大拦截，不再一刀切封杀 `*-free`）**与**商标三层边界（`T1` 授权保真 / `T2` 限定兼容 / `T3` 禁蹭 `#magsafe` 等标签及杂标）**；新增候选爆款 3 项硬适配筛查（`suitability_status`）与登录墙人工协同；引入可选 `state_delta` 跨镜守恒（`N -> N-1`）、**废除 `75%` 机械切数下限**改为双正交节奏与相机补偿 `PSEUDO_STATIC` 复核（豁免静态尾卡）、终幅 `>=5%–8%` 主体留白校验、推荐 `6px` 防串边边框（`tile_gap_px: 6`）、**Wave 1（四处版本/日期/规格同步）→ Wave 2（0 成本裁窗并复核动作证据）→ Wave 3（单镜重制 + 横向 4 项扫表）**三级漏斗、离线只读异构 `--output-schema` 批量审计，并严格区分关键路径并发突发（`max_concurrency`）、单镜扣费探针 vs 3 镜 `/probe` 及仅无文字（`non-text`）低客单辅助镜的 `480p` 边界。
 
 - **产品片爆款模板先找后做 + 双轨分流（v1.5.0）**：产品为主带货片彻底废弃“跨品类套用老账号历史原片”，开拍前强制跨 **TikTok、Instagram Reels、抖音、小红书（辅以 YouTube Shorts）** 检索热度最高的**同款（`exact_same_sku`）**或**同品类同机理（`same_category_mechanism`）**实拍爆款作为唯一结构模板，写入 `storyboard.json` 的 `benchmark_template` 与 `no_unauthorized_pixel_copy` 门禁（国内抖音/小红书模板出海时 100% 清零原水印、中文 UI 与原币种，仅 1:1 吸收钩子与动作骨架）；纯人设起号 / 品牌 IP 连续剧维持既有模板轨道，软带货期保留人设并嫁接单品爆款演示骨架。
 
@@ -41,8 +43,8 @@ ai-video-production-skill/
 │   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
 │   └── assets/                        # 7 份标准 JSON / Markdown 模板
 ├── evals/                             # 回归测试集与历次对照评估基准
-│   ├── evals.json                     # 5 场景 45 项加严回归断言
-│   └── runs/                          # iteration-1 / 2 / 3 基准与审阅页
+│   ├── evals.json                     # 6 场景 54 项加严回归断言
+│   └── runs/                          # iteration-1 / 2 / 3 / 4 基准与审阅页
 ├── tools/
 │   ├── validate_skill.py              # 零第三方依赖全自动校验器
 │   └── build_release.py               # 一键校验并打出 .zip 与 .skill 发行包
@@ -60,7 +62,7 @@ python -X utf8 tools/validate_skill.py
 
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
-python -X utf8 tools/build_release.py --version 1.5.0
+python -X utf8 tools/build_release.py --version 1.6.0
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；
@@ -70,10 +72,11 @@ python -X utf8 tools/build_release.py --version 1.5.0
 
 ## 回归评估实绩
 
-基于 [evals/evals.json](evals/evals.json) 累计覆盖 **5 类高难实战场景、45 项加严断言**（`fal.ai` 机械带货、零 API 网站宣发矩阵、四坑翻车救援与私有 REST 探雷、国内多平台实拍混剪/静音主图/广告法/投后复盘、英德泰三语出海食品暖光/大件尺度/Runway 规范）：
+基于 [evals/evals.json](evals/evals.json) 累计覆盖 **6 类高难实战场景、54 项加严断言**（累计 Iteration 2–4：`with_skill` **`54/54 (100.0%)`** vs `without_skill` **`6/54 (11.1%)`**）：
 - **Iteration 1（Eval 1–3，21 项断言）**：带 Skill `21/21 (100.0%)` vs 无 Skill 基线 `2/21 (9.5%)`（`+90.5%`），并通过隐含声明审计揪出 6 处微瑕疵；详见 [evals/runs/iteration-1/benchmark.md](evals/runs/iteration-1/benchmark.md)；
 - **Iteration 2（Eval 1–3 加严至 27 项断言）**：带 Skill `27/27 (100.0%)` vs 无 Skill 基线 `3/27 (11.1%)`（`+88.9%`），6 项针对性打磨全部经 Python 自动化核验 0 违规通过。详见 [evals/runs/iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md)；
-- **Iteration 3（Eval 4–5 新增 18 项专项断言）**：带 Skill `18/18 (100.0%)` vs 无 Skill 基线 `3/18 (16.7%)`（`+83.3%`），覆盖国内电商垂类、实拍混剪、静音商详、三语出海、Runway Gen-4.5 与 LTX-2。详见 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)。
+- **Iteration 3（Eval 4–5 新增 18 项专项断言）**：带 Skill `18/18 (100.0%)` vs 无 Skill 基线 `3/18 (16.7%)`（`+83.3%`），覆盖国内电商垂类、实拍混剪、静音商详、三语出海、Runway Gen-4.5 与 LTX-2。详见 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)；
+- **Iteration 4（Eval 6 新增 9 项综合大批量断言）**：经 `codex exec -m group/gpt` 匿名盲评与 Python 审计实测，带 Skill `9/9 (100.0%, 0 findings)` vs 无 Skill 基线 `0/9 (0.0%, 8 findings)`（`+100.0%`），覆盖爆款筛查与跨市场本地化、L1/L2/L3 与 T1/T2/T3 合规、关键路径并发与 `480p` 无文字边界、Wave 1–3 分级修复、`state_delta` 守恒及离线异构 `--output-schema` 批量质检。详见 [evals/runs/iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md)。
 
 ---
 
