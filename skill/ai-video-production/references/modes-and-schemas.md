@@ -12,7 +12,7 @@
 严格按以下 **6 段顺序**输出：
 1. **挂载与工具链探测声明**：列出本次仅按需加载的参考手册（1 题材 + 1–2 模型，防语法串味），以及探测到的用户后端（API / MCP / 本地 / 手工网页版）。
 2. **策略定调、能力路由与花费审批门禁**：
-   - 明确题材原型（或 F1–F6 赛道）、前 3 秒钩子、0 成本前置件清单（参考图、合规口径、真录屏）；
+   - 明确题材原型（或 F1–F6 赛道）、前 3 秒钩子、0 成本前置件清单（参考图、产品片先跨 TikTok/IG/抖音/小红书/YT Shorts 找最热同款或同类同结构爆款并落盘 `benchmark_template`、合规口径、真录屏）；
    - 给出每项能力绑定的主力模型、回退链、后期代码/录屏分工，以及**逐项预计花费（基准 + 封顶）**——明确标注“**审批通过后才发起付费生成**”（零 API 用户则标注 0 API 费并切换到手工交接单）。
 3. **卡点 1 排雷后的 9 列标准分镜表**（输出前以毒舌质检员逐镜扫描，拆解复杂动作/逆向动作、清跨镜指代、扫 5 类假光词）：
    `| 镜号 | 时长 | 阶段作用 | 景别与运镜 | 主体与具体物理动作（自包含） | 精确场景与光线 | 抽象能力与绑定模型 | 音频/口播/SFX | 质检与高危穿帮点 |`
@@ -77,6 +77,7 @@
    - 管理每个主体/SKU 的在售有效性校验（防死链/下架重定向）、高质量去水印 `hero_images` 路径、精确英文 `visual_lock_anchors`（连局部配饰与盒面文字都锁死）、合规直链，以及 `dropped_items_note`（被剔除的死链或低质项备忘）。
 2. **`storyboard.json`**（模板：[storyboard.template.json](../assets/templates/storyboard.template.json)）
    - 顶层元数据：`video_id`、`archetype_or_format`、`aspect_ratio`、`target_duration_s`、`audio_mode`（`vo_plus_bgm` / `zero_vo_pure_asmr` / `cinema_sfx_only` / `bgm_plus_foley`）、`primary_goal`。
+   - 爆款模板基准（产品为主视频必填）：`benchmark_template{status("PENDING_DISCOVERY"), track, search_pool, match_tier("exact_same_sku" | "same_category_mechanism"), source_platform, source_url, engagement_metrics, normalized_video_path, hook_pattern, detected_cuts_s, action_chain, localization_required, pixel_copy_free_verified}`。
    - 音频池：`voiceover{}`、`bgm{}`。
    - 生成 DAG 资源池：`keyframes[]`（支持引用前序 keyframe `id` 做单母图硬锚定）、`videos[]`（用 ID 绑定 `first_frame` / `last_frame`、声明抽象 `capability` + `preferred_model` + `fallback_models[]` + `generate_audio`）、`web_clips[]`（支持单条真录屏切出多段 `slices`）。
    - 治理门禁：`budget_summary{image_est, video_est, audio_est, total_est, cap_limit, currency}` + `compliance_check{...boolean}`（全 `true` 才可审批开机）。

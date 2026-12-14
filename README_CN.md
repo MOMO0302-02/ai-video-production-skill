@@ -8,7 +8,9 @@
 
 ---
 
-## 核心特性（v1.4.1）
+## 核心特性（v1.5.0）
+
+- **产品片爆款模板先找后做 + 双轨分流（v1.5.0）**：产品为主带货片彻底废弃“跨品类套用老账号历史原片”，开拍前强制跨 **TikTok、Instagram Reels、抖音、小红书（辅以 YouTube Shorts）** 检索热度最高的**同款（`exact_same_sku`）**或**同品类同机理（`same_category_mechanism`）**实拍爆款作为唯一结构模板，写入 `storyboard.json` 的 `benchmark_template` 与 `no_unauthorized_pixel_copy` 门禁（国内抖音/小红书模板出海时 100% 清零原水印、中文 UI 与原币种，仅 1:1 吸收钩子与动作骨架）；纯人设起号 / 品牌 IP 连续剧维持既有模板轨道，软带货期保留人设并嫁接单品爆款演示骨架。
 
 - **工具链完全无关 + 自动探新汰旧**：不管使用者手头是聚合网关 API（KIE / fal.ai / Replicate / HeyGen）、官方直连 API（Google / OpenAI / Kling / MiniMax / Runway / ElevenLabs / Suno）、MCP 工具池、本地 ComfyUI、任意自定义 REST 接口，还是**零 API 的纯网页版工具（可灵/即梦/Midjourney/剪映网页版）**，均按同一套“能力抽象 → 四级选型与实时探新汰旧 → 5 原语适配 → 幂等账本 / 两阶段手工交接”跑通；遇新模型发布、关键参数/计费变化或同价汰旧自动联网查官方文档并在任务末递交更新/删旧补丁。
 - **工业级防翻车工艺**：
@@ -58,7 +60,7 @@ python -X utf8 tools/validate_skill.py
 
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
-python -X utf8 tools/build_release.py --version 1.4.1
+python -X utf8 tools/build_release.py --version 1.5.0
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

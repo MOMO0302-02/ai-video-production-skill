@@ -9,6 +9,32 @@
   "audio_mode": "vo_plus_bgm",
   "primary_goal": "Demonstrate one-hand folding mechanism and drive search/click to landing page",
   "featured_items": ["SKU_01"],
+  "benchmark_template": {
+    "status": "PENDING_DISCOVERY",
+    "track": "product_viral_benchmark",
+    "search_pool": [
+      "tiktok",
+      "instagram_reels",
+      "douyin",
+      "xiaohongshu",
+      "youtube_shorts"
+    ],
+    "match_tier": "PENDING_EXACT_OR_SAME_CATEGORY_MECHANISM",
+    "source_platform": "",
+    "source_url": "",
+    "engagement_metrics": {
+      "views": null,
+      "likes": null,
+      "comments": null,
+      "published_at": null
+    },
+    "normalized_video_path": "assets/benchmarks/V01_product_demo_9x16/bench_norm.mp4",
+    "hook_pattern": "",
+    "detected_cuts_s": [],
+    "action_chain": [],
+    "localization_required": false,
+    "pixel_copy_free_verified": false
+  },
   "lighting_anchor": {
     "style_track": "ugc_real_phone",
     "environment": "5600K cool overhead bedroom/desk LED, natural shadows, lived-in clutter",
@@ -108,6 +134,7 @@
     "no_unbranded_white_label_wash": false,
     "no_hardcoded_fluctuating_price_or_shipping_promise": false,
     "no_exaggerated_claims_or_fake_personal_test": false,
+    "no_unauthorized_pixel_copy": false,
     "no_secrets_in_files": false
   }
 }

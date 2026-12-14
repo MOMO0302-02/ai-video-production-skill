@@ -94,7 +94,7 @@ description: >-
 ## 五、端到端 8 步标准闭环与三道门禁
 
 ```text
-Step 0  0成本定基：合规口径表 + 真实参考图(去水印/防死链) + 视觉锚点 hero_refs.json + 真机9:16网页录屏
+Step 0  0成本定基：合规口径表 + 真品参考图(去水印/防死链) + 产品片先跨 TikTok/IG/抖音/小红书/YT Shorts 找最热同款/同类爆款模板并量化拆解 + hero_refs.json + 真机9:16录屏
 Step 1  能力路由与预算审批：实时查池/队列 → 选模型与回退链 → 报基准+封顶预算获批
 Step 2  Gate 0 产前排雷：注入历史错题疫苗 → 多视角审查(实体/物理/节奏合规) → 卡点1毒舌排雷拆镜
 Step 3  首帧定型与锚定：先出并验真主首帧 → 同场景/多色/多镜共用主首帧作 ref[0] 防色温与款式漂移
@@ -116,6 +116,7 @@ Step 8  Gate 2 盲审与交付：确定性代码探针 + 无剧透冷启动多�
 ├── docs/compliance_checklist.md        # 官方合规口径（安全表达 vs 禁用表达）
 ├── assets/
 │   ├── refs/hero_refs.json             # 真品高清参考图 + visual_lock_anchors 英文锁词
+│   ├── benchmarks/<video_id>/          # （产品片）全网最热同款/同类爆款 bench_norm.mp4 + benchmark_template.json
 │   └── web_recordings/                 # 真实 9:16 移动端网页/APP 录屏 + 6 帧 QA 条
 ├── production/<video_id>/
 │   ├── storyboard.json                 # 策划与生成 DAG 规格（含预算汇总与合规勾选）

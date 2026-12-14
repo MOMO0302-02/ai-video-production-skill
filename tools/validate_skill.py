@@ -176,6 +176,17 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
 
     sb = parsed_templates.get("storyboard.template.json")
     if isinstance(sb, dict):
+        bt = sb.get("benchmark_template", {})
+        if isinstance(bt, dict) and bt:
+            bt_status = str(bt.get("status", ""))
+            if not bt_status.startswith("PENDING"):
+                errors.append(
+                    f"storyboard.template.json benchmark_template.status must start with 'PENDING', got {bt_status!r}."
+                )
+            if bt.get("pixel_copy_free_verified") is True:
+                errors.append(
+                    "storyboard.template.json benchmark_template.pixel_copy_free_verified must default to false before verification."
+                )
         for k, v in sb.get("compliance_check", {}).items():
             if not k.startswith("_") and v is True:
                 errors.append(f"storyboard.template.json compliance_check.{k} must default to false.")

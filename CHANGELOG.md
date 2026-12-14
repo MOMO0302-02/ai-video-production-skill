@@ -2,6 +2,13 @@
 
 All notable changes to `ai-video-production-skill` are documented in this file.
 
+## [1.5.0] - 2026-12-14
+### Changed & Added
+- **产品为主视频升级为「内外网全平台最热同款/同类爆款模板先找后做」**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [references/ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md) · [references/modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md) · [references/qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json)）：
+  - 确立**双轨分流**：产品带货视频废弃“跨品类复用账号历史原片”，改为开工前先检索 **TikTok、Instagram Reels、抖音、小红书（辅以 YouTube Shorts）** 热度最高的实拍爆款作为唯一结构模板；纯人设起号 / IP 连续剧维持原有模板轨道，软带货期保留人设并嫁接该单品爆款动作骨架；
+  - 确立**两级匹配阶梯**（`exact_same_sku` 同款最热首选 > `same_category_mechanism` 同品类同机理降级兜底，严禁跨品类硬套）；
+  - 在 `storyboard.template.json` 与 `assets/benchmarks/<video_id>/` 新增 `benchmark_template` 契约与 `no_unauthorized_pixel_copy` 合规检查，明确国内爆款（抖音/小红书）转海外成片时必须全量去水印、去中文 UI 并做目标市场语种/场景本地化重构。
+
 ## [1.4.1] - 2026-12-11
 ### Added
 - **「新模型发布 / 关键参数变化 / 同价汰旧」自动联网探新与进化补丁机制**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [references/model-field-guide.md](skill/ai-video-production/references/model-field-guide.md)）：明确手册只沉淀“官方文档不写的实盘暗坑”与已核语法边界，开工查池遇到新模型发布、参数/计费变化、同价汰旧、老模型下线或超 60 天未核验时，自动联网核查官方定价页与 API Schema（拒信无参数软文，老避坑须经 `/probe` 实测才摘除），并在任务末尾附 3 行新增/修改/删旧补丁建议供决策者一键迭代 Skill。

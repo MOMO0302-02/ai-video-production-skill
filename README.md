@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.4.1-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.5.0-blue" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-45%2F45%20(100%25)-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-132%20lines-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-133%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
@@ -19,7 +19,9 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production**. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-## Core Capabilities (v1.4.1)
+## Core Capabilities (v1.5.0)
+
+- **Product-First Viral Benchmark Workflow (v1.5.0)**: For product-centric videos, replaces cross-category reuse of legacy account clips with live cross-platform discovery across **TikTok, Instagram Reels, Douyin, and Xiaohongshu (plus YouTube Shorts)** using a two-tier match ladder (`exact_same_sku` > `same_category_mechanism`), tracked via `benchmark_template` in `storyboard.json` and `no_unauthorized_pixel_copy` localization checks (100% stripping source watermarks/foreign UI when adapting domestic templates overseas); persona-starter & brand-IP episodic series stay on their dedicated template track and graft single-item viral demo skeletons only during soft commerce episodes.
 
 - **100% Provider- & Stack-Agnostic + Live Model Radar**: Unified abstraction across aggregator APIs (KIE, fal.ai, Replicate, HeyGen), direct APIs (Google, OpenAI, Kling, MiniMax, Runway, ElevenLabs, Suno), MCP tool pools, local ComfyUI/Wan/LTX-2 stacks, custom REST endpoints, and **zero-API WebUI workflows** (Kling, Jimeng, Midjourney, CapCut Web via two-stage manual handoff). Automatically checks live vendor pricing/docs on model launches, parameter/billing changes, or same-price upgrades and proposes minimal patches at task completion.
 - **4 Production Formats × 5 High-Difficulty Verticals × Global Markets**:
@@ -32,7 +34,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
   - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
 - **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
-- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) stays at `132` lines; agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) stays at `133` lines; agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
 
 ---
 
@@ -79,7 +81,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ### Option 3: Validate & Build Release Locally (Python 3.10+, zero third-party deps)
 ```powershell
 python -X utf8 tools/validate_skill.py
-python -X utf8 tools/build_release.py --version 1.4.1
+python -X utf8 tools/build_release.py --version 1.5.0
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 
@@ -107,7 +109,7 @@ ai-video-production-skill/
 ├── AGENTS.md                          # Maintainer rules & single-source boundary
 ├── CHANGELOG.md                       # Release history
 ├── skill/ai-video-production/         # ← Pure, distributable skill source of truth
-│   ├── SKILL.md                       # Master router (132 lines, progressive loading)
+│   ├── SKILL.md                       # Master router (133 lines, progressive loading)
 │   ├── references/                    # 10 on-demand domain & model manuals
 │   └── assets/                        # 7 standard JSON & Markdown templates
 ├── evals/                             # 5 scenarios, 45 hardened assertions & benchmarks
