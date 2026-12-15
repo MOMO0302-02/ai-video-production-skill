@@ -20,7 +20,7 @@ description: >-
 
 ## 一、按需加载导航（Progressive Disclosure）
 
-**按需加载，严禁全量混读防“语法串味”**——每次仅加载当前阶段所需的 **1–3 份**手册：
+**按需加载，防“语法串味”**——每次仅挂当前阶段所需 **1–3 份**手册：
 
 | 任务需求 | 必读参考文件 |
 | :--- | :--- |
@@ -30,7 +30,7 @@ description: >-
 | 首帧 6 层公式、去 AI 假光、物理机械锁、`state_delta` 守恒与构图 | [references/craft-realism-and-physics.md](./references/craft-realism-and-physics.md) |
 | 5 大题材原型、F1–F6 矩阵、去广告腔剧本与 48h 测流 | [references/archetypes.md](./references/archetypes.md) |
 | 5 大高难电商垂类、客单分层、静音商详、投后归因与实拍/混剪 | [references/ecom-verticals-and-conversion.md](./references/ecom-verticals-and-conversion.md) |
-| 全球市场本地化、声明-证据三级裁决、商标三层边界与多语复用 | [references/localization-cn-and-global.md](./references/localization-cn-and-global.md) |
+| 目标国/平台文化习俗、地道口语、实时地区热点、L1–L3/T1–T3 与多语复用 | [references/localization-cn-and-global.md](./references/localization-cn-and-global.md) |
 | 12 大图像/视频模型家族（NB3/GPT/Seedream/FLUX 3/MJ/Veo/Omni/Seedance/MiniMax/Sora/Kling 4/Runway/HappyWan 等）与开源栈 | [references/model-field-guide.md](./references/model-field-guide.md) |
 | 6 大工作模式（`/create` `/probe` `/fix` `/digest` `/research` `/init`）与三层 JSON 契约 | [references/modes-and-schemas.md](./references/modes-and-schemas.md) |
 | 自动化探针、双正交节奏、伪动态复核、真机录屏与广播级混音 | [references/qa-and-postprod.md](./references/qa-and-postprod.md) |
@@ -39,12 +39,13 @@ description: >-
 - 三层数据契约：[hero_refs.template.json](./assets/templates/hero_refs.template.json) · [storyboard.template.json](./assets/templates/storyboard.template.json) · [assembly_spec.template.json](./assets/templates/assembly_spec.template.json)
 - 通用接口与手工交接：[provider_config.template.json](./assets/templates/provider_config.template.json) · [manual_webui_brief.template.md](./assets/templates/manual_webui_brief.template.md)
 - 合规与探雷：[compliance_checklist.template.md](./assets/templates/compliance_checklist.template.md) · [sandbox_probe_template.md](./assets/sandbox_probe_template.md)
+- 本地 0 依赖工具：[postprod_kit.py](./scripts/postprod_kit.py)（`env / plan / probe` 能力与契约探针）
 
 ---
 
 ## 二、6 大工作模式（快捷指令与自然意图均可触发）
 
-缺关键约束且无法合理推断时，先用 **`<= 3` 个简短问题**一次问清。完整规范见 [references/modes-and-schemas.md](./references/modes-and-schemas.md)。
+缺关键约束先用 **`<= 3` 短问**一次问清。规范见 [modes-and-schemas.md](./references/modes-and-schemas.md)。
 
 1. **`/create`**：环境探测 → 0 成本定基 → 路由与预算审批 → 排雷分镜表 → 首帧/视频 Prompt 与静检行 → 3 条风控 → 执行/交接单。
 2. **`/probe`**：新模型、新 API 或高难材质必先跑 **静物保真 + 物理交互 + 实拍光影** 3 镜低成本压测并归档结论。
@@ -57,9 +58,9 @@ description: >-
 
 ## 三、工具无关执行原则（不管用户有什么工具都能跑）
 
-动手生成付费素材前，先完成 **环境探测 → 能力映射 → 预算审批** 三步（细则见 [capability-routing.md](./references/capability-routing.md)）：
+生成付费素材前完成 **环境探测 → 能力映射 → 预算审批**（见 [capability-routing.md](./references/capability-routing.md)）：
 
-1. **探测真实工具链**：检查环境变量/配置文件、活跃 MCP 队列与本地环境（ComfyUI / Python / FFmpeg / Whisper / Remotion）；无 API 时自动切至 **Manual WebUI Handoff**（导出 `MANUAL_GENERATION_BRIEF.md` 交用户网页生成后接管后期）。
+1. **探测工具链**：查环境变量/MCP 队列与本地栈（可跑 `postprod_kit.py env`）；无 API 切 **Manual WebUI Handoff**（导 `MANUAL_GENERATION_BRIEF.md` 网页生成后接管后期）。
 2. **分镜只声明抽象能力，按四级优先级绑定后端**：如 `image.realism_reflock`、`image.dense_text`、`video.i2v_workhorse`、`video.fl2v_physics`、`video.r2v_multiref`、`audio.tts`、`audio.bgm_sfx`；按 `① 物理与合规需求+同价汰旧 > ② 通道让路 > ③ 同系列协调(非死锁) > ④ 单位合格有效秒成本（总实耗÷合格有效秒，路由须明示对比；单模型全面胜出时允许单模型量产，不强行混流）` 选优。
 3. **实时查池与先批后烧**：开工前实查最新价格与队列，命中新版本/参数计费变化/超 60 天未核验时查官方文档并附补丁建议；列基准+封顶预算获批后再调付费接口（0 成本池报备直跑），全程维护幂等 `job_ledger.json`。
 
@@ -81,22 +82,22 @@ description: >-
 ## 五、端到端 8 步标准闭环与三道门禁
 
 ```text
-Step 0  0成本定基：合规口径表 + 真品参考图(去水印/防死链) + 产品片跨平台爆款适配筛查(suitability_status=PASS) + hero_refs.json + 真机录屏
+Step 0  0成本定基：目标国/平台文化习俗与实时热点(market_context) + 合规表 + 真品图 + 跨平台爆款筛查(PASS) + 真录屏
 Step 1  能力路由与预算审批：实时查池/队列 → 选模型与回退链(生图拥堵切付费并行突发) → 报基准+封顶预算获批
 Step 2  Gate 0 产前排雷：注入错题疫苗 → 多视角审查(实体/物理/状态/节奏) → 卡点1毒舌拆镜
 Step 3  首帧定型与锚定：先出并验真主首帧 K01 → 同场景共用 K01 作 ref[0] 防色温与款式漂移
 Step 4  Gate 1 首帧静检：2×放大验字与人脸 + 机械6项检查 + 动态构图留白检查 → 有瑕即重出
 Step 5  受控生成与快筛：按 storyboard.json DAG 批量跑片 + 故障按类回退 + 12–16帧快筛与帧差裁尾
-Step 6  确定性本地后期：0帧硬切 + 真手机光学柔化 + 避主体锐利花字/CTA + 广播级混音与Whisper排雷
+Step 6  确定性本地后期：0帧硬切 + 先柔化再叠锐字/CTA + EBU R128混音与Whisper排雷
 Step 7  受控返修与止损：先0成本裁窗/改字幕(大批量按需启Wave 1→2→3) + 局部返修4项扫表；单镜<=3抽/2连败换路，整片<=2轮
-Step 8  Gate 2 盲审与交付：Layer 1探针(含终幅构图留边与字幕避让) + Layer 2无剧透/异构盲审(含露脸2×) + 交付件四处(版本/日期/规格)同源同步 + 归档与二次固化
+Step 8  Gate 2 盲审与交付：postprod_kit探针(终幅留边/字幕避让) + 异构盲审(露脸2×) + 四处同源同步 + 归档固化
 ```
 
 ---
 
 ## 六、关键产出物与验收标准
 
-一个规范的短视频项目建议保持以下三层分离结构，便于任意工具衔接与 0 成本返修：
+项目保持三层分离结构，便于任意工具衔接与 0 成本返修：
 
 ```text
 <project>/
@@ -117,4 +118,4 @@ Step 8  Gate 2 盲审与交付：Layer 1探针(含终幅构图留边与字幕避
     └── 03_post_copy_and_links.md       # 发帖文案、合规置顶答疑与准确链接清单
 ```
 
-**放行硬底线**：确定性技术探针全绿（无黑帧、无冻结、无卡顿重复帧、无未计划闪跳、无动作反转、无数字削波、无伪正弦合成音）+ 盲审综合达标且 0 项 P0 缺陷 + 人工/主控亲眼核验参考对照卡与连续帧。凡被打回返修的旧包，**第一时间撤出待发区**防止误发。
+**放行底线**：技术探针全绿（无黑帧/冻结/重帧卡顿/未计划闪跳/动作反转/削波/伪正弦音）+ 盲审达标 `0 P0` + 亲眼核验对照卡与连续帧。打回旧包**立即撤出待发区**防误发。

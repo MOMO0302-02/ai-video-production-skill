@@ -1,12 +1,15 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "video_id": "V01_product_demo_9x16",
+  "audio_mode": "vo_plus_bgm",
   "output": {
     "final_mp4": "deliverables/V01_product_demo_9x16/01_final.mp4",
     "qa_contact_sheet": "deliverables/V01_product_demo_9x16/02_qa_contact_sheet.jpg",
     "width": 1080,
     "height": 1920,
-    "fps": 30,
+    "fps": 24,
+    "fps_policy": "match_master_cfr",
+    "caption_renderer": "auto_probe",
     "color_space": "bt709",
     "pix_fmt": "yuv420p",
     "crf": 17
@@ -28,27 +31,29 @@
       "source_type": "ai_clip",
       "path": "production/V01_product_demo_9x16/clips/V01_unfold_fl2v.mp4",
       "in_s": 0.1,
-      "dur_s": 2.4,
+      "dur_s": 2.5,
       "speed": 1.0,
       "keep_audio": false,
-      "transition_out": "hard_cut_0f"
+      "frame_interp": "off"
     },
     {
       "seg_id": "SEG_02",
       "source_type": "web_recording",
       "path": "assets/web_recordings/R01_site_browse_1080x1920.mp4",
       "in_s": 0.4,
-      "dur_s": 3.2,
+      "dur_s": 3.0,
       "speed": 0.95,
       "keep_audio": false,
+      "frame_interp": "off",
       "transition_in": "blend_4f_dark_to_light"
     }
   ],
+  "static_exempt_ranges": [],
   "overlays": [
     {
       "id": "CAP_01",
       "t0": 0.0,
-      "t1": 2.3,
+      "t1": 2.4,
       "style": "bold_callout_badge",
       "font_size_px": 64,
       "full_line_backing": true,
@@ -62,7 +67,7 @@
       "id": "CTA_END",
       "enabled": false,
       "t0": 3.8,
-      "t1": 5.6,
+      "t1": 5.5,
       "style": "dual_layer_cta_card",
       "headline": "example.com",
       "button_text": "Explore Now >",
@@ -73,7 +78,8 @@
   "audio_mix": {
     "sample_rate": 48000,
     "channels": 2,
-    "target_rms_dbfs": -16.0,
+    "loudness_mode": "ebur128_2pass",
+    "target_lufs_i": -16.0,
     "true_peak_ceiling_dbtp": -2.0,
     "vo_path": "production/V01_product_demo_9x16/audio/vo_main_tight.wav",
     "vo_highpass_hz": 80,
@@ -101,6 +107,6 @@
       "assets/refs/SKU_01/03_folded_flat.jpg",
       "assets/refs/SKU_01/02_open_angle.jpg"
     ],
-    "sample_action_timestamps_s": [0.3, 0.9, 1.5, 2.1, 3.0, 4.2]
+    "sample_action_timestamps_s": [0.3, 0.9, 1.5, 2.2, 3.2, 4.5]
   }
 }

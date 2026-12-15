@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "video_id": "V01_product_demo_9x16",
   "archetype_or_format": "ugc-ecom-9x16",
   "aspect_ratio": "9:16",
@@ -9,6 +9,18 @@
   "audio_mode": "vo_plus_bgm",
   "primary_goal": "Demonstrate one-hand folding mechanism and drive search/click to landing page",
   "featured_items": ["SKU_01"],
+  "market_context": {
+    "target_country": "US",
+    "target_platform": "tiktok_us",
+    "language_locale": "en-US",
+    "cultural_and_custom_notes": [
+      "US everyday desk setting; 110V flat plug if wall-powered; upfront FTC disclosure when sponsored"
+    ],
+    "idiomatic_tone": "Casual US UGC problem-solution; natural spoken rhythm, zero translationese",
+    "seasonal_or_calendar_window": "PENDING_LIVE_CALENDAR_CHECK",
+    "trend_hook_strategy": "evergreen_core",
+    "trend_check_status": "PENDING_LIVE_TREND_CHECK"
+  },
   "benchmark_template": {
     "status": "PENDING_DISCOVERY",
     "track": "product_viral_benchmark",
