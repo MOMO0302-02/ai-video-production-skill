@@ -102,12 +102,14 @@
 
 ## 三、开源本地栈与代码化后期生态（0 边际成本底座）
 
+> **精简分层与避坑红线**：完整开源剪辑分级路由（Tier 0/1/2）、多语字幕能力探针、`Practical-RIFE` 四重隔离护栏与永久淘汰清单统一见 [qa-and-postprod.md](./qa-and-postprod.md) 第五节；本地环境/契约/探针优先运行 0 依赖工具 [scripts/postprod_kit.py](../scripts/postprod_kit.py)。
+
 | 模块 | 推荐开源/本地工具 | 核心定位与最佳实践 |
 | :--- | :--- | :--- |
 | **本地图像/精准重打光** | **ComfyUI**（ControlNet / IP-Adapter / IC-Light / Inpaint） | 高客单大牌“实拍商品抠像 + AI 换景重打光”与批量离线出图 |
 | **本地开源视频（Wan 2.2 家族）** | **Wan 2.2**（`TI2V-5B` / `MoE A14B` / `Animate` / `S2V`）· `last_verified: 2026-12-11` | 隐私/本地 GPU 走量与商品 LoRA 主力：`TI2V-5B` 原生 720p@24fps（FP16 约 24GB 显存，量化/Offload 可压至 8–12GB 消费卡）；`MoE A14B` 主打 480p/720p 高质 I2V（FP16 需 80GB+，FP8 约 24GB，GGUF+CPU Offload 需 12–16GB 显存 + 32–64GB 内存）`[待3镜沙盒自测]` |
 | **本地开源视频（LTX-2 & 长窗）** | **LTX-2 / LTX-2.3**（原 LTX-Video）、**FramePack** · `last_verified: 2026-12-11` | `LTX-2/2.3` 支持**原生音画联合生成**与 **FL2V 首尾帧插值**（`Distilled` 8 步速出 / `Dev` 30 步可控 CFG）。**两大硬约束**：帧数必须严格满足 `8n + 1`（如 `97`/`121` 帧），宽高须为 `32`（单阶段）或 `64`（两阶段 1024p+）倍数；Prompt 写 4–8 句现在时段落（`<200` 词，忌逗号标签堆砌，I2V 只写变化量）；无损 PNG 输入可能触发首秒轻漂（官方管线常先轻度 H.264 预压缩对齐分布）`[待3镜沙盒自测]`；`FramePack` 用于低显存长窗参考 |
-| **本地语音识别与排雷** | **Faster-Whisper**（CPU int8 + VAD） | ① 词级时间戳对齐动态字幕；② 对纯环境音/无口播 AI 切片扫一遍，**自动抓出尾段 AI 幻觉嘟囔（phantom murmur）** |
-| **本地音视频合成** | **Python（PyAV + PIL + NumPy）** 或 **FFmpeg** | 纯 Python 内存直编（PyAV + PIL + NumPy）比拼超长 FFmpeg `filter_complex` 更易维护与精确控帧，且 0 外部路径坑 |
-| **数据驱动变体渲染** | **Remotion**（React/TS + Zod Schema） | 48h 5-in-1 钩子裂变、动态价签/参数条/词级字幕 Alpha 透明层批产（务必离线加载字体并用 `useDelayRender()` 锁帧防闪烁） |
+| **本地语音识别与排雷** | **Faster-Whisper**（CPU int8 + VAD）；高要求逐词按需用 **WhisperX** `[待3镜沙盒自测]` | ① 词级对齐（`WhisperX` 对价格/数字须人工/原文复核）；② 对纯环境音/无口播 AI 切片扫一遍，**自动抓出尾段 AI 幻觉嘟囔（phantom murmur）** |
+| **本地音视频核验与混音** | **`scripts/postprod_kit.py`** + **FFmpeg / PyAV ⇄ NumPy / Pillow** | `postprod_kit.py` 负责 `env / plan / probe`；合成层用 PyAV/Pillow/FFmpeg 跑 0 帧硬切、光学柔化、2-pass `loudnorm`/`ebur128` 混音与简单文字透明层 |
+| **条件增强与 NLE 交接** | **PySceneDetect**、**`@remotion/captions`**、**DeepFilterNet**（独立降噪）/ **Demucs**（混剪拆轨）、**Practical-RIFE**（四重隔离补帧）、**OpenTimelineIO** | 均属按需可选外挂且未实测项标 `[待3镜沙盒自测]`；RIFE 仅在被迫对齐 30/60fps 实拍时逐镜前置，严禁跑在密字包装/UI 上；`Remotion` 务必离线加载字体并用 `useDelayRender()` 锁帧 |
 | **长叙事编排参考** | `HKUDS/ViMax`、`SkyReels-V2` | 需要参考开源多镜头自动导演框架时优先调研 `[待3镜沙盒自测]` |
