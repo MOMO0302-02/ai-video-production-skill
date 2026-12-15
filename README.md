@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.6.0-blue" />
-  <img alt="Evals" src="https://img.shields.io/badge/evals-54%2F54%20(100%25)-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-120%20lines-informational" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.7.0-blue" />
+  <img alt="Evals" src="https://img.shields.io/badge/evals-62%2F63%20(98.4%25)-brightgreen" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-121%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
@@ -19,7 +19,9 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production**. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-## Core Capabilities (v1.6.0)
+## Core Capabilities (v1.7.0)
+
+- **C-Lite Zero-Dep Post-Production Kit, Schema 1.1 & 5D Regional Context (v1.7.0)**: Ships [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) (`env | plan | probe`, zero required third-party deps, dual `PyAV ⇄ FFmpeg` backends), upgrades both `storyboard` & `assembly_spec` to **Schema `1.1`** (master `24fps` CFR priority & 4-guard `Practical-RIFE` `[待3镜沙盒自测]` quarantine, shared `static_exempt_ranges` across L15 freeze & L16 `raw/active_dup_ratio` for `silent_pdp` end-cards preceded by `hard_cut_0f`, unambiguous output `dur_s` & single-sided `transition_in`, 2-pass `ebur128` LUFS mutually exclusive with RMS, capability-probed Windows-safe Latin/CJK `Pillow RGBA` vs Fail-Closed Chromium/Remotion Arabic/Thai `HTML/CSS Alpha` RTL/`<bdi>` ladder, and explicit rejection of `Pycaps`/`pyautoflip`/core `pyJianYingDraft`/UGC `Real-ESRGAN` bloat), and adds mandatory per-video **5D Market Context (`market_context`)** covering country×platform tone, hemisphere season inversion, idiomatic non-translationese copy, customs/taboos, and offline `PENDING_LIVE_TREND_CHECK` + 3-gate trend safety.
 
 - **Large-Batch QA, Zero-Waste Repair Funnel & Claim/Trademark Boundaries (v1.6.0)**: Introduces orthogonal Claim-Evidence (`L1/L2/L3`) & Trademark (`T1/T2/T3`) compliance (preventing false bans on verified `*-free` / qualified `compatible with` while blocking `#hashtag` squatting & unverified claims), optional `state_delta` conservation (`N -> N-1`), orthogonal anti-ping-pong pacing (no rigid benchmark cut-count floor), camera-compensated `PSEUDO_STATIC` checks (exempting static end-cards) + `>=5%–8%` final-frame margin QA, recommended `6px` anti-bleed contact-sheet spacing (`tile_gap_px: 6`), offline read-only heterogeneous `--output-schema` batch audits, a **Wave 1 (text/4-point parity) → Wave 2 (0-gen trim window + evidence re-check) → Wave 3 (single-shot remake + 4-item sweep)** funnel, asymmetric keyframe-burst routing (`max_concurrency`), strict non-text `480p` boundaries, and 1-shot billing probes separated from 3-shot `/probe` tests.
 
@@ -36,7 +38,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
   - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
 - **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
-- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `120` lines (`7,153` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `121` lines (`7,066` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
 
 ---
 
@@ -55,7 +57,7 @@ Layer 1 Probe + Layer 2 Blind QA ◀── Local Assembly (assembly_spec.json) �
 
 ## Empirical Benchmarks
 
-Evaluated against [evals/evals.json](evals/evals.json) across **6 real-world production scenarios and 54 hardened assertions** (`54/54` with_skill vs `6/54` baseline across Iterations 2–4):
+Evaluated against [evals/evals.json](evals/evals.json) across **7 real-world production scenarios and 63 hardened assertions** (`62/63 (98.4%)` with_skill vs `6/63 (9.5%)` baseline across Iterations 2–5):
 
 | Iteration | Scope | With Skill | Baseline (No Skill) | Uplift | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -63,6 +65,7 @@ Evaluated against [evals/evals.json](evals/evals.json) across **6 real-world pro
 | **Iteration 2** | Eval 1–3 hardened to 27 assertions + automated Python audit | `27/27 (100.0%)` | `3/27 (11.1%)` | `+88.9%` | [iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md) |
 | **Iteration 3** | Eval 4–5 (18 assertions: CN/SEA/global compliance, live-action remix, muted PDP video, Runway Gen-4.5 & LTX-2) | `18/18 (100.0%)` | `3/18 (16.7%)` | `+83.3%` | [iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md) |
 | **Iteration 4** | Eval 6 (9 assertions: batch benchmark screening, `L1/L2/L3` & `T1/T2/T3`, Wave 1–3 triage, `state_delta`, offline schema QA) | `9/9 (100.0%)` | `0/9 (0.0%)` | `+100.0%` | [iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md) |
+| **Iteration 5** | Eval 7 (9 assertions: C-Lite post-prod, Windows caption probe & Fail-Closed RTL, `24fps`/RIFE quarantine, `silent_pdp` exemption, LUFS, 5D market culture & offline trends) | `8/9 (88.9%, 0 audit errs)` | `0/9 (0.0%, 30 audit errs)` | `+88.9%` | [iteration-5/benchmark.md](evals/runs/iteration-5/benchmark.md) |
 
 ---
 
@@ -81,10 +84,11 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 # .claude/skills/ai-video-production  (Claude Code / Cursor)
 ```
 
-### Option 3: Validate & Build Release Locally (Python 3.10+, zero third-party deps)
+### Option 3: Validate, Test & Build Release Locally (Python 3.10+, zero required third-party deps)
 ```powershell
 python -X utf8 tools/validate_skill.py
-python -X utf8 tools/build_release.py --version 1.6.0
+python -X utf8 tools/test_postprod.py
+python -X utf8 tools/build_release.py --version 1.7.0
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 
@@ -111,12 +115,14 @@ ai-video-production-skill/
 ├── README_CN.md                       # Full Chinese documentation
 ├── AGENTS.md                          # Maintainer rules & single-source boundary
 ├── CHANGELOG.md                       # Release history
-├── skill/ai-video-production/         # ← Pure, distributable skill source of truth
-│   ├── SKILL.md                       # Master router (120 lines, progressive loading)
+├── skill/ai-video-production/         # ← Pure, distributable skill source of truth (19 files)
+│   ├── SKILL.md                       # Master router (121 lines, progressive loading)
 │   ├── references/                    # 10 on-demand domain & model manuals
-│   └── assets/                        # 7 standard JSON & Markdown templates
-├── evals/                             # 6 scenarios, 54 hardened assertions & benchmarks
-└── tools/                             # Zero-dependency validator & release packager
+│   ├── assets/                        # 7 standard JSON & Markdown templates
+│   └── scripts/postprod_kit.py        # Zero-dep env/plan/probe deterministic CLI
+├── evals/                             # 7 scenarios, 63 hardened assertions & benchmarks
+├── tools/                             # Validator, zero-binary media tests & release packager
+└── .github/workflows/release.yml      # Automated GitHub Tag & Release packaging workflow
 ```
 
 > **Note on Reference Language**: `SKILL.md` metadata and README are in English, while the 10 deep-dive manuals in `skill/ai-video-production/references/` are currently authored in Simplified Chinese. Frontier coding agents (Claude, Gemini, GPT) read and apply them natively regardless of your prompt language; an English edition of the reference manuals is on the roadmap below.
@@ -127,7 +133,7 @@ ai-video-production-skill/
 
 1. **Field-Verified Model & Vertical Rules**: Expand model and niche category coverage only after `/probe` and `/fix` verification — zero unverified rules.
 2. **English Reference Manuals**: Translate all 10 `skill/ai-video-production/references/*.md` manuals into English for seamless human readability.
-3. **Optional Local Production Toolkit (`scripts/`)**: Add provider-agnostic, battle-tested CLIs (deterministic FFmpeg QA probe, smartphone-optics & broadcast-loudness mixer, Playwright 9:16 mobile web recorder).
+3. **Optional Local Production Toolkit (`scripts/`)**: Core deterministic `env / plan / probe` CLI shipped in `v1.7.0` (`scripts/postprod_kit.py`); future additions only after multi-shot sandbox verification (e.g., optional optics/mixing helper or Playwright 9:16 recorder).
 4. **Cross-Format Expansion Slots**: Modular opt-in manuals for 16:9 explainers, AI comic dramas, and live-action precision editing while keeping `SKILL.md` compact.
 
 For full historical details and Chinese documentation, see [README_CN.md](README_CN.md) and [CHANGELOG.md](CHANGELOG.md).

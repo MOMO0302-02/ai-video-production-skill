@@ -2,6 +2,26 @@
 
 All notable changes to `ai-video-production-skill` are documented in this file.
 
+## [1.7.0] - 2026-12-15
+### Added & Changed
+- **C-Lite 确定性后期基座 `scripts/postprod_kit.py`（`env | plan | probe`，0 第三方必装依赖）**（[postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) · [SKILL.md](skill/ai-video-production/SKILL.md)）：
+  - `SKILL.md` 扩充至 `121` 行 / `7,066` chars（保持 `<= 7,200` chars 精简预算），分发边界增至 `19` 个文件（`SKILL.md` + `10` references + `7` assets + `scripts/postprod_kit.py`）；
+  - `env` 探测本机 FFmpeg/ffprobe、PyAV 滤镜（实机发现精简 Windows 常缺 FFmpeg `ass/subtitles/drawtext` 及 Pillow `raqm`）、Playwright、Node 并输出安全字幕路由矩阵；
+  - `plan` 确定性校验 `assembly_spec`（`1.0` 向下兼容 & `1.1`）并计算精确累计帧边界与源素材消耗；
+  - `probe` 支持 PyAV ⇄ FFmpeg 双后端运行 Layer 1 黑帧、冻结帧、重复帧、`ebur128` 综合响度与真实 `20*log10` dBTP 真峰值体检。
+- **修复对抗+实测揪出的 6 处契约与后期暗伤**（[assembly_spec.template.json](skill/ai-video-production/assets/templates/assembly_spec.template.json) · [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [model-field-guide.md](skill/ai-video-production/references/model-field-guide.md) · [modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md)）：
+  - **消除 `24→30fps` 自相矛盾**：纯 AI 与 AI+CDP 录屏优先原生 `24fps` CFR（消灭 `~20%` 强插重复帧卡顿），仅无法降帧的 `30/60fps` 实拍主线才锁 `30fps`；确立 `Practical-RIFE` `[待3镜沙盒自测]` 四重隔离护栏；
+  - **修复 `silent_pdp` 静态尾卡误杀**：`assembly_spec` 升级 **Schema `1.1`** 新增顶层 `audio_mode` 与 `static_exempt_ranges[]`，静态尾卡前强制 `hard_cut_0f`，L15 冻结与 L16 重复帧共用豁免掩码（同步上报 `raw_dup_ratio` 并以剔除豁免后 `active_dup_ratio` 判硬拦截）；
+  - **消除时间轴与转场歧义**：明确 `dur_s` 为成片输出时长（源消耗 = `dur_s × speed`），统一单侧 `transition_in`；
+  - **EBU R128 LUFS 与互备字母探针梯队**：`audio_mix` 新增 `loudness_mode: "ebur128_2pass"` + `target_lufs_i`（显式 `aresample=48000`、`<= -2.0 dBTP`）并与 `target_rms_dbfs` 严格互斥防 `~5 dB` 差异与双重归一化；拉丁/CJK/NFC 越语默认 `Pillow RGBA`，阿语 RTL/泰语按探针走 `Pillow+raqm` → `libass(HarfBuzz)` → `Headless Chromium/Remotion HTML/CSS Alpha`（`<div dir="rtl">` + `<bdi>` 隔离数字币种）→ **Fail-Closed 硬熔断**；
+  - **三层极简开源路由与永久淘汰清单**：拒绝在默认栈引入高依赖或破坏光学顺序的 `Pycaps`、`pyautoflip`/AutoFlip、`ClearerVoice-Studio`、`TransNetV2`、`ffmpeg-normalize`、`Auto-Editor`、`librosa`、`pyJianYingDraft`/`pyCapCut` 核心渲染及 UGC `Real-ESRGAN`。
+- **每片必检「目标市场 5 维文化、地道口语、习俗禁忌与实时热点」协议**（[localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) · [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json) · [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md)）：
+  - `storyboard.template.json` 同步升 **Schema `1.1`** 新增 `market_context`（国家×平台双维调性、南北半球季节反转与居家支付适配、去翻译腔与母语动宾短句重写、多国手势/礼赠/宗教/数字禁忌、`<=10` 汉字商详逐行控幅、以及 `PENDING_LIVE_TREND_CHECK` 防离线脑补 + `<=2s` 桥接/三不碰/贴片时效隔离三闸门）。
+- **自动化回归、GitHub Release 工作流与 Iteration 5 评测**（[validate_skill.py](tools/validate_skill.py) · [test_postprod.py](tools/test_postprod.py) · [release.yml](.github/workflows/release.yml) · [evals.json](evals/evals.json) · [iteration-5/benchmark.md](evals/runs/iteration-5/benchmark.md)）：
+  - 硬化 `validate_skill.py`（`--spec` 复用校验、严格 `fps`/转场/时间边界/RMS-LUFS 互斥/`-2.0 dBTP`/`market_context` 校验）并新增零二进制自合成媒体回归测试 `tools/test_postprod.py`（Suite A + Suite B 全通过）；
+  - 新增 `.github/workflows/release.yml` 支持 tag 触发与 `workflow_dispatch` 回补历代版本 Tags 与 GitHub Releases（附 `.zip` 与 `.skill` 资产）；
+  - 修正 Eval 5 变速下限为 `0.90x–1.10x`，新增 **Eval 7（9 项高密断言）**：`codex exec -m group/gpt` 匿名盲评实测 `with_skill`（R8）达 **`8/9 (88.9%)`**（Python 契约审计 **`0` 错误**、0 违禁词干；唯一扣分为巴葡同义重复字幕与过密 VO），对比 `without_skill` 基线 **`0/9 (0.0%)`**（`30` 项契约错误 + `1` 项违禁词干 `360`）；累计 Iterations 2–5（7 场景 63 项加严断言）达 **`62/63 (98.4%)` vs `6/63 (9.5%)`**。
+
 ## [1.6.0] - 2026-12-14
 ### Added & Changed
 - **SSOT 瘦身与披露收敛（120 行主入口 + 全量精简）**（[SKILL.md](skill/ai-video-production/SKILL.md) · `references/*.md`）：

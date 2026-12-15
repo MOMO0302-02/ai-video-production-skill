@@ -8,7 +8,9 @@
 
 ---
 
-## 核心特性（v1.6.0）
+## 核心特性（v1.7.0）
+
+- **C-Lite 0 依赖后期探针、`Schema 1.1` 与目标市场 5 维文化热点协议（v1.7.0）**：新增零第三方必装依赖的单文件 CLI [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py)（`env | plan | probe`，支持 `PyAV ⇄ FFmpeg` 双后端）；`storyboard` 与 `assembly_spec` 同步升 **Schema `1.1`**（确立 `24fps` 原生 CFR 优先与 `Practical-RIFE` `[待3镜沙盒自测]` 四重隔离、`hard_cut_0f` 前置静音尾卡与 L15/L16 共用 `static_exempt_ranges`、`dur_s` 输出时长与单侧 `transition_in`、两遍 `ebur128` LUFS 互斥 RMS、Windows 探针分流 `Pillow RGBA` 与 Fail-Closed 阿泰 `HTML/CSS Alpha` RTL/`<bdi>`、并明确淘汰 `Pycaps`/`pyautoflip`/`pyJianYingDraft` 核心/UGC 超分等膨胀库）；新增每片必检 `market_context`（国家×平台调性、南北半球季节反转、去翻译腔口语短句、手势礼赠习俗及 `PENDING_LIVE_TREND_CHECK` 离线防脑补 + 3 闸门）。
 
 - **SSOT 精简（120 行）、`L1/L2/L3` 合规分级、大规模离线质检与三级修复漏斗（v1.6.0）**：`SKILL.md` 精简至 **`120` 行**，确立**声明-证据三级（`L1` 有证 / `L2` 待核 / `L3` 夸大拦截，不再一刀切封杀 `*-free`）**与**商标三层边界（`T1` 授权保真 / `T2` 限定兼容 / `T3` 禁蹭 `#magsafe` 等标签及杂标）**；新增候选爆款 3 项硬适配筛查（`suitability_status`）与登录墙人工协同；引入可选 `state_delta` 跨镜守恒（`N -> N-1`）、**废除 `75%` 机械切数下限**改为双正交节奏与相机补偿 `PSEUDO_STATIC` 复核（豁免静态尾卡）、终幅 `>=5%–8%` 主体留白校验、推荐 `6px` 防串边边框（`tile_gap_px: 6`）、**Wave 1（四处版本/日期/规格同步）→ Wave 2（0 成本裁窗并复核动作证据）→ Wave 3（单镜重制 + 横向 4 项扫表）**三级漏斗、离线只读异构 `--output-schema` 批量审计，并严格区分关键路径并发突发（`max_concurrency`）、单镜扣费探针 vs 3 镜 `/probe` 及仅无文字（`non-text`）低客单辅助镜的 `480p` 边界。
 
@@ -39,16 +41,18 @@ ai-video-production-skill/
 ├── AGENTS.md                          # 新开对话接棒总规与维护红线
 ├── CHANGELOG.md                       # 版本演进日志
 ├── skill/ai-video-production/         # ← 唯一纯净可分发真源
-│   ├── SKILL.md                       # 精简总控入口（按需加载导航）
+│   ├── SKILL.md                       # 精简总控入口（121 行，按需加载导航）
 │   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
-│   └── assets/                        # 7 份标准 JSON / Markdown 模板
+│   ├── assets/                        # 7 份标准 JSON / Markdown 模板
+│   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe 后期确定性 CLI
 ├── evals/                             # 回归测试集与历次对照评估基准
-│   ├── evals.json                     # 6 场景 54 项加严回归断言
-│   └── runs/                          # iteration-1 / 2 / 3 / 4 基准与审阅页
+│   ├── evals.json                     # 7 场景 63 项加严回归断言
+│   └── runs/                          # iteration-1 ~ 5 基准与审阅页
 ├── tools/
 │   ├── validate_skill.py              # 零第三方依赖全自动校验器
+│   ├── test_postprod.py               # 零二进制自合成媒体回归测试
 │   └── build_release.py               # 一键校验并打出 .zip 与 .skill 发行包
-└── dist/                              # 本地打包输出（默认 gitignore）
+└── .github/workflows/release.yml      # GitHub Tag 与 Release 自动化发版工作流
 ```
 
 ---
@@ -62,7 +66,8 @@ python -X utf8 tools/validate_skill.py
 
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
-python -X utf8 tools/build_release.py --version 1.6.0
+python -X utf8 tools/test_postprod.py
+python -X utf8 tools/build_release.py --version 1.7.0
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；
@@ -72,11 +77,12 @@ python -X utf8 tools/build_release.py --version 1.6.0
 
 ## 回归评估实绩
 
-基于 [evals/evals.json](evals/evals.json) 累计覆盖 **6 类高难实战场景、54 项加严断言**（累计 Iteration 2–4：`with_skill` **`54/54 (100.0%)`** vs `without_skill` **`6/54 (11.1%)`**）：
+基于 [evals/evals.json](evals/evals.json) 累计覆盖 **7 类高难实战场景、63 项加严断言**（累计 Iteration 2–5：`with_skill` **`62/63 (98.4%)`** vs `without_skill` **`6/63 (9.5%)`**）：
 - **Iteration 1（Eval 1–3，21 项断言）**：带 Skill `21/21 (100.0%)` vs 无 Skill 基线 `2/21 (9.5%)`（`+90.5%`），并通过隐含声明审计揪出 6 处微瑕疵；详见 [evals/runs/iteration-1/benchmark.md](evals/runs/iteration-1/benchmark.md)；
 - **Iteration 2（Eval 1–3 加严至 27 项断言）**：带 Skill `27/27 (100.0%)` vs 无 Skill 基线 `3/27 (11.1%)`（`+88.9%`），6 项针对性打磨全部经 Python 自动化核验 0 违规通过。详见 [evals/runs/iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md)；
 - **Iteration 3（Eval 4–5 新增 18 项专项断言）**：带 Skill `18/18 (100.0%)` vs 无 Skill 基线 `3/18 (16.7%)`（`+83.3%`），覆盖国内电商垂类、实拍混剪、静音商详、三语出海、Runway Gen-4.5 与 LTX-2。详见 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)；
-- **Iteration 4（Eval 6 新增 9 项综合大批量断言）**：经 `codex exec -m group/gpt` 匿名盲评与 Python 审计实测，带 Skill `9/9 (100.0%, 0 findings)` vs 无 Skill 基线 `0/9 (0.0%, 8 findings)`（`+100.0%`），覆盖爆款筛查与跨市场本地化、L1/L2/L3 与 T1/T2/T3 合规、关键路径并发与 `480p` 无文字边界、Wave 1–3 分级修复、`state_delta` 守恒及离线异构 `--output-schema` 批量质检。详见 [evals/runs/iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md)。
+- **Iteration 4（Eval 6 新增 9 项综合大批量断言）**：经 `codex exec -m group/gpt` 匿名盲评与 Python 审计实测，带 Skill `9/9 (100.0%, 0 findings)` vs 无 Skill 基线 `0/9 (0.0%, 8 findings)`（`+100.0%`），覆盖爆款筛查与跨市场本地化、L1/L2/L3 与 T1/T2/T3 合规、关键路径并发与 `480p` 无文字边界、Wave 1–3 分级修复、`state_delta` 守恒及离线异构 `--output-schema` 批量质检。详见 [evals/runs/iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md)；
+- **Iteration 5（Eval 7 新增 9 项后期工程与 5 维文化热点断言）**：经 `codex exec -m group/gpt` 匿名盲评与确定性审计实测，带 Skill（R8）达 **`8/9 (88.9%, 0 契约错误, 0 违禁词)`** vs 无 Skill 基线 **`0/9 (0.0%, 30 契约错误, 1 违禁词)`**（`+88.9%`），覆盖 Windows 字幕探针与 Fail-Closed 阿语 RTL、`24fps`/RIFE 隔离、`silent_pdp` 共用豁免、EBU R128 LUFS、巴西 12 月南半球盛夏、阿语/巴葡去直译与 `PENDING_LIVE_TREND_CHECK` 三闸门（唯一扣分为巴葡同义重复字幕与 VO 偏密）。详见 [evals/runs/iteration-5/benchmark.md](evals/runs/iteration-5/benchmark.md)。
 
 ---
 
@@ -84,5 +90,5 @@ python -X utf8 tools/build_release.py --version 1.6.0
 
 1. **电商实战持续沉淀**：遇到新模型版本或新电商细分品类（如宠物活体、3C 拆机、直播切片）时，先通过 `/probe` 与 `/fix` 实测，确认规律后再追加原子条目，杜绝凭空编造规则。
 2. **英文版参考手册（`references/*.md`）**：分阶段补齐 10 份深度手册的英文版，使英文主门面与内层手册保持一致。
-3. **可选执行脚本扩展**：如后续高频批产需要开箱即用的本地工具，可在充分实测后按需向 `skill/ai-video-production/scripts/` 增补去业务化的通用 CLI（如确定性 QA 探针、A 档 2.0 光学与混音、Playwright 9:16 录屏器）。
+3. **可选执行脚本扩展**：`v1.7.0` 已随包交付 0 依赖的 `scripts/postprod_kit.py`（`env / plan / probe`）；后续仅在充分多镜沙盒实测后按需增补光学混音或 Playwright 9:16 录屏器。
 4. **跨赛道插槽扩展**：保持电商为主线的同时，未来如需扩展 16:9 长科普、AI 漫剧或实拍精剪，统一以独立按需手册挂载，绝不破坏主控精简度。
