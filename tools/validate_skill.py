@@ -13,10 +13,31 @@ Checks:
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
 from pathlib import Path
+
+VALID_FPS = {24, 25, 30, 60}
+VALID_AUDIO_MODES = {
+    "vo_plus_bgm",
+    "zero_vo_pure_asmr",
+    "cinema_sfx_only",
+    "bgm_plus_foley",
+    "silent_pdp",
+}
+VALID_FRAME_INTERP = {"off", "rife_quarantine"}
+VALID_FPS_POLICIES = {"match_master_cfr", "native_24_cfr", "live_action_30_cfr"}
+VALID_CAPTION_RENDERERS = {
+    "auto_probe",
+    "pillow_rgba",
+    "pillow_raqm",
+    "libass",
+    "chromium_png",
+    "remotion",
+    "manual_cue_only",
+}
 
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
@@ -187,6 +208,23 @@ def _validate_storyboard(sb: object, errors: list[str]) -> None:
         if bt.get("pixel_copy_free_verified") is not False:
             errors.append("storyboard.template.json benchmark_template.pixel_copy_free_verified must strictly be boolean false.")
 
+    ver_tuple = _parse_ver(str(sb.get("schema_version", "1.0")))
+    mc = sb.get("market_context")
+    if ver_tuple >= (1, 1):
+        if not isinstance(mc, dict) or not mc:
+            errors.append("storyboard.template.json schema >= 1.1 must contain a non-empty 'market_context' object.")
+    if isinstance(mc, dict) and mc:
+        for req_s in ("target_country", "target_platform", "language_locale"):
+            if not isinstance(mc.get(req_s), str) or not mc[req_s].strip():
+                errors.append(f"storyboard.template.json market_context.{req_s} must be a non-empty string.")
+        ths = mc.get("trend_hook_strategy")
+        if ths not in ("evergreen_core", "timely_trend_hook"):
+            errors.append(f"storyboard.template.json market_context.trend_hook_strategy invalid: {ths!r}.")
+        if not str(mc.get("trend_check_status", "")).startswith("PENDING"):
+            errors.append(
+                f"storyboard.template.json market_context.trend_check_status must start with 'PENDING', got {mc.get('trend_check_status')!r}."
+            )
+
     cc = sb.get("compliance_check")
     if not isinstance(cc, dict) or not any(not k.startswith("_") for k in cc):
         errors.append("storyboard.template.json must contain a non-empty 'compliance_check' object.")
@@ -293,64 +331,135 @@ def _validate_storyboard(sb: object, errors: list[str]) -> None:
             errors.append(f"storyboard.template.json prompt contains banned stem: '{m.group(0)}'.")
 
 
-def _validate_assembly(asm: object, errors: list[str], warnings: list[str]) -> None:
+def _parse_ver(ver: object) -> tuple[int, ...]:
+    if not isinstance(ver, str):
+        return (1, 0)
+    parts: list[int] = []
+    for p in ver.strip().split("."):
+        if p.isdigit():
+            parts.append(int(p))
+        else:
+            break
+    return tuple(parts) if parts else (1, 0)
+
+
+def _validate_assembly(asm: object, errors: list[str], warnings: list[str], label: str = "assembly_spec.template.json") -> None:
     if not isinstance(asm, dict):
-        errors.append("assembly_spec.template.json must be a JSON object.")
+        errors.append(f"{label} must be a JSON object.")
         return
+
+    schema_ver = str(asm.get("schema_version", "1.0"))
+    ver_tuple = _parse_ver(schema_ver)
+    audio_mode = asm.get("audio_mode")
+    if ver_tuple >= (1, 1):
+        if not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES:
+            errors.append(f"{label} schema {schema_ver} requires audio_mode in {sorted(VALID_AUDIO_MODES)}, got {audio_mode!r}.")
+    elif audio_mode is not None and (not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES):
+        errors.append(f"{label} audio_mode must be in {sorted(VALID_AUDIO_MODES)}, got {audio_mode!r}.")
 
     out = asm.get("output")
     width = out.get("width") if isinstance(out, dict) else None
     height = out.get("height") if isinstance(out, dict) else None
+    fps = out.get("fps") if isinstance(out, dict) else None
     if not is_strict_int(width) or width <= 0 or not is_strict_int(height) or height <= 0:
-        errors.append("assembly_spec.template.json output.width/height must be positive integers.")
+        errors.append(f"{label} output.width/height must be positive integers.")
         width = 1080
+    if not is_strict_int(fps) or fps not in VALID_FPS:
+        errors.append(f"{label} output.fps must be one of {sorted(VALID_FPS)}, got {fps!r}.")
+    if isinstance(out, dict):
+        fp = out.get("fps_policy")
+        if fp is not None and fp not in VALID_FPS_POLICIES:
+            errors.append(f"{label} output.fps_policy must be in {sorted(VALID_FPS_POLICIES)}, got {fp!r}.")
+        cr = out.get("caption_renderer")
+        if cr is not None and cr not in VALID_CAPTION_RENDERERS:
+            errors.append(f"{label} output.caption_renderer must be in {sorted(VALID_CAPTION_RENDERERS)}, got {cr!r}.")
 
     optics = asm.get("optics_profile")
     if not isinstance(optics, dict) or optics.get("apply_before_overlays") is not True or optics.get("disable_artificial_sharpen") is not True:
-        errors.append("assembly_spec.template.json optics_profile must set apply_before_overlays=true and disable_artificial_sharpen=true.")
+        errors.append(f"{label} optics_profile must set apply_before_overlays=true and disable_artificial_sharpen=true.")
 
     segs = asm.get("segments")
+    total_dur_s = 0.0
     if not isinstance(segs, list) or not segs:
-        errors.append("assembly_spec.template.json must contain a non-empty 'segments' array.")
+        errors.append(f"{label} must contain a non-empty 'segments' array.")
     else:
         for idx, seg in enumerate(segs):
-            if not isinstance(seg, dict) or not is_num(seg.get("dur_s")) or seg["dur_s"] <= 0 or not is_num(seg.get("speed")) or seg["speed"] <= 0:
-                errors.append(f"assembly_spec.template.json segments[{idx}] must have dur_s > 0 and speed > 0.")
+            if not isinstance(seg, dict) or not is_num(seg.get("dur_s")) or seg["dur_s"] <= 0 or not is_num(seg.get("speed")):
+                errors.append(f"{label} segments[{idx}] must have dur_s > 0 and numeric speed.")
+                continue
+            spd = float(seg["speed"])
+            if not (0.90 <= spd <= 1.10):
+                errors.append(f"{label} segments[{idx}].speed must be within [0.90, 1.10], got {spd!r}.")
+            fi = seg.get("frame_interp")
+            if fi is not None and fi not in VALID_FRAME_INTERP:
+                errors.append(f"{label} segments[{idx}].frame_interp must be in {sorted(VALID_FRAME_INTERP)}, got {fi!r}.")
+            total_dur_s += float(seg["dur_s"])
+            if idx + 1 < len(segs) and isinstance(segs[idx + 1], dict):
+                t_out = seg.get("transition_out")
+                t_in = segs[idx + 1].get("transition_in")
+                if t_out is not None and t_in is not None and str(t_out) != str(t_in):
+                    errors.append(f"{label} boundary conflict: segments[{idx}].transition_out ({t_out!r}) != segments[{idx+1}].transition_in ({t_in!r}).")
+
+    exempts = asm.get("static_exempt_ranges")
+    if exempts is not None:
+        if not isinstance(exempts, list):
+            errors.append(f"{label} static_exempt_ranges must be a list of {{t0, t1}} objects.")
+        else:
+            for idx, ex in enumerate(exempts):
+                if not isinstance(ex, dict) or not is_num(ex.get("t0")) or not is_num(ex.get("t1")):
+                    errors.append(f"{label} static_exempt_ranges[{idx}] must have numeric t0 and t1.")
+                    continue
+                et0, et1 = float(ex["t0"]), float(ex["t1"])
+                if et0 < 0 or et1 <= et0 or (total_dur_s > 0 and et1 > total_dur_s + 1e-6):
+                    errors.append(f"{label} static_exempt_ranges[{idx}] ({et0}..{et1}) exceeds [0, {total_dur_s:.4f}].")
 
     am = asm.get("audio_mix")
     if not isinstance(am, dict):
-        errors.append("assembly_spec.template.json must contain an 'audio_mix' object.")
+        errors.append(f"{label} must contain an 'audio_mix' object.")
     else:
         if am.get("whisper_phantom_speech_checked") is not False:
-            errors.append("assembly_spec.template.json audio_mix.whisper_phantom_speech_checked must strictly be boolean false.")
-        tp = am.get("true_peak_ceiling_dbtp")
-        if not is_num(tp) or tp > -1.0:
-            errors.append("assembly_spec.template.json audio_mix.true_peak_ceiling_dbtp must be <= -1.0.")
+            errors.append(f"{label} audio_mix.whisper_phantom_speech_checked must strictly be boolean false.")
+        has_lufs = "target_lufs_i" in am and am.get("target_lufs_i") is not None
+        has_rms = "target_rms_dbfs" in am and am.get("target_rms_dbfs") is not None
+        if has_lufs and has_rms:
+            errors.append(f"{label} audio_mix cannot set both target_lufs_i and target_rms_dbfs.")
+        if has_lufs:
+            lufs = am.get("target_lufs_i")
+            if not is_num(lufs) or not (-18.0 <= float(lufs) <= -13.0):
+                errors.append(f"{label} audio_mix.target_lufs_i must be within [-18.0, -13.0], got {lufs!r}.")
+        if ver_tuple >= (1, 1) and audio_mode != "silent_pdp" and not has_lufs:
+            errors.append(f"{label} schema {schema_ver} requires audio_mix.target_lufs_i unless audio_mode='silent_pdp'.")
+        if audio_mode != "silent_pdp":
+            tp = am.get("true_peak_ceiling_dbtp")
+            if not is_num(tp) or float(tp) > -2.0:
+                errors.append(f"{label} audio_mix.true_peak_ceiling_dbtp must be <= -2.0, got {tp!r}.")
 
     max_allowed_w = round(width * 0.88)
     for ov in asm.get("overlays", []):
         if not isinstance(ov, dict):
             continue
         t0, t1 = ov.get("t0"), ov.get("t1")
-        if not is_num(t0) or not is_num(t1) or t1 <= t0:
-            errors.append(f"assembly_spec.template.json overlay '{ov.get('id')}' must have t1 > t0.")
+        if not is_num(t0) or not is_num(t1) or float(t0) < 0 or float(t1) <= float(t0):
+            errors.append(f"{label} overlay '{ov.get('id')}' must have 0 <= t0 < t1.")
+        elif total_dur_s > 0 and float(t1) > total_dur_s + 1e-6:
+            errors.append(f"{label} overlay '{ov.get('id')}' t1 ({t1}) exceeds total segment duration ({total_dur_s:.4f}s).")
         if ov.get("style") == "bold_callout_badge":
             if ov.get("auto_wrap") is not True or not is_num(ov.get("max_width_px")) or ov["max_width_px"] > max_allowed_w:
-                errors.append(f"assembly_spec.template.json overlay '{ov.get('id')}' must set auto_wrap=true and max_width_px<={max_allowed_w}.")
+                errors.append(f"{label} overlay '{ov.get('id')}' must set auto_wrap=true and max_width_px<={max_allowed_w}.")
         for field in ("text", "headline", "button_text"):
             val = str(ov.get(field, ""))
             for pat in NARROW_TEMPLATE_COPY_PATTERNS:
                 m = pat.search(val)
                 if m:
-                    errors.append(f"assembly_spec.template.json overlay '{ov.get('id')}' {field} contains banned template phrase: '{m.group(0)}'.")
+                    errors.append(f"{label} overlay '{ov.get('id')}' {field} contains banned template phrase: '{m.group(0)}'.")
 
     qcs = asm.get("qa_contact_sheet")
     if isinstance(qcs, dict) and "tile_gap_px" in qcs:
         gap = qcs["tile_gap_px"]
         if not is_strict_int(gap) or gap < 0:
-            errors.append("assembly_spec.template.json qa_contact_sheet.tile_gap_px must be a non-negative integer.")
+            errors.append(f"{label} qa_contact_sheet.tile_gap_px must be a non-negative integer.")
         elif gap == 0:
-            warnings.append("assembly_spec.template.json qa_contact_sheet.tile_gap_px is 0 (recommended default: 6 to avoid cross-tile bleed).")
+            warnings.append(f"{label} qa_contact_sheet.tile_gap_px is 0 (recommended default: 6 to avoid cross-tile bleed).")
 
 
 def _validate_provider_config(pc: object, errors: list[str]) -> None:
@@ -484,6 +593,8 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
     for f in sorted(skill_dir.rglob("*")):
         if not f.is_file():
             continue
+        if "__pycache__" in f.parts or f.suffix in (".pyc", ".pyo", ".tmp") or f.name in (".DS_Store", "Thumbs.db"):
+            continue
         text = f.read_text(encoding="utf-8", errors="ignore")
         rel_f = f.relative_to(repo_root)
         for m in SECRET_PATTERN.finditer(text):
@@ -502,12 +613,42 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate ai-video-production skill repo or a specific assembly_spec JSON.")
+    parser.add_argument("--spec", default=None, help="Optional path to an assembly_spec JSON file to validate standalone.")
+    args = parser.parse_args()
+
+    if args.spec:
+        spec_path = Path(args.spec)
+        errors: list[str] = []
+        warnings: list[str] = []
+        if not spec_path.exists():
+            errors.append(f"Spec not found: {spec_path}")
+        else:
+            try:
+                spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
+                _validate_assembly(spec_obj, errors, warnings, label=spec_path.name)
+            except json.JSONDecodeError as exc:
+                errors.append(f"Invalid JSON in {spec_path}: {exc}")
+        for w in warnings:
+            print(f"[WARN] {w}")
+        if errors:
+            print("SPEC VALIDATION FAILED:")
+            for e in errors:
+                print(f"  [FAIL] {e}")
+            return 1
+        print(f"SPEC VALIDATION PASSED: 0 errors ({spec_path.name}).")
+        return 0
+
     repo_root = Path(__file__).resolve().parent.parent
     errors, warnings = validate_repo(repo_root)
 
     skill_dir = repo_root / "skill" / "ai-video-production"
     skill_raw = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
-    file_count = sum(1 for p in skill_dir.rglob("*") if p.is_file())
+    file_count = sum(
+        1
+        for p in skill_dir.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts and p.suffix not in (".pyc", ".pyo", ".tmp") and p.name not in (".DS_Store", "Thumbs.db")
+    )
     skill_lines = len(skill_raw.splitlines())
 
     print(f"Skill root : {skill_dir}")
