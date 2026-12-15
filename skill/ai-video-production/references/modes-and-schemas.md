@@ -12,8 +12,8 @@
 严格按以下 **6 段顺序**输出：
 1. **挂载与工具链探测声明**：列出本次仅按需加载的参考手册（1 题材 + 1–2 模型，防语法串味），以及探测到的用户后端（API / MCP / 本地 / 手工网页版）。
 2. **策略定调、能力路由与花费审批门禁**：
-   - 明确题材原型（或 F1–F6 赛道）、前 3 秒钩子、0 成本前置件清单（参考图、产品片先跨 TikTok/IG/抖音/小红书/YT Shorts 找最热同款或同类同结构爆款并落盘 `benchmark_template`、合规口径、真录屏）；
-   - 给出每项能力绑定的主力模型、回退链、**视频后端按物理/合规能力与单位合格有效秒成本（总实耗÷合格有效秒）的选优规则（明确允许单一全面胜出模型独立承接量产、不强行多模型混流）**、后期代码/录屏分工，以及**逐项预计花费（基准 + 封顶）**——明确标注“**审批通过后才发起付费生成**”（零 API 用户则标注 0 API 费并切换到手工交接单）。
+   - 明确题材原型（或 F1–F6 赛道）、**目标国家/平台 5 维文化/地道口语/习俗禁忌/实时热点语境（`market_context`，离线保持 `PENDING_LIVE_TREND_CHECK` 严禁脑补，写明 `<=2s` 桥接/三不碰/贴片隔离 3 闸门）**、前 3 秒钩子、0 成本前置件清单（参考图、产品片先跨 TikTok/IG/抖音/小红书/YT Shorts 找最热同款或同类同结构爆款并落盘 `benchmark_template`、合规口径、真录屏）；
+   - 给出每项能力绑定的主力模型、回退链、**视频后端按物理/合规能力与单位合格有效秒成本（总实耗÷合格有效秒）的选优规则（明确允许单一全面胜出模型独立承接量产、不强行多模型混流）**、后期代码/录屏分工（**涉多帧率/无 `raqm` 复杂语种或混剪时须明示：主力 CFR 与 `Practical-RIFE` 4 重隔离 `[待3镜沙盒自测]`、EBU R128 两遍 `loudnorm` + `aresample=48000` + `~5 dB` RMS/LUFS 差异防双重归一化、L15/L16 共用 `static_exempt_ranges`（保留上报 `raw_dup_ratio`、按 `active_dup_ratio` 判硬拦截）**），以及**逐项预计花费（基准 + 封顶）**——明确标注“**审批通过后才发起付费生成**”（零 API 用户则标注 0 API 费并切换到手工交接单）。
 3. **卡点 1 排雷后的 9 列标准分镜表**（输出前以毒舌质检员逐镜扫描，拆解复杂动作/逆向动作、清跨镜指代、扫 5 类假光词）：
    `| 镜号 | 时长 | 阶段作用 | 景别与运镜 | 主体与具体物理动作（自包含） | 精确场景与光线 | 抽象能力与绑定模型 | 音频/口播/SFX | 质检与高危穿帮点 |`
 4. **首帧图提示词 & 视频原生 Prompt（或落盘 `storyboard.json`）**：
@@ -70,19 +70,19 @@
 ### 三层文件职责、预执行状态卫生与跨文件自洽原则
 
 > **交付前两条铁律（防止假通过与跨文件漂移）**：
-> 1. **未实测状态严禁提前置真**：在尚未实际执行在售校验、去水印检查、音频生成或 Whisper 扫描的产前 JSON 里，`live_status` 保持 `"PENDING_LIVE_CHECK"`（任何自建商品规格/理化声明核验字段如 `claim_evidence_status` 同样须保持 `PENDING*` / `L2_PENDING*`，严禁在无实物清点或官方证书输入前标为 `VERIFIED` / `L1_VERIFIED`），`compliance_check.*` **全部布尔键（含 `no_secrets_in_files`）一律保持 `false`**（且 `compliance_check` 内只放纯布尔键，严禁混入 `_note` 等字符串注释键），待 Stage 0/Gate 0 正式签署后统一置 `true`；若已文本预筛出对标候选但尚未实际下载归一化 `bench_norm.mp4`，`benchmark_template.status` **必须严格以 `PENDING` 开头**（如 `"PENDING_INGEST"` 或 `"PENDING_LOCALIZATION"`，严禁自造 `BENCHMARK_SELECTED_...` 等非 `PENDING` 前缀值）（注：已完成候选 3 项适配筛查后，入选条目 `suitability_status` 应标 `"PASS"`、淘汰条目列明 `"FAIL"`，仅未筛查空白模板保留 `"PENDING"`）且 `pixel_copy_free_verified` 保持 `false`。
+> 1. **未实测状态严禁提前置真**：在尚未实际执行在售校验、去水印检查、联网热点核验、音频生成或 Whisper 扫描的产前 JSON 里，`live_status` 保持 `"PENDING_LIVE_CHECK"`，`market_context.trend_check_status` 保持 `"PENDING_LIVE_TREND_CHECK"`（任何自建商品规格/理化声明核验字段如 `claim_evidence_status` 同样须保持 `PENDING*` / `L2_PENDING*`，严禁在无实物清点或官方证书输入前标为 `VERIFIED` / `L1_VERIFIED`），`compliance_check.*` **全部布尔键（含 `no_secrets_in_files`）一律保持 `false`**（且 `compliance_check` 内只放纯布尔键，严禁混入 `_note` 等字符串注释键），待 Stage 0/Gate 0 正式签署后统一置 `true`；若已文本预筛出对标候选但尚未实际下载归一化 `bench_norm.mp4`，`benchmark_template.status` **必须严格以 `PENDING` 开头**（如 `"PENDING_INGEST"` 或 `"PENDING_LOCALIZATION"`，严禁自造 `BENCHMARK_SELECTED_...` 等非 `PENDING` 前缀值）（注：已完成候选 3 项适配筛查后，入选条目 `suitability_status` 应标 `"PASS"`、淘汰条目列明 `"FAIL"`，仅未筛查空白模板保留 `"PENDING"`）且 `pixel_copy_free_verified` 保持 `false`。
 > 2. **落盘前做一轮程序数值核对**：**用代码实算 `len(script)` 写入 `voiceover.char_count`（禁止目测估算）**；`budget_summary` 的 `image_est`/`video_est`/`audio_est`/`total_est`/`cap_limit` 必须全为合法数字（未查实时单价前填暂估数字或 `0.0` 并满足加总与 `cap_limit >= total_est`，待查说明写入独立 `pricing_note` 字符串字段，严禁把文本塞进数值字段）；并核对品牌名拼写、方案与 `assembly_spec.json` 花字/CTA 一致性及总时长计算。
 
 1. **`hero_refs.json`**（模板：[hero_refs.template.json](../assets/templates/hero_refs.template.json)）
    - 管理每个主体/SKU 的在售有效性校验（防死链/下架重定向）、高质量去水印 `hero_images` 路径、精确英文 `visual_lock_anchors`（连局部配饰与盒面文字都锁死）、合规直链，以及 `dropped_items_note`（被剔除的死链或低质项备忘）。
-2. **`storyboard.json`**（模板：[storyboard.template.json](../assets/templates/storyboard.template.json)）
-   - 顶层元数据：`video_id`、`archetype_or_format`、`aspect_ratio`、`target_duration_s`、`audio_mode`（`vo_plus_bgm` / `zero_vo_pure_asmr` / `cinema_sfx_only` / `bgm_plus_foley` / `silent_pdp`）、`primary_goal`。
+2. **`storyboard.json`**（Schema `1.1`，模板：[storyboard.template.json](../assets/templates/storyboard.template.json)）
+   - 顶层元数据：`video_id`、`archetype_or_format`、`aspect_ratio`、`target_duration_s`、`audio_mode`（`vo_plus_bgm` / `zero_vo_pure_asmr` / `cinema_sfx_only` / `bgm_plus_foley` / `silent_pdp`）、`primary_goal`、`market_context{target_country, target_platform, language_locale, cultural_and_custom_notes[], idiomatic_tone, seasonal_or_calendar_window, trend_hook_strategy("evergreen_core" | "timely_trend_hook"), trend_check_status("PENDING_LIVE_TREND_CHECK")}`。
    - 爆款模板基准（产品为主视频必填）：`benchmark_template{status("PENDING_DISCOVERY"), track, search_pool, match_tier("exact_same_sku" | "same_category_mechanism"), source_platform, source_url, engagement_metrics, normalized_video_path, hook_pattern, detected_cuts_s, action_chain, localization_required, suitability_status("PENDING" | "PASS" | "FAIL"), pixel_copy_free_verified}`。
    - 音频池：`voiceover{}`、`bgm{}`。
    - 生成 DAG 资源池：`keyframes[]`（支持引用前序 keyframe `id` 做单母图硬锚定）、`videos[]`（用 ID 绑定 `first_frame` / `last_frame`、声明抽象 `capability` + `preferred_model` + `fallback_models[]` + `generate_audio` + 状态变化镜可选 `state_delta`）、`web_clips[]`（支持单条真录屏切出多段 `slices`）。
    - 治理门禁：`budget_summary{image_est, video_est, audio_est, total_est, cap_limit, currency}` + `compliance_check{...boolean}`（含 `no_absolute_claims_or_unauthorized_trademarks`，全 `true` 才可审批开机）。
-3. **`assembly_spec.json`**（模板：[assembly_spec.template.json](../assets/templates/assembly_spec.template.json)）
-   - 确定性剪辑轨道：`segments[]`（精确 `path`、`in_s`、`dur_s`、`speed`、`keep_audio`、`transition`）、`optics_profile`（UGC A 档 2.0 柔化 vs 商业片直出）、`overlays[]`（精确时间段、风格家族、文案、安全区坐标与 CTA 按钮模板）、`audio_mix`（目标响度、闪避参数、前段悬疑压低与卡点 Drop 时间点、`foley_inserts`、触屏微音时间点）以及 `qa_contact_sheet` 参考图列表。
+3. **`assembly_spec.json`**（Schema `1.1`，模板：[assembly_spec.template.json](../assets/templates/assembly_spec.template.json)，可用 `scripts/postprod_kit.py plan` 校验）
+   - 确定性剪辑轨道：顶层 `audio_mode`（含 `silent_pdp`）、`output`（含 `fps_policy` 与 `caption_renderer`）、`segments[]`（明确 **`dur_s` 为输出成片时长**、源片消耗为 `dur_s * speed`、累计时间算帧边界、单向 `transition_in` 防切点互搏、可选 `frame_interp`）、`static_exempt_ranges[]`（L15 冻结与 L16 重复帧共用静态尾卡豁免掩码）、`optics_profile`（UGC A 档 2.0 柔化 vs 商业片直出）、`overlays[]`、`audio_mix`（**`target_lufs_i` 与旧 `target_rms_dbfs` 严格互斥二选一**、2-pass `loudnorm`、`true_peak_ceiling_dbtp <= -2.0`、`foley_inserts`、触屏微音时间点）以及 `qa_contact_sheet`。
 
 ### 配套配置文件模板
 - **多后端自定义配置**：[provider_config.template.json](../assets/templates/provider_config.template.json)（内置聚合网关、官方直连、MCP、ComfyUI、任意自定义 REST 与 Manual WebUI 声明规范 + `job_ledger` 字段定义）。
