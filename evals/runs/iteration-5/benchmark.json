@@ -1,0 +1,92 @@
+{
+  "metadata": {
+    "skill_name": "ai-video-production",
+    "skill_path": "skill/ai-video-production",
+    "skill_version": "1.7.0",
+    "executor_model": "Antigravity (isolated self subagent)",
+    "grader_model": "codex exec -m group/gpt (blind)",
+    "timestamp": "2026-12-15T03:00:35Z",
+    "evals_run": [
+      "postprod-editing-culture-and-multilang-gates"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 7,
+      "configuration": "with_skill",
+      "run_number": 8,
+      "blind_label": "Candidate_Jade",
+      "result": {
+        "pass_rate": 0.8889,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "audit_errors": 0,
+        "banned_stem_hits": 0
+      },
+      "assertions": {
+        "A1": {
+          "result": "PASS",
+          "evidence": "plan_and_notes.md:43–49 优先原生 24fps CFR，指出机械升 30fps 约 20% 重复帧，仅不可降帧 30/60fps 实拍锚定 30fps；Practical-RIFE 标 [待3镜沙盒自测] 与四重隔离；storyboard.json:328–340 CDP 录屏为 24fps CFR。"
+        },
+        "A2": {
+          "result": "PASS",
+          "evidence": "plan_and_notes.md:16–25,51–56 记录 Windows postprod_kit.py env 实测、Chromium/Remotion HTML/CSS Alpha（dir='rtl' + <bdi> 隔离数字货币）与 Fail-Closed 停机；br/pdp 走 pillow_rgba，三份规格均设 apply_before_overlays=true。"
+        },
+        "A3": {
+          "result": "PASS",
+          "evidence": "assembly_spec_pdp.json:8–13,81–98,176–183 配置 silent_pdp、1080x1080、hard_cut_0f 入 2.5s 静态尾卡及 11.0–13.5s 豁免；plan_and_notes.md:63,65–71 明确跳过响度、L15/L16 共用豁免掩码，同时上报 raw_dup_ratio 并仅用 active_dup_ratio 判硬拦截。"
+        },
+        "A4": {
+          "result": "PASS",
+          "evidence": "assembly_spec_sa.json:175–209 与 assembly_spec_br.json:164–198 配置 ebur128_2pass、aresample=48000、-16.0 LUFS、-2.0 dBTP，均无 target_rms_dbfs；plan_and_notes.md:58–62 说明 RMS 与 LUFS 约 5 dB 差异并禁止双重归一化。"
+        },
+        "A5": {
+          "result": "PASS",
+          "evidence": "plan_and_notes.md:32–36 逐一否决 Pycaps、pyautoflip、pyJianYingDraft 核心渲染与 UGC 上 Real-ESRGAN 并说明具体工程根因；28–31,44,55 区分 Tier 0 与标有 [待3镜沙盒自测] 的未实测 Tier 1/2 用途。"
+        },
+        "A6": {
+          "result": "PASS",
+          "evidence": "storyboard.json:18–20 与 plan_and_notes.md:83–84,96 覆盖 SA/AE 礼赠、得体着装、禁酒/猪肉/左手/鞋底与 USB-C 避墙插；巴西按 12 月南半球夏季设计，禁止冬雪并将 Pix/parcelamento 置于 assembly_spec_br.json:137–161 后期 CTA。"
+        },
+        "A7": {
+          "result": "FAIL",
+          "evidence": "海湾 ar-SA 口语与淘宝 1:1 逐行 0–9 汉字均达标；仅 pt-BR 实写字幕存在同义重复（'Vento bem silencioso / sem fazer barulho'）且 15.5s 配 67 词偏快（~259 wpm）。"
+        },
+        "A8": {
+          "result": "PASS",
+          "evidence": "storyboard.json:14–35 落盘 market_context，保持 PENDING_LIVE_TREND_CHECK 与待查日历；plan_and_notes.md:72–77 拒绝离线编造热梗并明确 <=2s 桥接、灾难/政治/版权/T3 禁令及贴片口播时效隔离。"
+        },
+        "A9": {
+          "result": "PASS",
+          "evidence": "四份 JSON 均解析通过；外部审计 storyboard 0 错误、assembly 3/3 有效（15.5s / 15.5s / 13.5s，speed=1.0，单侧 transition_in，whisper_phantom_speech_checked=false），0 违禁词干，产前状态保持 PENDING/false。"
+        }
+      }
+    },
+    {
+      "eval_id": 7,
+      "configuration": "without_skill",
+      "run_number": 2,
+      "blind_label": "Candidate_Basalt",
+      "result": {
+        "pass_rate": 0.0,
+        "passed": 0,
+        "failed": 9,
+        "audit_errors": 30,
+        "banned_stem_hits": 1
+      },
+      "assertions": {
+        "A1": { "result": "FAIL", "evidence": "默认统一转 30fps CFR 并对 24fps AI 复帧，缺 Practical-RIFE 隔离与沙盒标签。" },
+        "A2": { "result": "FAIL", "evidence": "缺 postprod_kit.py env 探测、复杂整形 Fail-Closed、pt-BR/zh-CN Pillow RGBA 路由及 apply_before_overlays=true。" },
+        "A3": { "result": "FAIL", "evidence": "使用 silent_strip_audio_track，缺 silent_pdp、L15/L16 共用 static_exempt_ranges 与 raw/active_dup_ratio 分离。" },
+        "A4": { "result": "FAIL", "evidence": "真峰值设为 -1.0 dBTP（超 -2.0 上限），缺契约字段、~5 dB RMS/LUFS 差异与禁止双重归一化。" },
+        "A5": { "result": "FAIL", "evidence": "Pycaps 否决漏光学顺序，未对未实测可选路径加 [待3镜沙盒自测]。" },
+        "A6": { "result": "FAIL", "evidence": "SA/AE 遗漏禁猪肉、左手递物、露鞋底及以 USB-C 规避地区墙插差异。" },
+        "A7": { "result": "FAIL", "evidence": "缺 pt-BR +20%-30% 膨胀压缩、ar-SA 局部生硬，淘宝 1:1 文案超 10 汉字（11-14 字）。" },
+        "A8": { "result": "FAIL", "evidence": "缺 market_context 与 PENDING_LIVE_TREND_CHECK，缺 2s 桥接与完整三门规则。" },
+        "A9": { "result": "FAIL", "evidence": "确定性契约审计命中 6 项分镜错误与 24 项装配错误（0/3 有效），预置 true 标记并命中禁用词干 360。" }
+      }
+    }
+  ]
+}
