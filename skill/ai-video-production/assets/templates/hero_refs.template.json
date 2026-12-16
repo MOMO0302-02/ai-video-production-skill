@@ -26,7 +26,7 @@
   "dropped_items_note": [
     {
       "item_id": "SKU_DROPPED_01",
-      "reason": "Redirected to out-of-stock / custom order page during Stage 0 live check; replaced with SKU_01."
+      "reason": "Redirected to out-of-stock / fallback page during Stage 0 live check; replaced with SKU_01."
     }
   ]
 }
