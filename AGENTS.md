@@ -22,11 +22,11 @@
 1. **零业务绑定与零密钥泄露**：
    - `skill/ai-video-production/` 内**严禁出现**特定公司/店铺名、专属商品黑名单、归因参数、内部文档 ID、本机绝对路径或明文 API Key/Token/密码；所有接口凭据仅引用环境变量名。
 2. **保持主控 `SKILL.md` 精简 + 按需挂载（防语法串味）**：
-   - `SKILL.md` 精简目标保持 **`<= 130` 行 / `<= 7,200` 字符**（硬上限 `500` 行，与 `validate_skill.py` 告警阈值一致）；具体垂类、模型语法、本地化规则与技术阈值一律放入 `references/` 独立按需手册，并在 `SKILL.md` 导航表写明触发加载条件。
-3. **宁缺毋滥，拒绝凭空编造**：
-   - 未经官方文档核对或真实 3 镜沙盒验证的模型能力/参数，一律标注 `[待3镜沙盒自测]`；每次更新模型手册同步刷新 `last_verified` 日期（超 60 天提醒复核）。
-4. **模板预执行状态卫生**：
-   - `assets/templates/*.template.json` 中凡涉及“需运行核验才能确认”的字段（`live_status`、`watermark_free`、`compliance_check.*`、`whisper_phantom_speech_checked` 等）必须默认保持 `"PENDING_..."` 或 `false`，绝不预设 `true` 诱发假通过；
+   - `SKILL.md` 精简目标保持 **`<= 80` 行 / `<= 4,000` 字符**（硬上限 `500` 行，与 `validate_skill.py` 告警阈值一致）；具体垂类、模型语法、本地化规则与技术阈值一律放入 `references/` 独立按需手册，并在 `SKILL.md` 导航表写明触发加载条件。
+3. **宁缺毋滥，拒绝凭空编造与免责废话**：
+   - 新模型能力与参数必须核对官方文档或经真实 3 镜沙盒验证，每次更新模型手册同步刷新 `last_verified` 日期（超 60 天提醒复核）；不在文档与模板里堆砌法律免责话术。
+4. **模板卫生**：
+   - 模板保持清晰可执行，不堆砌形式化免责占位字段；
    - `provider_config.template.json` 的 `capability_bindings` 严禁包含未在 `providers` 声明的悬空前缀；
    - 所有示例 Prompt 严禁包含 5 类 AI 假光毒词与变形诱导词（**含否定式如 `zero morphing`**）。
 5. **每次修改必须过自动化校验**：
@@ -49,7 +49,7 @@
 - `skill/ai-video-production/SKILL.md`：总控入口与导航
 - `skill/ai-video-production/references/`：10 份按需手册（工作流、四级能力路由与探新汰旧、API 适配、真实感与物理、题材矩阵、电商 6 大垂类与全形态制作、全球全市场本地化、12 大模型与开源栈避坑、6 模式与 JSON 规范、QA 与录屏母带）
 - `skill/ai-video-production/assets/`：标准模板（三层 JSON 契约、自定义 API 配置、合规表、零 API 手工单、3 镜探雷日志）
-- `skill/ai-video-production/scripts/`：零必装依赖的 `postprod_kit.py`（`env | plan | probe` 确定性后期探针与规划器）
+- `skill/ai-video-production/scripts/`：零必装依赖的 `postprod_kit.py`（`env | plan | probe | scaffold` 确定性后期探针、规划与脚手架）
 - `evals/`：7 场景 63 项加严断言回归集及 `runs/` 历史评估基准
 - `tools/`：零依赖校验器 `validate_skill.py`、零二进制自合成媒体测试 `test_postprod.py` 与发版脚本 `build_release.py`
 - `.github/workflows/release.yml`：GitHub Tag 与 Release 自动化发版工作流（支持历代版本回补）

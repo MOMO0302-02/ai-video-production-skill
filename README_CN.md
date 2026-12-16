@@ -8,7 +8,9 @@
 
 ---
 
-## 核心特性（v1.8.0）
+## 核心特性（v1.9.0）
+
+- **全包瘦身 50.2%、清零免责样板话术与 `scaffold` 脚手架（v1.9.0）**：[SKILL.md](skill/ai-video-production/SKILL.md) 精简至 **`60` 行（`3,619` chars）**，10 份参考手册压缩 **`58.7%`**（全 19 文件包 `117,122 -> 58,342` chars），并彻底清零 `[待3镜沙盒自测]`、`PENDING_*`、`compliance_check` 全 `false` 仪式占位与法律免责墙（含移除已下线 Sora 2）；[postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 新增 `scaffold` 命令、修复 `int16/32` `-32768` 峰值溢出、补齐 VFR 抖动 `cfr_timing`、双后端 `color_space_sdr`、9:16 底部字幕溢出与 `room_tone_dbfs` 检查；[validate_skill.py](tools/validate_skill.py) 升级多文件联合包校验与能力白名单，[test_postprod.py](tools/test_postprod.py) 通过 **127 项**严格测试（CI 自动装 `av numpy` 并跑 `--strict`）。
 
 - **GPT 6.3 Astra ⇄ Gemini 双模型两轮全仓逐字交叉审计与代码硬化（v1.8.0）**：全量 19 个分发文件及 Fast Track + 6 项新增规则均经双模型两轮盲审与双向交叉仲裁精修，[SKILL.md](skill/ai-video-production/SKILL.md) 收敛至 **`117` 行（`6,983` chars）**并确立 [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) 为 **Fast Track（快车道｜顶部 3 行市场/合规/预算简报 + 5 条硬底线 + 全片 `probe` 与人工补检，急单不豁免付费审批与安全区）vs Full Pipeline** 唯一分流真源，同时明确 SSOT 边界（VTON 归入电商垂类手册、5 类错误优先序与 9 态归一化归入 API 适配手册、`LESSONS_DB` Schema 与四处同源 `delivery_meta` 归入模式契约手册）；[postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 与 [validate_skill.py](tools/validate_skill.py) 实现单源 `analyze_assembly_spec()` 校验、严格 JSON、PyAV 原始布局 `sample_peak` + FIR 静音冲洗、36 帧@24fps 冻结精度、9:16 最低 `720×1280` 与 `y_px` 安全区检查、`silent_pdp` 3:4 宽度公式、末段 `still_card` 静态豁免防绕过锁、强制付费审批开关校验、`probe --help` 修复及四模板一致性核对；[build_release.py](tools/build_release.py) 与 [release.yml](.github/workflows/release.yml) 实现字节确定性打包及 `target_sha` 防错检出，[test_postprod.py](tools/test_postprod.py) 扩充至 **108 项**严格测试全过；补充产前 VO 字数预算、双行字幕信息增量规则，并全面校准上游模型（标注 Sora 2 `2026-09-24` 下线、Runway/Kling/MiniMax H3/NB3/LTX-2/Wan 2.2）及法规历法光学细节（日本隐性广告、巴西分期、英国母亲节大斋期第 4 主日、安全区中心 `x=470px`）。
 
@@ -43,10 +45,10 @@ ai-video-production-skill/
 ├── AGENTS.md                          # 新开对话接棒总规与维护红线
 ├── CHANGELOG.md                       # 版本演进日志
 ├── skill/ai-video-production/         # ← 唯一纯净可分发真源
-│   ├── SKILL.md                       # 精简总控入口（117 行，按需加载导航）
+│   ├── SKILL.md                       # 精简总控入口（60 行，按需加载导航）
 │   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
 │   ├── assets/                        # 7 份标准 JSON / Markdown 模板
-│   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe 后期确定性 CLI
+│   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe/scaffold 后期确定性 CLI
 ├── evals/                             # 回归测试集与历次对照评估基准
 │   ├── evals.json                     # 7 场景 63 项加严回归断言
 │   └── runs/                          # iteration-1 ~ 6 基准与审阅页
@@ -69,7 +71,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 1.8.0
+python -B -X utf8 tools/build_release.py --version 1.9.0
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

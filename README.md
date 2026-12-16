@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.8.0-blue" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.9.0-blue" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-62%2F63%20cumulative-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-117%20lines-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-60%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
@@ -19,7 +19,9 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production**. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-## Core Capabilities (v1.8.0)
+## Core Capabilities (v1.9.0)
+
+- **50.2% Size Reduction, Zero-Disclaimer Craft Focus & `scaffold` CLI (v1.9.0)**: Streamlined [SKILL.md](skill/ai-video-production/SKILL.md) to `60` lines (`3,619` chars) and compressed the 10 reference manuals by `58.7%` (full 19-file skill `117,122 -> 58,342` chars, `-50.2%`) while stripping defensive CYA disclaimers (`PENDING_*`, `[待3镜沙盒自测]`, mandatory all-`false` compliance ceremony, and retired Sora 2 docs); added `postprod_kit.py scaffold --video-id <id> --out-dir <dir>`, `float64` `-32768` peak overflow protection, VFR jitter (`cfr_timing`), dual-backend `color_space_sdr`, `silent-pdp` spec conflict exit `2`, 9:16 bottom overflow & `room_tone_dbfs` bounds, capability whitelist & multi-file bundle validation in [validate_skill.py](tools/validate_skill.py), **127/127** passing tests in `test_postprod.py --strict`, and CI `av numpy` installation.
 
 - **Dual-Model `GPT 6.3 Astra ⇄ Gemini` Cross-Reviewed Polish, Fast Track Switch, Hardened `postprod_kit.py` & Deterministic Builds (v1.8.0)**: Audited every character across all 19 distributable files (plus Round-2 cross-arbitration on Fast Track & the 6 new rules), streamlined [SKILL.md](skill/ai-video-production/SKILL.md) to `117` lines (`6,983` chars) with converged SSOT ownership (`ecom` for VTON, `api-adapters` for 5-class precedence & `submission_unknown`/`poll_paused`, `workflow-and-gates` as routing SSOT) and a **Fast Track (3-line market/compliance/budget header + 5 non-negotiable floors + full `probe`) vs Full Pipeline** 2-tier routing switch, hardened [postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) (strict JSON, valid renderer tokens, `Fraction` timeline math, 36f@24fps freeze streak, pre-resample native `sample_peak` + FIR flush, FFmpeg CLI frame-order PTS, 9:16 `>=720x1280` & `y_px` safe-zone bounds, `silent_pdp` 3:4 width scaling, terminal `still_card` static-exemption lock, `probe --help` fix, honest `layer1_coverage_complete: false`), unified [validate_skill.py](tools/validate_skill.py) on `analyze_assembly_spec()` with `--storyboard/--hero/--provider/--mode` + mandatory paid-approval flag checks + matched-template cross-checks + masked blocklists, verified **108/108** regression assertions in `--strict` mode + byte-identical deterministic `ZIP_DEFLATED` packaging in [build_release.py](tools/build_release.py) + exact `target_sha` checkout guard in [release.yml](.github/workflows/release.yml), added pre-production VO unit budgets, non-synonym 2-line subtitle rules, and corrected live upstream model/regulatory specifics (`Sora 2` `2026-09-24` retirement, `Runway` ratio/seed, `Kling 4.0` HDR/auth, `MiniMax H3`, `NB3`, `LTX-2`, `Wan 2.2`, JP stealth-marketing rules, UK Mothering Sunday calendar, safe-zone `x_center=470px`).
 
@@ -41,7 +43,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
   - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
 - **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
-- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `117` lines (`6,983` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `60` lines (`3,619` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
 
 ---
 
@@ -92,7 +94,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 1.8.0
+python -B -X utf8 tools/build_release.py --version 1.9.0
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 
@@ -120,10 +122,10 @@ ai-video-production-skill/
 ├── AGENTS.md                          # Maintainer rules & single-source boundary
 ├── CHANGELOG.md                       # Release history
 ├── skill/ai-video-production/         # ← Pure, distributable skill source of truth (19 files)
-│   ├── SKILL.md                       # Master router (117 lines, progressive loading)
+│   ├── SKILL.md                       # Master router (60 lines, progressive loading)
 │   ├── references/                    # 10 on-demand domain & model manuals
 │   ├── assets/                        # 7 standard JSON & Markdown templates
-│   └── scripts/postprod_kit.py        # Zero-dep env/plan/probe deterministic CLI
+│   └── scripts/postprod_kit.py        # Zero-dep env/plan/probe/scaffold deterministic CLI
 ├── evals/                             # 7 scenarios, 63 hardened assertions & benchmarks
 ├── tools/                             # Validator, zero-binary media tests & release packager
 └── .github/workflows/release.yml      # Automated GitHub Tag & Release packaging workflow
