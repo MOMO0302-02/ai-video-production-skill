@@ -2,6 +2,11 @@
   "schema_version": "1.1",
   "video_id": "V01_product_demo_9x16",
   "audio_mode": "vo_plus_bgm",
+  "delivery_meta": {
+    "revision": "R1",
+    "planned_publish_date": "PENDING",
+    "sku_ids": ["SKU_01"]
+  },
   "output": {
     "final_mp4": "deliverables/V01_product_demo_9x16/01_final.mp4",
     "qa_contact_sheet": "deliverables/V01_product_demo_9x16/02_qa_contact_sheet.jpg",
@@ -42,7 +47,7 @@
       "path": "assets/web_recordings/R01_site_browse_1080x1920.mp4",
       "in_s": 0.4,
       "dur_s": 3.0,
-      "speed": 0.95,
+      "speed": 1.0,
       "keep_audio": false,
       "frame_interp": "off",
       "transition_in": "blend_4f_dark_to_light"
@@ -59,7 +64,7 @@
       "full_line_backing": true,
       "max_width_px": 868,
       "auto_wrap": true,
-      "text": "Folds flat for pocket carry",
+      "text": "Opens upright in one hand",
       "safe_zone_anchor": "upper_center",
       "y_px": 260
     },
@@ -69,8 +74,10 @@
       "t0": 3.8,
       "t1": 5.5,
       "style": "dual_layer_cta_card",
+      "max_width_px": 868,
+      "auto_wrap": true,
       "headline": "example.com",
-      "button_text": "Explore Now >",
+      "button_text": "Search example.com",
       "safe_zone_anchor": "lower_safe",
       "y_px": 1340
     }

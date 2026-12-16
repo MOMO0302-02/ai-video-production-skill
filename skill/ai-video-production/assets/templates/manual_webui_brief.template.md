@@ -14,19 +14,19 @@
 - **推荐网页工具**：`<如 Nano Banana / Seedream / Midjourney / 任意支持多参考图的生图网页>`
 - **参数设置**：画幅 `9:16`，清晰度 `1K+`
 - **需上传参考图（按顺序）**：
-  1. `assets/refs/<SKU>/01_front_clean.jpg`
-  2. `assets/refs/<SKU>/02_retail_box.jpg`
+  1. `assets/refs/<SKU>/03_folded_flat.jpg`（闭合/主视图）
+  2. `assets/refs/<SKU>/04_retail_box.jpg`（零售包装盒）
 - **一键复制 Prompt**：
   ```text
   <粘贴完整 6 层英文/中文 Prompt>
   ```
 - **精确保存路径**：`production/<video_id>/keyframes/K01_closed_hero.png`
-- **自检要点**：<轮廓比例 / 2×放大核字 / 闭合态 / 5–8cm 起手位 / 无 AI 假光>
+- **自检要点**：<轮廓比例 / 2×放大核字与露脸 2× 验五官 / 闭合态 / 5–8cm 起手位 / 无 AI 假光>
 
 ### 2. `<K01_open_last>`（复用主首帧锚定同房光照！）
 - **需上传参考图（按顺序）**：
   1. `production/<video_id>/keyframes/K01_closed_hero.png`（★ 先等第 1 张验收通过再上传！）
-  2. `assets/refs/<SKU>/03_open_angle.jpg`
+  2. `assets/refs/<SKU>/02_open_angle.jpg`
 - **一键复制 Prompt**：
   ```text
   <粘贴 Prompt>
@@ -46,20 +46,21 @@
   ```text
   <粘贴单镜微动作 + 物理锁句 Prompt>
   ```
-- **遇版权/审核拦截备选工具**：`<如切 MiniMax 海螺 / 可灵网页版>`
+- **已核验商用授权素材遭误拦截时备选工具**：`<如切 MiniMax 海螺 / 可灵网页版（仅限合法授权且合规素材误伤时切换；授权缺失或确属违规须立即硬停，严禁换工具绕行）>`
 - **精确保存路径**：`production/<video_id>/clips/V01_unfold_fl2v.mp4`
-- **止损红线**：单镜最多抽 3 次；同一部位连翻 2 次立刻停抽并回报 `/fix` 改方案。
+- **止损红线**：单镜最多生成 3 次；同一部位连翻 2 次立刻停抽并回报 `/fix` 改方案。
 
-### 2. 配音与 BGM（按需）
-- **配音（TTS / 真人录音）**：保存至 `production/<video_id>/audio/vo_main.mp3`
+### 2. 配音、BGM 与可选音效（按需）
+- **配音（TTS / 真人录音）**：保存至 `production/<video_id>/audio/vo_main.mp3`（本地后期经辅音安全裁切输出 `production/<video_id>/audio/vo_main_tight.wav`）
   - 文案：`<粘贴去广告腔定稿口播>`
-- **纯音乐 BGM（Suno 网页版开 Instrumental / CC0 曲库）**：保存至 `production/<video_id>/audio/bgm.mp3`
+- **纯音乐 BGM（Suno 网页版开 Instrumental / CC0 曲库）**：保存至 `production/<video_id>/audio/bgm_lofi.mp3`
   - 风格词：`<粘贴纯音乐风格与负向词>`
+- **可选实录/CC0 拟音（Foley）**：如有则保存至 `assets/sfx/<name>.wav`
 
 ---
 
 ## Phase 3：本地回收检查清单（放齐文件后回复“素材已就位”）
 - [ ] `keyframes/` 全部文件齐备并已通过 Gate 1 眼检
 - [ ] `clips/` 全部单镜视频已按精确文件名保存
-- [ ] `audio/` 配音与 BGM（如需）已保存
-- [ ] `assets/web_recordings/` 真实网页录屏（如需）已就位
+- [ ] `audio/` 配音（`vo_main.mp3`）与 BGM（`bgm_lofi.mp3`）已保存（按需）
+- [ ] `assets/web_recordings/` 真实网页录屏（按需）与 `assets/benchmarks/<video_id>/` 对标模板（产品片）已就位

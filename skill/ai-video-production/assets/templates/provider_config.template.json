@@ -5,7 +5,7 @@
   "budget_guard": {
     "require_user_approval_before_paid_run": true,
     "default_cap_multiplier": 1.2,
-    "max_retries_per_shot": 3,
+    "max_generation_attempts_per_shot": 3,
     "stop_after_consecutive_same_spot_failures": 2
   },
   "capability_bindings": {
@@ -15,6 +15,7 @@
     "video.i2v_workhorse": ["manual_webui"],
     "video.fl2v_physics": ["manual_webui"],
     "video.r2v_multiref": ["mcp_pool:omni_1_2", "manual_webui"],
+    "video.native_audio_cinema": ["manual_webui"],
     "video.sandbox_probe": ["custom_rest_example:default_model"],
     "audio.tts": ["manual_webui"],
     "audio.bgm_sfx": ["manual_webui"]
@@ -30,20 +31,27 @@
       },
       "rate_limit": {
         "max_concurrency": 4,
-        "min_submit_interval_s": 0.5,
+        "min_submit_interval_s": 0.55,
         "poll_interval_s": 5.0,
         "max_poll_seconds": 600
       },
       "asset_staging": {
         "mode": "base64_upload_or_data_uri",
         "upload_endpoint": "/v1/files/upload",
+        "url_response_path": "data.file_url",
         "cache_ttl_hours": 20,
         "isolate_path_template": "{project_id}/{video_id}"
       },
       "endpoints": {
-        "schema_discovery": "/v1/models/{model}/schema",
+        "models_list": "/v1/models",
         "submit": { "method": "POST", "path": "/v1/jobs" },
         "poll": { "method": "GET", "path": "/v1/jobs/{task_id}" }
+      },
+      "request_mapping": {
+        "prompt_field": "prompt",
+        "first_frame_field": "first_frame_url",
+        "last_frame_field": "last_frame_url",
+        "audio_flag_field": "generate_audio"
       },
       "error_classification_precedence": [
         "safety_policy",
@@ -53,11 +61,16 @@
         "invalid_input"
       ],
       "response_mapping": {
+        "business_code_path": "code",
+        "success_codes": [0, 200],
         "task_id_path": "data.task_id",
         "status_path": "data.status",
+        "queued_values": ["queued", "pending"],
+        "running_values": ["running", "processing"],
         "succeeded_values": ["succeeded", "completed", "success"],
         "failed_values": ["failed", "error", "rejected"],
-        "safety_block_keywords": ["copyright", "ip", "safety", "policy", "moderation"],
+        "canceled_values": ["canceled", "cancelled"],
+        "safety_block_keywords": ["copyright", "intellectual property", "ip_violation", "trademark", "safety", "policy", "moderation"],
         "artifact_urls_path": "data.output.urls"
       }
     },
@@ -65,6 +78,7 @@
       "type": "mcp_bridge",
       "check_queue_before_submit": true,
       "overflow_to_paid_when_busy": true,
+      "require_approval_before_paid_overflow": true,
       "output_dir_template": "production/{video_id}/inbox"
     },
     "comfyui": {
@@ -79,18 +93,18 @@
     }
   },
   "job_ledger_schema_example": {
-    "job_id": "V01_unfold_fl2v",
+    "job_id": "PROBE_01_still_fidelity",
     "input_fingerprint_sha256": "<sha256_of_canonical_payload_and_ref_hashes>",
     "provider": "custom_rest_example",
-    "model": "kling_4_0",
-    "remote_task_id": "task_12345",
-    "status": "succeeded",
-    "attempts": 1,
+    "model": "default_model",
+    "remote_task_id": null,
+    "status": "pending",
+    "attempts": 0,
     "error_class": null,
-    "est_cost": 0.16,
-    "actual_cost": 0.16,
-    "elapsed_s": 84.2,
-    "output_path": "production/V01_product_demo_9x16/clips/V01_unfold_fl2v.mp4",
-    "output_sha256": "<sha256_of_downloaded_file>"
+    "est_cost": 0.08,
+    "actual_cost": null,
+    "elapsed_s": null,
+    "output_path": "production/V01_product_demo_9x16/clips/PROBE_01_still_fidelity.mp4",
+    "output_sha256": null
   }
 }
