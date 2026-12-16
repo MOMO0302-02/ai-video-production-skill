@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v1.7.0-blue" />
-  <img alt="Evals" src="https://img.shields.io/badge/evals-62%2F63%20(98.4%25)-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-121%20lines-informational" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v1.8.0-blue" />
+  <img alt="Evals" src="https://img.shields.io/badge/evals-62%2F63%20cumulative-brightgreen" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-117%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
@@ -19,7 +19,9 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production**. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-## Core Capabilities (v1.7.0)
+## Core Capabilities (v1.8.0)
+
+- **Dual-Model `GPT 6.3 Astra ⇄ Gemini` Cross-Reviewed Polish, Fast Track Switch, Hardened `postprod_kit.py` & Deterministic Builds (v1.8.0)**: Audited every character across all 19 distributable files (plus Round-2 cross-arbitration on Fast Track & the 6 new rules), streamlined [SKILL.md](skill/ai-video-production/SKILL.md) to `117` lines (`6,983` chars) with converged SSOT ownership (`ecom` for VTON, `api-adapters` for 5-class precedence & `submission_unknown`/`poll_paused`, `workflow-and-gates` as routing SSOT) and a **Fast Track (3-line market/compliance/budget header + 5 non-negotiable floors + full `probe`) vs Full Pipeline** 2-tier routing switch, hardened [postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) (strict JSON, valid renderer tokens, `Fraction` timeline math, 36f@24fps freeze streak, pre-resample native `sample_peak` + FIR flush, FFmpeg CLI frame-order PTS, 9:16 `>=720x1280` & `y_px` safe-zone bounds, `silent_pdp` 3:4 width scaling, terminal `still_card` static-exemption lock, `probe --help` fix, honest `layer1_coverage_complete: false`), unified [validate_skill.py](tools/validate_skill.py) on `analyze_assembly_spec()` with `--storyboard/--hero/--provider/--mode` + mandatory paid-approval flag checks + matched-template cross-checks + masked blocklists, verified **108/108** regression assertions in `--strict` mode + byte-identical deterministic `ZIP_DEFLATED` packaging in [build_release.py](tools/build_release.py) + exact `target_sha` checkout guard in [release.yml](.github/workflows/release.yml), added pre-production VO unit budgets, non-synonym 2-line subtitle rules, and corrected live upstream model/regulatory specifics (`Sora 2` `2026-09-24` retirement, `Runway` ratio/seed, `Kling 4.0` HDR/auth, `MiniMax H3`, `NB3`, `LTX-2`, `Wan 2.2`, JP stealth-marketing rules, UK Mothering Sunday calendar, safe-zone `x_center=470px`).
 
 - **C-Lite Zero-Dep Post-Production Kit, Schema 1.1 & 5D Regional Context (v1.7.0)**: Ships [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) (`env | plan | probe`, zero required third-party deps, dual `PyAV ⇄ FFmpeg` backends), upgrades both `storyboard` & `assembly_spec` to **Schema `1.1`** (master `24fps` CFR priority & 4-guard `Practical-RIFE` `[待3镜沙盒自测]` quarantine, shared `static_exempt_ranges` across L15 freeze & L16 `raw/active_dup_ratio` for `silent_pdp` end-cards preceded by `hard_cut_0f`, unambiguous output `dur_s` & single-sided `transition_in`, 2-pass `ebur128` LUFS mutually exclusive with RMS, capability-probed Windows-safe Latin/CJK `Pillow RGBA` vs Fail-Closed Chromium/Remotion Arabic/Thai `HTML/CSS Alpha` RTL/`<bdi>` ladder, and explicit rejection of `Pycaps`/`pyautoflip`/core `pyJianYingDraft`/UGC `Real-ESRGAN` bloat), and adds mandatory per-video **5D Market Context (`market_context`)** covering country×platform tone, hemisphere season inversion, idiomatic non-translationese copy, customs/taboos, and offline `PENDING_LIVE_TREND_CHECK` + 3-gate trend safety.
 
@@ -28,9 +30,10 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
 - **Product-First Viral Benchmark Workflow (v1.5.0)**: For product-centric videos, replaces cross-category reuse of legacy account clips with live cross-platform discovery across **TikTok, Instagram Reels, Douyin, and Xiaohongshu (plus YouTube Shorts)** using a two-tier match ladder (`exact_same_sku` > `same_category_mechanism`), tracked via `benchmark_template` in `storyboard.json` and `no_unauthorized_pixel_copy` localization checks (100% stripping source watermarks/foreign UI when adapting domestic templates overseas); persona-starter & brand-IP episodic series stay on their dedicated template track and graft single-item viral demo skeletons only during soft commerce episodes.
 
 - **100% Provider- & Stack-Agnostic + Live Model Radar**: Unified abstraction across aggregator APIs (KIE, fal.ai, Replicate, HeyGen), direct APIs (Google, OpenAI, Kling, MiniMax, Runway, ElevenLabs, Suno), MCP tool pools, local ComfyUI/Wan/LTX-2 stacks, custom REST endpoints, and **zero-API WebUI workflows** (Kling, Jimeng, Midjourney, CapCut Web via two-stage manual handoff). Automatically checks live vendor pricing/docs on model launches, parameter/billing changes, or same-price upgrades and proposes minimal patches at task completion.
-- **4 Production Formats × 5 High-Difficulty Verticals × Global Markets**:
-  - Covers **pure AIGC, live-action shooting, compliant remix/re-editing, and real+AI hybrid** pipelines;
-  - Specialized playbooks for **Apparel/VTON, Food, Beauty, Large Appliances, and Collectibles/Blind Boxes**;
+- **4 Production Formats × 6 High-Difficulty Verticals × Global Markets**:
+  - Covers **pure AIGC, live-action shooting, compliant remix/re-editing, and real+AI hybrid** pipelines (plus a small-gadget shortcut using real handheld action + AI multilingual voiceovers, and an optional 3–5 creator A/B/C workflow-validation protocol);
+  - Specialized playbooks for **Apparel/VTON (fit/fabric/sheer fidelity), Food, Beauty (4-surface ad/PDP compliance), Large Appliances, Collectibles/Blind Boxes, and POD Custom Gifts** (3 universal formats + mandatory Mockup/Preview & IP/likeness guards);
+  - 6s conversion front-loading rule (`0–3s` pain hook + `3–6s` contrast/result before `6s+` tutorials) and 48–72h organic `80/20` conversion-pool screening (sample-size gated);
   - Market-specific compliance & typography for **US/EU/ANZ** (TikTok/Meta/Amazon, FTC `#ad`), **China** (Douyin/Qianchuan, Xiaohongshu, Taobao/Tmall, Ad Law), **Southeast Asia** (TikTok Shop SEA/Shopee/Lazada 6-market scripts, Halal rules, regional plugs, COD safe zones), **Japan/Korea**, **MENA** (Arabic RTL shaping), and **LATAM** (pt-BR/ES);
   - **12 image/video model family field guides** + local open-source stack (`ComfyUI`, `Wan 2.2`, `LTX-2 8n+1`, `Faster-Whisper`, `Remotion`). Unverified items are strictly tagged for 3-shot sandbox testing.
 - **Battle-Tested Anti-Failure Craft**:
@@ -38,7 +41,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
   - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
 - **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
-- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `121` lines (`7,066` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `117` lines (`6,983` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
 
 ---
 
@@ -57,7 +60,7 @@ Layer 1 Probe + Layer 2 Blind QA ◀── Local Assembly (assembly_spec.json) �
 
 ## Empirical Benchmarks
 
-Evaluated against [evals/evals.json](evals/evals.json) across **7 real-world production scenarios and 63 hardened assertions** (`62/63 (98.4%)` with_skill vs `6/63 (9.5%)` baseline across Iterations 2–5):
+Evaluated against [evals/evals.json](evals/evals.json) across **7 real-world production scenarios and 63 hardened assertions** (`62/63 (98.4%)` cumulative with_skill vs `6/63 (9.5%)` baseline across Iterations 2–5; Iteration 6 retested Eval 7 cleanly; Fast Track is verified by unit/contract assertions in `test_postprod.py`):
 
 | Iteration | Scope | With Skill | Baseline (No Skill) | Uplift | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -65,7 +68,8 @@ Evaluated against [evals/evals.json](evals/evals.json) across **7 real-world pro
 | **Iteration 2** | Eval 1–3 hardened to 27 assertions + automated Python audit | `27/27 (100.0%)` | `3/27 (11.1%)` | `+88.9%` | [iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md) |
 | **Iteration 3** | Eval 4–5 (18 assertions: CN/SEA/global compliance, live-action remix, muted PDP video, Runway Gen-4.5 & LTX-2) | `18/18 (100.0%)` | `3/18 (16.7%)` | `+83.3%` | [iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md) |
 | **Iteration 4** | Eval 6 (9 assertions: batch benchmark screening, `L1/L2/L3` & `T1/T2/T3`, Wave 1–3 triage, `state_delta`, offline schema QA) | `9/9 (100.0%)` | `0/9 (0.0%)` | `+100.0%` | [iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md) |
-| **Iteration 5** | Eval 7 (9 assertions: C-Lite post-prod, Windows caption probe & Fail-Closed RTL, `24fps`/RIFE quarantine, `silent_pdp` exemption, LUFS, 5D market culture & offline trends) | `8/9 (88.9%, 0 audit errs)` | `0/9 (0.0%, 30 audit errs)` | `+88.9%` | [iteration-5/benchmark.md](evals/runs/iteration-5/benchmark.md) |
+| **Iteration 5** | Eval 7 (`v1.7.0`, `group/gpt` blind) | `8/9 (88.9%, 0 audit errs)` | `0/9 (0.0%, 30 audit errs)` | `+88.9%` | [iteration-5/benchmark.md](evals/runs/iteration-5/benchmark.md) |
+| **Iteration 6** | Eval 7 (`v1.8.0` clean blind, stricter `codex/gpt-6.3-astra`: eliminates `pt-BR` repetition & 259 WPM density, 0 audit errors) | `8/9 (88.9%, 0 audit errs)` | `0/9 (0.0%, 30 audit errs)` | `+88.9%` | [iteration-6/benchmark.md](evals/runs/iteration-6/benchmark.md) |
 
 ---
 
@@ -86,9 +90,9 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 
 ### Option 3: Validate, Test & Build Release Locally (Python 3.10+, zero required third-party deps)
 ```powershell
-python -X utf8 tools/validate_skill.py
-python -X utf8 tools/test_postprod.py
-python -X utf8 tools/build_release.py --version 1.7.0
+python -B -X utf8 tools/validate_skill.py
+python -B -X utf8 tools/test_postprod.py --strict
+python -B -X utf8 tools/build_release.py --version 1.8.0
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 
@@ -116,7 +120,7 @@ ai-video-production-skill/
 ├── AGENTS.md                          # Maintainer rules & single-source boundary
 ├── CHANGELOG.md                       # Release history
 ├── skill/ai-video-production/         # ← Pure, distributable skill source of truth (19 files)
-│   ├── SKILL.md                       # Master router (121 lines, progressive loading)
+│   ├── SKILL.md                       # Master router (117 lines, progressive loading)
 │   ├── references/                    # 10 on-demand domain & model manuals
 │   ├── assets/                        # 7 standard JSON & Markdown templates
 │   └── scripts/postprod_kit.py        # Zero-dep env/plan/probe deterministic CLI

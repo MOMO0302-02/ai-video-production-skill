@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version without v prefix (e.g. 1.7.0)'
+        description: 'Release version without v prefix (e.g. 1.8.0)'
         required: true
         type: string
       target_sha:
@@ -72,8 +72,7 @@ jobs:
           Path("/tmp/release_notes.md").write_text(notes + "\n", encoding="utf-8")
           PY
 
-      - name: Checkout target commit to package
-        if: steps.meta.outputs.target_sha != github.sha || github.event_name == 'workflow_dispatch'
+      - name: Checkout exact target commit to package
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.meta.outputs.target_sha }}
@@ -84,10 +83,15 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Validate and build release archives
+      - name: Verify target commit, validate, test, and build release archives
         run: |
-          python -X utf8 tools/validate_skill.py
-          python -X utf8 tools/build_release.py --version "${{ steps.meta.outputs.version }}"
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ steps.meta.outputs.target_sha }}"
+          python -B -X utf8 tools/validate_skill.py
+          if [ -f tools/test_postprod.py ]; then
+            python -B -X utf8 tools/test_postprod.py
+          fi
+          python -B -X utf8 tools/build_release.py --version "${{ steps.meta.outputs.version }}"
 
       - name: Ensure annotated tag points to target commit
         env:

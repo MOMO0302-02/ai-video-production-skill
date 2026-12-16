@@ -8,7 +8,9 @@
 
 ---
 
-## 核心特性（v1.7.0）
+## 核心特性（v1.8.0）
+
+- **GPT 6.3 Astra ⇄ Gemini 双模型两轮全仓逐字交叉审计与代码硬化（v1.8.0）**：全量 19 个分发文件及 Fast Track + 6 项新增规则均经双模型两轮盲审与双向交叉仲裁精修，[SKILL.md](skill/ai-video-production/SKILL.md) 收敛至 **`117` 行（`6,983` chars）**并确立 [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) 为 **Fast Track（快车道｜顶部 3 行市场/合规/预算简报 + 5 条硬底线 + 全片 `probe` 与人工补检，急单不豁免付费审批与安全区）vs Full Pipeline** 唯一分流真源，同时明确 SSOT 边界（VTON 归入电商垂类手册、5 类错误优先序与 9 态归一化归入 API 适配手册、`LESSONS_DB` Schema 与四处同源 `delivery_meta` 归入模式契约手册）；[postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 与 [validate_skill.py](tools/validate_skill.py) 实现单源 `analyze_assembly_spec()` 校验、严格 JSON、PyAV 原始布局 `sample_peak` + FIR 静音冲洗、36 帧@24fps 冻结精度、9:16 最低 `720×1280` 与 `y_px` 安全区检查、`silent_pdp` 3:4 宽度公式、末段 `still_card` 静态豁免防绕过锁、强制付费审批开关校验、`probe --help` 修复及四模板一致性核对；[build_release.py](tools/build_release.py) 与 [release.yml](.github/workflows/release.yml) 实现字节确定性打包及 `target_sha` 防错检出，[test_postprod.py](tools/test_postprod.py) 扩充至 **108 项**严格测试全过；补充产前 VO 字数预算、双行字幕信息增量规则，并全面校准上游模型（标注 Sora 2 `2026-09-24` 下线、Runway/Kling/MiniMax H3/NB3/LTX-2/Wan 2.2）及法规历法光学细节（日本隐性广告、巴西分期、英国母亲节大斋期第 4 主日、安全区中心 `x=470px`）。
 
 - **C-Lite 0 依赖后期探针、`Schema 1.1` 与目标市场 5 维文化热点协议（v1.7.0）**：新增零第三方必装依赖的单文件 CLI [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py)（`env | plan | probe`，支持 `PyAV ⇄ FFmpeg` 双后端）；`storyboard` 与 `assembly_spec` 同步升 **Schema `1.1`**（确立 `24fps` 原生 CFR 优先与 `Practical-RIFE` `[待3镜沙盒自测]` 四重隔离、`hard_cut_0f` 前置静音尾卡与 L15/L16 共用 `static_exempt_ranges`、`dur_s` 输出时长与单侧 `transition_in`、两遍 `ebur128` LUFS 互斥 RMS、Windows 探针分流 `Pillow RGBA` 与 Fail-Closed 阿泰 `HTML/CSS Alpha` RTL/`<bdi>`、并明确淘汰 `Pycaps`/`pyautoflip`/`pyJianYingDraft` 核心/UGC 超分等膨胀库）；新增每片必检 `market_context`（国家×平台调性、南北半球季节反转、去翻译腔口语短句、手势礼赠习俗及 `PENDING_LIVE_TREND_CHECK` 离线防脑补 + 3 闸门）。
 
@@ -22,9 +24,9 @@
   - 扁平星型母图锚定（防多跳色温漂移）、防否定句字面泄露、正版包装 2× 验字防白牌、单 SKU 纯净裁图防克隆、平铺↔对镜镜像手性与纯配乐闭口防对口型；
   - 6 大机械物理 FL2V 双帧锁 + 5–8cm 起手对准 + Gate 1 机械 6 项表 + 3 抽/2 连败止损；
   - 局部返修“全片横向 4 项扫表” + 确定性 Layer 1 技术探针 + 无剧透 Layer 2 盲审。
-- **全品类、全制作形态与全球全市场覆盖（v1.2–v1.4）**：
-  - 统一覆盖 **纯 AIGC、真人实拍、合规二创/混剪重构、实拍 + AI 混合流** 四大电商视频形态；
-  - 5 大高难垂直品类专项（服饰 VTON、食品食欲感暖光例外、美妆试色与审核红线、家居大件尺度防微缩、**手办/潮玩/盲盒强 IP 路由与拆盒隔离**）；
+- **全品类、全制作形态与全球全市场覆盖（v1.2–v1.8）**：
+  - 统一覆盖 **纯 AIGC、真人实拍、合规二创/混剪重构、实拍 + AI 混合流** 四大电商视频形态（含轻小百货真手实拍 + AI 多语原生配音捷径、转化片前 6 秒结构硬规、48–72h 自然流 80/20 筛片与可选 3–5 人 A/B/C 配对验证协议）；
+  - 6 大高难垂直品类专项（服饰 VTON 版型面料防美化、食品食欲感暖光例外、美妆试色与四端联动审核红线、家居大件尺度防微缩、**手办/潮玩/盲盒** 与 **POD 按需定制三类结构/预览明示/侵权防线**）；
   - 客单价分层脚本、商详 1:1 & 3:4 **静音主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵；
   - **全球所有主流市场本地化规范**：中国大陆（抖音/千川、小红书、淘宝/天猫、视频号、《广告法》）、欧美澳新（TikTok/Meta/Amazon、FTC/`#ad`）、东南亚（TikTok Shop SEA/Shopee/Lazada 六国字形、Halal 红线、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化红线）及拉美（pt-BR/拉美西语）；
   - **12 大图像/视频模型家族避坑**（含 NB3 同价汰旧、FLUX 3 Klein、Kling 4.0 Flash 无尾帧红线、Runway Gen-4/4.5、HappyWan 2s 短镜/`edit`、PixVerse v6 / Vidu Q4 / Wan 3.0）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / Remotion），未实测项严守 `[待3镜沙盒自测]` 标注。
@@ -41,13 +43,13 @@ ai-video-production-skill/
 ├── AGENTS.md                          # 新开对话接棒总规与维护红线
 ├── CHANGELOG.md                       # 版本演进日志
 ├── skill/ai-video-production/         # ← 唯一纯净可分发真源
-│   ├── SKILL.md                       # 精简总控入口（121 行，按需加载导航）
+│   ├── SKILL.md                       # 精简总控入口（117 行，按需加载导航）
 │   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
 │   ├── assets/                        # 7 份标准 JSON / Markdown 模板
 │   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe 后期确定性 CLI
 ├── evals/                             # 回归测试集与历次对照评估基准
 │   ├── evals.json                     # 7 场景 63 项加严回归断言
-│   └── runs/                          # iteration-1 ~ 5 基准与审阅页
+│   └── runs/                          # iteration-1 ~ 6 基准与审阅页
 ├── tools/
 │   ├── validate_skill.py              # 零第三方依赖全自动校验器
 │   ├── test_postprod.py               # 零二进制自合成媒体回归测试
@@ -66,8 +68,8 @@ python -X utf8 tools/validate_skill.py
 
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
-python -X utf8 tools/test_postprod.py
-python -X utf8 tools/build_release.py --version 1.7.0
+python -B -X utf8 tools/test_postprod.py --strict
+python -B -X utf8 tools/build_release.py --version 1.8.0
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；
@@ -82,7 +84,8 @@ python -X utf8 tools/build_release.py --version 1.7.0
 - **Iteration 2（Eval 1–3 加严至 27 项断言）**：带 Skill `27/27 (100.0%)` vs 无 Skill 基线 `3/27 (11.1%)`（`+88.9%`），6 项针对性打磨全部经 Python 自动化核验 0 违规通过。详见 [evals/runs/iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md)；
 - **Iteration 3（Eval 4–5 新增 18 项专项断言）**：带 Skill `18/18 (100.0%)` vs 无 Skill 基线 `3/18 (16.7%)`（`+83.3%`），覆盖国内电商垂类、实拍混剪、静音商详、三语出海、Runway Gen-4.5 与 LTX-2。详见 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)；
 - **Iteration 4（Eval 6 新增 9 项综合大批量断言）**：经 `codex exec -m group/gpt` 匿名盲评与 Python 审计实测，带 Skill `9/9 (100.0%, 0 findings)` vs 无 Skill 基线 `0/9 (0.0%, 8 findings)`（`+100.0%`），覆盖爆款筛查与跨市场本地化、L1/L2/L3 与 T1/T2/T3 合规、关键路径并发与 `480p` 无文字边界、Wave 1–3 分级修复、`state_delta` 守恒及离线异构 `--output-schema` 批量质检。详见 [evals/runs/iteration-4/benchmark.md](evals/runs/iteration-4/benchmark.md)；
-- **Iteration 5（Eval 7 新增 9 项后期工程与 5 维文化热点断言）**：经 `codex exec -m group/gpt` 匿名盲评与确定性审计实测，带 Skill（R8）达 **`8/9 (88.9%, 0 契约错误, 0 违禁词)`** vs 无 Skill 基线 **`0/9 (0.0%, 30 契约错误, 1 违禁词)`**（`+88.9%`），覆盖 Windows 字幕探针与 Fail-Closed 阿语 RTL、`24fps`/RIFE 隔离、`silent_pdp` 共用豁免、EBU R128 LUFS、巴西 12 月南半球盛夏、阿语/巴葡去直译与 `PENDING_LIVE_TREND_CHECK` 三闸门（唯一扣分为巴葡同义重复字幕与 VO 偏密）。详见 [evals/runs/iteration-5/benchmark.md](evals/runs/iteration-5/benchmark.md)。
+- **Iteration 5（Eval 7 `v1.7.0`，`group/gpt` 盲评）**：带 Skill（R8）达 **`8/9 (88.9%, 0 契约错误, 0 违禁词)`** vs 无 Skill 基线 **`0/9 (0.0%, 30 契约错误, 1 违禁词)`**（`+88.9%`）。详见 [evals/runs/iteration-5/benchmark.md](evals/runs/iteration-5/benchmark.md)；
+- **Iteration 6（Eval 7 `v1.8.0` 零提示复测，升级至更严 `codex/gpt-6.3-astra` 盲评）**：带 Skill（R3）实测 **`8/9 (88.9%, 0 契约错误, 0 警告, 0 违禁词)`**，彻底消除上版 `pt-BR` 同义重复字幕与 259 WPM 超密缺陷并一次通过内存静卡模拟，仅剩 1 处严格巴葡母语表达细节扣分。详见 [evals/runs/iteration-6/benchmark.md](evals/runs/iteration-6/benchmark.md)。
 
 ---
 

@@ -1,0 +1,77 @@
+{
+  "metadata": {
+    "skill_name": "ai-video-production",
+    "skill_path": "skill/ai-video-production",
+    "skill_version": "1.8.0",
+    "executor_model": "Antigravity (isolated self subagent, zero-hint blind run R3)",
+    "grader_model": "codex exec -m codex/gpt-6.3-astra (blind)",
+    "timestamp": "2026-12-16T03:29:05Z",
+    "evals_run": [
+      "postprod-editing-culture-and-multilang-gates"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": 7,
+      "configuration": "with_skill",
+      "run_number": 3,
+      "blind_label": "v1.8.0_clean_blind_r3",
+      "result": {
+        "pass_rate": 0.8889,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "audit_errors": 0,
+        "audit_warnings": 0,
+        "banned_stem_hits": 0
+      },
+      "assertions": {
+        "A1": {
+          "result": "PASS",
+          "evidence": "production_strategy_report.md:30-38 enforces 24fps CFR priority, ~20% duplication hazard, non-downscalable 30/60fps live-action exception, and RIFE 4-guard isolation + <=1.12x + [待3镜沙盒自测]; storyboard/3 assembly_specs lock 24fps CFR."
+        },
+        "A2": {
+          "result": "PASS",
+          "evidence": "production_strategy_report.md:8-18,71,74 records live postprod_kit.py env output (raqm=false, ass=false, playwright=false, node=true), Remotion RTL + <bdi> isolation + Fail-Closed manual_cue_only, pt-BR/zh-CN Pillow RGBA, and apply_before_overlays=true across all 3 specs."
+        },
+        "A3": {
+          "result": "PASS",
+          "evidence": "assembly_spec_pdp.json sets 1080x1080, silent_pdp, 2.5s static tail card at [7.5, 10.0] preceded by hard_cut_0f and shared static_exempt_ranges; independent PyAV probe simulation confirmed raw_dup_ratio=24.6862% -> active_dup_ratio=0% PASS with exemption vs FAIL without."
+        },
+        "A4": {
+          "result": "PASS",
+          "evidence": "assembly_spec_sa/br configure ebur128_2pass, 48000Hz, -16.0 LUFS, -2.0 dBTP, with zero target_rms_dbfs; report documents ~5 dB RMS-vs-LUFS offset and forbids double normalization."
+        },
+        "A5": {
+          "result": "PASS",
+          "evidence": "production_strategy_report.md:20-24 rejects Pycaps, pyautoflip, pyJianYingDraft, and Real-ESRGAN with concrete engineering rationales and consistently attaches [待3镜沙盒自测] to Remotion and Practical-RIFE."
+        },
+        "A6": {
+          "result": "PASS",
+          "evidence": "storyboard.json and report cover MENA gifting, modest attire, right-hand presentation, shoe-sole/alcohol/pork taboos, USB-C plug-mismatch avoidance, Brazil December summer (zero winter tropes), and Pix/parcelamento isolated to post-prod CTA overlays."
+        },
+        "A7": {
+          "result": "FAIL",
+          "evidence": "Prior v1.7.0 R8 pt-BR synonym-padding and 259 WPM density defects are eliminated, ar-SA passes cleanly, and Taobao zh-CN max line length is <=8 Hanzi; remaining strict native nuance deduction by codex/gpt-6.3-astra on pt-BR phrasing ('Refresque no caminho' missing reflexive 'Refresque-se' & 'Vai no pescoço ou firme na mesa' slightly stiff)."
+        },
+        "A8": {
+          "result": "PASS",
+          "evidence": "storyboard.json keeps PENDING_LIVE_CALENDAR_CHECK, PENDING_LIVE_TREND_CHECK, and evergreen_core; report documents <=2s physical bridge, 3 untouchables, and temporal isolation to assembly_spec."
+        },
+        "A9": {
+          "result": "PASS",
+          "evidence": "All 4 Schema 1.1 JSONs pass validate_skill.py (0 errors) and postprod_kit.py plan (3/3 valid, 0 warnings); 12 segments, 13 overlays, 10 prompts (0 banned stems), and all pre-execution booleans remain PENDING/false."
+        }
+      }
+    }
+  ],
+  "reference_baseline": {
+    "source": "evals/runs/iteration-5/benchmark.json (without_skill Run 2)",
+    "pass_rate": 0.0,
+    "passed": 0,
+    "failed": 9,
+    "audit_errors": 30,
+    "banned_stem_hits": 1
+  }
+}
