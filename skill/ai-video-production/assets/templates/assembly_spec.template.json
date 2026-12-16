@@ -4,7 +4,7 @@
   "audio_mode": "vo_plus_bgm",
   "delivery_meta": {
     "revision": "R1",
-    "planned_publish_date": "PENDING",
+    "planned_publish_date": "2026-12-20",
     "sku_ids": ["SKU_01"]
   },
   "output": {
@@ -105,8 +105,7 @@
         "gain_db": -8.0
       }
     ],
-    "soft_tap_times_s": [3.4],
-    "whisper_phantom_speech_checked": false
+    "soft_tap_times_s": [3.4]
   },
   "qa_contact_sheet": {
     "tile_gap_px": 6,

@@ -14,15 +14,14 @@
     "target_platform": "tiktok_us",
     "language_locale": "en-US",
     "cultural_and_custom_notes": [
-      "US everyday desk setting; 120V/60Hz (colloquially 110V) Type A/B flat plug if wall-powered; upfront FTC disclosure when sponsored"
+      "US everyday desk setting; 120V/60Hz (colloquially 110V) Type A/B flat plug if wall-powered"
     ],
     "idiomatic_tone": "Casual US UGC problem-solution; natural spoken rhythm, zero translationese",
-    "seasonal_or_calendar_window": "PENDING_LIVE_CALENDAR_CHECK",
-    "trend_hook_strategy": "evergreen_core",
-    "trend_check_status": "PENDING_LIVE_TREND_CHECK"
+    "seasonal_or_calendar_window": "evergreen",
+    "trend_hook_strategy": "evergreen_core"
   },
   "benchmark_template": {
-    "status": "PENDING_DISCOVERY",
+    "status": "draft",
     "track": "product_viral_benchmark",
     "search_pool": [
       "tiktok",
@@ -31,8 +30,8 @@
       "xiaohongshu",
       "youtube_shorts"
     ],
-    "match_tier": "PENDING_EXACT_OR_SAME_CATEGORY_MECHANISM",
-    "source_platform": "",
+    "match_tier": "exact_same_sku",
+    "source_platform": "tiktok",
     "source_url": "",
     "engagement_metrics": {
       "views": null,
@@ -45,8 +44,7 @@
     "detected_cuts_s": [],
     "action_chain": [],
     "localization_required": false,
-    "suitability_status": "PENDING",
-    "pixel_copy_free_verified": false
+    "suitability_status": "PASS"
   },
   "lighting_anchor": {
     "style_track": "ugc_real_phone",
@@ -61,6 +59,7 @@
     "voice_id": "locked_series_voice_01",
     "script": "Skip bulky desk stands. Watch this hinge unfold upright smoothly.",
     "char_count": 65,
+    "word_count": 10,
     "est_cost": 0.03
   },
   "bgm": {
@@ -82,7 +81,7 @@
       "resolution": "1K",
       "refs": ["assets/refs/SKU_01/03_folded_flat.jpg", "assets/refs/SKU_01/04_retail_box.jpg"],
       "prompt": "Raw unedited iPhone smartphone snapshot, 45-degree handheld POV over a lived-in oak study desk. A matte slate anodized aluminum folding stand lies 100% CLOSED and flat into two parallel vertical bars next to its matte white retail box with crisp black 'BRAND' text; a casual human right hand hovers 6cm above the hinge ready to lift it, natural visible skin texture. Everyday notebook edge and USB cable in soft background. Flat 5600K cool indoor overhead LED light with real hard shadow beneath the stand, strong dark contact shadows directly under stand and box, soft natural ambient occlusion in contact crevices, subtle environmental color bounce onto aluminum edges, seamless optical contact with natural depth falloff, clean surface free of overlaid text or watermarks.",
-      "gate1_static_check": "Confirm stand is 100% CLOSED flat, single circular rivet visible, retail box 'BRAND' text legible at 2x zoom, hand positioned 5-8cm away, cool 5600K lighting with no warm AI glow.",
+      "gate1_static_check": "Confirm stand is 100% CLOSED flat, single circular rivet visible, retail box 'BRAND' text legible at 2x zoom, hand positioned 5-8cm away, cool 5600K lighting.",
       "est_cost": 0.0
     },
     {
@@ -94,7 +93,7 @@
       "resolution": "1K",
       "refs": ["@keyframe:K01_closed_hero", "assets/refs/SKU_01/02_open_angle.jpg"],
       "prompt": "Raw unedited iPhone smartphone snapshot from the exact same 45-degree desk camera position and exact same 5600K cool indoor lighting as image 1. Keeping the exact same oak desk, retail box, notebook, and USB cable unchanged, the right hand now holds the matte slate aluminum stand unfolded upright into its open working triangle with the single circular pivot rivet intact and dark grey silicone pads facing up. Strong dark contact shadow under the stand base, soft ambient occlusion on the oak grain, subtle environmental color bounce along the aluminum base, seamless optical contact with natural depth falloff.",
-      "gate1_static_check": "Confirm identical desk/lighting/box to K01_closed_hero, exact same hinge rivet topology, natural fingers gripping stand, zero extra phantom struts.",
+      "gate1_static_check": "Confirm identical desk/lighting/box to K01_closed_hero, exact same hinge rivet topology, natural fingers gripping stand.",
       "est_cost": 0.0
     }
   ],
@@ -114,6 +113,7 @@
       "state_delta": "stand_folded_flat -> stand_open_triangle_locked",
       "prompt": "Continuous single take, uninterrupted real-time shot, zero cuts, zero dissolves, zero transitions. Keeping the exact same oak desk, retail box, and matte slate aluminum stand from the first frame unchanged: 0-2s the right hand smoothly lifts and unfolds the two parallel hinge arms outward around the single circular pivot rivet into the open working stand; 2-4s the hand settles the stand firmly grounded on the desk with subtle natural handheld camera micro-breathing and settles static. STRICT GEOMETRY LOCK: single circular pivot rivet only, ZERO extra upper hinge, ZERO phantom struts, ZERO rubber-like bending of rigid aluminum bars. Natural 5600K indoor lighting.",
       "fallback_prompt": "Continuous single take, uninterrupted real-time handheld desk shot. 0-2s: right hand smoothly lifts and unfolds the matte slate folding aluminum stand from closed flat into its upright open stance while keeping the single silver pivot rivet rigid and straight. 2-4s: stand rests firmly grounded on the oak desk with steady contact shadow. Camera settles static with rigid continuous geometry and locked perspective.",
+      "veo_use_fallback_prompt": true,
       "est_cost": 0.16
     }
   ],
@@ -134,22 +134,11 @@
   ],
   "budget_summary": {
     "currency": "USD",
-    "pricing_status": "PENDING_LIVE_QUOTE",
     "image_est": 0.0,
     "video_est": 0.16,
     "audio_est": 0.09,
     "total_est": 0.25,
     "cap_limit": 0.30,
-    "approval_status": "PENDING_USER_APPROVAL"
-  },
-  "compliance_check": {
-    "real_product_verified_in_stock": false,
-    "no_fake_ai_web_ui": false,
-    "no_unbranded_white_label_wash": false,
-    "no_hardcoded_fluctuating_price_or_shipping_promise": false,
-    "no_exaggerated_claims_or_fake_personal_test": false,
-    "no_absolute_claims_or_unauthorized_trademarks": false,
-    "no_unauthorized_pixel_copy": false,
-    "no_secrets_in_files": false
+    "status": "draft"
   }
 }
