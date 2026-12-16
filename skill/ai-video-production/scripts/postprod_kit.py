@@ -453,7 +453,7 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                     errors.append(f"Duplicate segments seg_id '{sid}'.")
                 seen_seg_ids.add(sid)
 
-            if "path" in seg and not _is_safe_relative_path(seg.get("path")):
+            if not _is_safe_relative_path(seg.get("path")):
                 errors.append(f"segments[{idx}] ({sid}).path must be a non-empty relative path without '..' or drive letters.")
 
             in_s = seg.get("in_s")
@@ -649,6 +649,19 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                             errors.append(
                                 f"overlay '{oid}' 9:16 y_px ({yp!r}) violates vertical safe zone [{y_min_916}, {y_max_916}]."
                             )
+                        else:
+                            fsize = ov.get("font_size_px")
+                            est_fsize = float(fsize) if _is_num(fsize) and float(fsize) > 0 else (
+                                64.0 if ov.get("style") in ("bold_callout_badge", "dual_layer_cta_card") else 0.0
+                            )
+                            if est_fsize > 0:
+                                txt_val = str(ov.get("text") or "")
+                                est_lines = 2 if ov.get("style") == "dual_layer_cta_card" else min(2, max(1, txt_val.count("\n") + 1))
+                                est_bottom = float(yp) + est_fsize * 1.2 * est_lines
+                                if est_bottom > y_max_916 + 1e-6:
+                                    errors.append(
+                                        f"overlay '{oid}' 9:16 bottom ({est_bottom:.1f}px) overflows vertical safe zone ceiling {y_max_916}px."
+                                    )
 
                 mw = ov.get("max_width_px")
                 if mw is not None:
@@ -684,11 +697,8 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
         errors.append("audio_mix must be an object.")
     else:
         wchk = am.get("whisper_phantom_speech_checked")
-        if allow_post_exec:
-            if not isinstance(wchk, bool):
-                errors.append("audio_mix.whisper_phantom_speech_checked must be a boolean.")
-        elif wchk is not False:
-            errors.append("audio_mix.whisper_phantom_speech_checked must strictly be boolean false pre-execution.")
+        if wchk is not None and not isinstance(wchk, bool):
+            errors.append("audio_mix.whisper_phantom_speech_checked must be a boolean when provided.")
 
         lm = am.get("loudness_mode")
         if lm is not None and (not isinstance(lm, str) or lm not in VALID_LOUDNESS_MODES):
@@ -716,6 +726,12 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
             tp = am.get("true_peak_ceiling_dbtp")
             if not _is_num(tp) or float(tp) > -2.0:
                 errors.append(f"audio_mix.true_peak_ceiling_dbtp must be <= -2.0, got {tp!r}.")
+            if "room_tone_dbfs" in am and am.get("room_tone_dbfs") is not None:
+                rt = am.get("room_tone_dbfs")
+                if not _is_num(rt) or not (-62.0 <= float(rt) <= -40.0):
+                    errors.append(f"audio_mix.room_tone_dbfs must be within [-62.0, -40.0] dBFS, got {rt!r}.")
+                elif not (-56.0 <= float(rt) <= -48.0):
+                    warnings.append(f"audio_mix.room_tone_dbfs ({rt} dBFS) is outside recommended [-56.0, -48.0] dBFS window.")
 
         fi_list = am.get("foley_inserts")
         if fi_list is not None:
@@ -877,6 +893,9 @@ class _FrameDiffAccumulator:
         self.raw_freeze_max = 0.0
         self.active_freeze_cur = 0.0
         self.active_freeze_max = 0.0
+        self.vfr_tol = max(0.004, 0.15 * self.nominal_dt)
+        self.vfr_irregular_pairs = 0
+        self.max_dt_dev_s = 0.0
 
     def push_frame(self, raw_t: float, luma_mean: float, mad4: float | None, mad8: float | None) -> None:
         if self.base_t is None:
@@ -894,6 +913,12 @@ class _FrameDiffAccumulator:
             if raw_dt <= 0:
                 self.non_monotonic_pts = True
             dt = max(1e-4, raw_dt) if raw_dt > 0 else self.nominal_dt
+            if raw_dt > 0:
+                dt_dev = abs(raw_dt - self.nominal_dt)
+                if dt_dev > self.max_dt_dev_s:
+                    self.max_dt_dev_s = dt_dev
+                if dt_dev > self.vfr_tol:
+                    self.vfr_irregular_pairs += 1
             t_mid = 0.5 * (t_s + self.prev_t)
             exempt = _is_exempt_time(t_mid, self.exempt_ranges)
 
@@ -930,6 +955,11 @@ class _FrameDiffAccumulator:
     def summary(self) -> dict[str, Any]:
         frame_count = len(self.frame_times)
         duration_s = round((self.frame_times[-1] + self.prev_dt) if self.frame_times else 0.0, 4)
+        vfr_ratio = (self.vfr_irregular_pairs / self.total_pairs) if self.total_pairs else 0.0
+        vfr_detected = bool(
+            self.total_pairs >= 4
+            and (vfr_ratio > 0.10 or self.max_dt_dev_s > max(0.015, 0.35 * self.nominal_dt))
+        )
         return {
             "frame_count": frame_count,
             "duration_s": duration_s,
@@ -942,7 +972,28 @@ class _FrameDiffAccumulator:
             "raw_freeze_max": round(self.raw_freeze_max, 4),
             "active_freeze_max": round(self.active_freeze_max, 4),
             "non_monotonic_pts": self.non_monotonic_pts,
+            "vfr_detected": vfr_detected,
+            "vfr_irregular_ratio": round(vfr_ratio, 6),
+            "max_dt_dev_ms": round(self.max_dt_dev_s * 1000.0, 3),
         }
+
+
+def _norm_color_tag(val: object) -> str:
+    if val is None:
+        return ""
+    name = getattr(val, "name", None)
+    s = str(name if name is not None else val).strip().lower()
+    if not s or s in ("none", "unknown", "unspecified", "reserved", "2"):
+        return ""
+    if s in ("1", "bt709", "itu709"):
+        return "bt709"
+    if s in ("9", "bt2020", "bt2020_ncl", "bt2020nc", "bt2020_cl", "bt2020c"):
+        return "bt2020nc"
+    if s in ("16", "smpte2084", "smpte_st_2084"):
+        return "smpte2084"
+    if s in ("18", "arib-std-b67", "arib_std_b67"):
+        return "arib-std-b67"
+    return s
 
 
 def _probe_with_pyav(
@@ -953,6 +1004,7 @@ def _probe_with_pyav(
     black_profile: str,
     spec_obj: dict[str, Any] | None = None,
     planned_spec: dict[str, Any] | None = None,
+    color_info: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     import av  # type: ignore
 
@@ -981,6 +1033,12 @@ def _probe_with_pyav(
         fps = float(rate) if (rate and float(rate) > 0) else 0.0
         pix_fmt = str(vs.pix_fmt or "")
         time_base = float(vs.time_base) if vs.time_base else (1.0 / fps if fps > 0 else 1.0 / 24.0)
+        ccx = getattr(vs, "codec_context", None)
+        color_info = {
+            "color_space": _norm_color_tag(getattr(ccx, "colorspace", None) if ccx else None),
+            "color_trc": _norm_color_tag(getattr(ccx, "color_trc", None) if ccx else None),
+            "color_primaries": _norm_color_tag(getattr(ccx, "color_primaries", None) if ccx else None),
+        }
 
         w4, h4 = max(16, width // 4), max(16, height // 4)
         w8, h8 = max(8, width // 8), max(8, height // 8)
@@ -1110,7 +1168,10 @@ def _probe_with_pyav(
                             scale = 32768.0 if aframe.format.name.startswith("s16") else (
                                 2147483648.0 if aframe.format.name.startswith("s32") else 1.0
                             )
-                            sample_peak = max(sample_peak, float(np_mod.max(np_mod.abs(arr_nat))) / scale)
+                            sample_peak = max(
+                                sample_peak,
+                                float(np_mod.max(np_mod.abs(arr_nat.astype(np_mod.float64)))) / scale,
+                            )
                     else:
                         sample_peak = max(sample_peak, _sample_peak_from_pyav_frame(aframe))
                 else:
@@ -1186,6 +1247,7 @@ def _probe_with_pyav(
         black_profile=black_profile,
         spec_obj=spec_obj,
         planned_spec=planned_spec,
+        color_info=color_info,
     )
 
 
@@ -1209,6 +1271,7 @@ def _probe_with_ffmpeg_cli(
     black_profile: str,
     spec_obj: dict[str, Any] | None = None,
     planned_spec: dict[str, Any] | None = None,
+    color_info: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     fp_res = subprocess.run(
         [ffprobe_bin, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(media_path)],
@@ -1236,6 +1299,11 @@ def _probe_with_ffmpeg_cli(
     width = int(vs.get("width", 0) or 0)
     height = int(vs.get("height", 0) or 0)
     pix_fmt = str(vs.get("pix_fmt", ""))
+    color_info = {
+        "color_space": _norm_color_tag(vs.get("color_space")),
+        "color_trc": _norm_color_tag(vs.get("color_transfer")),
+        "color_primaries": _norm_color_tag(vs.get("color_primaries")),
+    }
     fps = _parse_fps_candidates(vs.get("avg_frame_rate"), vs.get("r_frame_rate")) or 0.0
     duration_meta = _safe_float(meta.get("format", {}).get("duration") or vs.get("duration")) or 0.0
 
@@ -1467,6 +1535,7 @@ def _probe_with_ffmpeg_cli(
         black_profile=black_profile,
         spec_obj=spec_obj,
         planned_spec=planned_spec,
+        color_info=color_info,
     )
     if extra_fails:
         res["hard_fails"].extend(extra_fails)
@@ -1490,6 +1559,7 @@ def _evaluate_probe_metrics(
     black_profile: str,
     spec_obj: dict[str, Any] | None = None,
     planned_spec: dict[str, Any] | None = None,
+    color_info: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     hard_fails: list[str] = []
     warnings: list[str] = []
@@ -1515,6 +1585,11 @@ def _evaluate_probe_metrics(
         hard_fails.append("Video frame PTS timestamps incomplete/missing; monotonic PTS check could not complete.")
     if stats.get("non_monotonic_pts"):
         hard_fails.append("Non-monotonic video PTS detected.")
+    if stats.get("vfr_detected"):
+        hard_fails.append(
+            f"Variable frame rate (VFR) jitter detected (irregular_ratio={stats.get('vfr_irregular_ratio', 0):.2%}, "
+            f"max_dt_dev_ms={stats.get('max_dt_dev_ms', 0):.2f}ms)."
+        )
     if total_pairs > 0 and active_pairs == 0:
         hard_fails.append("INSUFFICIENT_ACTIVE_FRAMES: 0 unexempted frame pairs remain (full-clip exemption invalid).")
     elif spec_obj is None and exempt_ranges:
@@ -1586,7 +1661,31 @@ def _evaluate_probe_metrics(
         "black_frames",
         "active_freeze",
         "active_dup_ratio",
+        "cfr_timing",
     ]
+    checks_missing = [
+        "rotation_sar",
+        "ransac_pseudo_static",
+        "cut_flash_jump",
+        "whisper_phantom_speech",
+        "audio_sine_hum_spectrum",
+        "subject_framing_margin",
+    ]
+    ci = color_info or {}
+    c_space = ci.get("color_space", "")
+    c_trc = ci.get("color_trc", "")
+    c_prim = ci.get("color_primaries", "")
+    is_hdr_stream = c_trc in ("smpte2084", "arib-std-b67") or c_prim.startswith("bt2020") or c_space.startswith("bt2020")
+    spec_cs = str((spec_obj.get("output") or {}).get("color_space") or "").strip().lower() if isinstance(spec_obj, dict) else ""
+    if is_hdr_stream:
+        checks_run.append("color_space_sdr")
+        hard_fails.append(f"HDR/wide-gamut stream detected (space={c_space or 'unset'}, trc={c_trc or 'unset'}, primaries={c_prim or 'unset'}); expected BT.709 SDR.")
+    elif c_space or c_trc or c_prim:
+        checks_run.append("color_space_sdr")
+        if spec_cs and c_space and c_space != spec_cs:
+            warnings.append(f"Output color_space '{c_space}' != spec output.color_space '{spec_cs}'.")
+    else:
+        checks_missing.append("color_space_sdr")
     if not silent_pdp:
         checks_run.extend(["audio_sample_peak", "audio_true_peak_dbtp", "audio_integrated_lufs"])
 
@@ -1619,19 +1718,15 @@ def _evaluate_probe_metrics(
         "pass": passed,
         "layer1_coverage_complete": False,
         "checks_run": checks_run,
-        "checks_missing": [
-            "rotation_sar",
-            "ransac_pseudo_static",
-            "cut_flash_jump",
-            "whisper_phantom_speech",
-            "audio_sine_hum_spectrum",
-            "subject_framing_margin",
-        ],
+        "checks_missing": checks_missing,
         "video": {
             "width": width,
             "height": height,
             "fps": fps,
             "pix_fmt": pix_fmt,
+            "color_space": c_space,
+            "color_trc": c_trc,
+            "color_primaries": c_prim,
             "frame_count": frame_count,
             "duration_s": duration_s,
             "black_frames_hard_s": black_hard,
@@ -1640,6 +1735,9 @@ def _evaluate_probe_metrics(
             "active_dup_ratio": active_dup_ratio,
             "raw_max_freeze_s": raw_freeze_max,
             "active_max_freeze_s": active_freeze_max,
+            "vfr_detected": bool(stats.get("vfr_detected", False)),
+            "vfr_irregular_ratio": stats.get("vfr_irregular_ratio", 0.0),
+            "max_dt_dev_ms": stats.get("max_dt_dev_ms", 0.0),
             "exempt_ranges_s": [list(r) for r in exempt_ranges],
         },
         "audio": audio_info,
@@ -1701,7 +1799,21 @@ def cmd_probe(args: argparse.Namespace) -> int:
                 print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": ["Spec root must be JSON object."]}))
                 return 2
             planned_spec = analyze_assembly_spec(spec_obj, allow_post_exec=True)
-            if spec_obj.get("audio_mode") == "silent_pdp":
+            spec_audio_mode = spec_obj.get("audio_mode")
+            if args.silent_pdp and spec_audio_mode != "silent_pdp":
+                print(
+                    _dump_json(
+                        {
+                            "status": "FAIL",
+                            "pass": False,
+                            "hard_fails": [
+                                f"Conflicting --silent-pdp flag with --spec audio_mode={spec_audio_mode!r}."
+                            ],
+                        }
+                    )
+                )
+                return 2
+            if spec_audio_mode == "silent_pdp":
                 silent_pdp = True
             for ex in spec_obj.get("static_exempt_ranges", []) or []:
                 if isinstance(ex, dict) and _is_num(ex.get("t0")) and _is_num(ex.get("t1")) and float(ex["t1"]) > float(ex["t0"]):
@@ -1768,8 +1880,41 @@ def cmd_probe(args: argparse.Namespace) -> int:
         return 2
 
 
+def cmd_scaffold(args: argparse.Namespace) -> int:
+    """Generate clean minimal JSON scaffolds from bundled templates for a given video_id."""
+    tmpl_dir = Path(__file__).resolve().parent.parent / "assets" / "templates"
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    vid = args.video_id.strip() or "V01_demo"
+    created: list[str] = []
+
+    for fname, key_map in (
+        ("storyboard.template.json", "storyboard.json"),
+        ("assembly_spec.template.json", "assembly_spec.json"),
+        ("hero_refs.template.json", "hero_refs.json"),
+    ):
+        src_fp = tmpl_dir / fname
+        if not src_fp.is_file():
+            continue
+        obj = load_json_strict(src_fp.read_text(encoding="utf-8"))
+        if isinstance(obj, dict):
+            if "video_id" in obj:
+                obj["video_id"] = vid
+            if key_map == "assembly_spec.json" and isinstance(obj.get("output"), dict):
+                obj["output"]["final_mp4"] = f"deliverables/{vid}/01_final.mp4"
+                obj["output"]["qa_contact_sheet"] = f"deliverables/{vid}/02_qa_contact_sheet.jpg"
+        dst_fp = out_dir / key_map
+        if dst_fp.exists() and not args.force:
+            continue
+        dst_fp.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        created.append(str(dst_fp))
+
+    print(_dump_json({"ok": True, "video_id": vid, "out_dir": str(out_dir), "created": created}))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Deterministic post-production capability probe, timeline planner, and media QA CLI.")
+    parser = argparse.ArgumentParser(description="Deterministic post-production capability probe, timeline planner, scaffold, and media QA CLI.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_env = sub.add_parser("env", help="Probe local FFmpeg, PyAV, Pillow/raqm, Playwright, and caption routing capabilities.")
@@ -1780,6 +1925,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_plan.add_argument("spec", help="Path to assembly_spec.json.")
     p_plan.add_argument("--json", action="store_true", help="Emit JSON output (always JSON).")
     p_plan.set_defaults(func=cmd_plan)
+
+    p_scaf = sub.add_parser("scaffold", help="Generate editable JSON scaffolds (storyboard, assembly_spec, hero_refs) for a video_id.")
+    p_scaf.add_argument("--video-id", required=True, help="Target video_id (e.g. V01_product_demo).")
+    p_scaf.add_argument("--out-dir", required=True, help="Output directory for generated JSON files.")
+    p_scaf.add_argument("--force", action="store_true", help="Overwrite existing JSON files in out-dir.")
+    p_scaf.set_defaults(func=cmd_scaffold)
 
     p_probe = sub.add_parser("probe", help="Run Layer 1 video/audio QA probes on a media file.")
     p_probe.add_argument("media", help="Path to MP4/MOV/MKV media file.")
