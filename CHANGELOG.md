@@ -2,6 +2,19 @@
 
 All notable changes to `ai-video-production-skill` are documented in this file.
 
+## [1.9.0] - 2026-12-16
+### Added & Changed
+- **全包瘦身 50.2% 与全面清除免责/防御性样板话术**（保持 19 文件分发结构不变）：
+  - [SKILL.md](skill/ai-video-production/SKILL.md) 精简至 **`60` 行（`3,619` chars）**，10 份参考手册由 `86,088` chars 压缩至 **`35,550` chars（`-58.7%`）**，全包 `19` 文件由 `117,122` chars 压缩至 **`58,342` chars（`-50.2%`）**，保留全部硬工艺与按需触发规则的同时移除冗余防御式规则；
+  - 彻底清除全部免责条款与防御性样板字段（移除 `[待3镜沙盒自测]`、`PENDING_*` 前缀、`compliance_check` 全 `false` 仪式性占位及法律免责声明，并删去已于 `2026-09-24` 下线的 Sora 2 章节）。
+- **`postprod_kit.py` 新增脚手架命令与媒体探针加固**（[postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py)）：
+  - 新增 `postprod_kit.py scaffold --video-id <id> --out-dir <dir>` 一键生成三层工程模板骨架；
+  - 修复 `int16` / `int32` 负满刻度（如 `-32768`）取绝对值溢出，统一转为 `float64` 计算真峰值；
+  - 强化 `--silent-pdp` 与非静音 `--spec` 冲突拦截（exit `2`）、逐帧 VFR 抖动检测（`cfr_timing`）、PyAV 与 FFmpeg 双后端 HDR / BT.709 `color_space_sdr` 检测、必填片段 `path`、9:16 底部字幕溢出检查以及 `room_tone_dbfs` 区间约束 `[-62, -40]`。
+- **校验器、自动化测试与 CI 加固**（[validate_skill.py](tools/validate_skill.py) · [test_postprod.py](tools/test_postprod.py) · [release.yml](.github/workflows/release.yml) · [evals.json](evals/evals.json)）：
+  - [validate_skill.py](tools/validate_skill.py) 新增能力白名单、分镜/提示词必填字段、禁用音频时 `est_cost == 0`、`web_recording` 切片窗口与路径跨文件校验、多文件项目包联合校验及 `evals.json` 基线守卫（`>=7` 场景、每场景 `>=5` 断言），并同步移除免责/仪式字段强制检查；
+  - [test_postprod.py](tools/test_postprod.py) 扩充至 **127 项**严格测试（`passed=127, failed=0, skipped=0`），CI（[release.yml](.github/workflows/release.yml)）补充安装 `av numpy` 并以 `--strict` 模式执行全量回归。
+
 ## [1.8.0] - 2026-12-16
 ### Added & Changed
 - **GPT 6.3 Astra ⇄ Gemini 双模型两轮逐字符审计与双向交叉仲裁升级**（全仓 19 个分发文件 + `tools/` + `.github/workflows/release.yml`）：
