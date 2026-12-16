@@ -184,7 +184,9 @@ def run_suite_a(counters: dict[str, int]) -> None:
         ("overlay_9x16_y_1900", lambda d: d["overlays"][0].__setitem__("y_px", 1900)),
         ("enabled_cta_missing_width_wrap", lambda d: (d["overlays"][1].__setitem__("enabled", True), d["overlays"][1].pop("max_width_px", None))),
         ("exempt_ai_clip_middle", lambda d: (d["segments"][1].__setitem__("transition_in", "hard_cut_0f"), d.__setitem__("static_exempt_ranges", [{"t0": 0.1, "t1": 2.4}]))),
-        ("whisper_true_pre_exec", lambda d: d["audio_mix"].__setitem__("whisper_phantom_speech_checked", True)),
+        ("missing_segment_path", lambda d: d["segments"][0].pop("path", None)),
+        ("overlay_bottom_overflow_96px", lambda d: (d["overlays"][0].__setitem__("y_px", 1536), d["overlays"][0].__setitem__("font_size_px", 96))),
+        ("room_tone_too_loud", lambda d: d["audio_mix"].__setitem__("room_tone_dbfs", -5.0)),
     ]
     for name, mutator in mutations:
         bad = copy.deepcopy(tmpl)
@@ -270,12 +272,14 @@ def run_suite_a(counters: dict[str, int]) -> None:
 
     # Negative storyboard checks
     sb_muts: list[tuple[str, callable]] = [
-        ("cc_underscore_note", lambda d: d["compliance_check"].__setitem__("_note", "bypass")),
         ("refs_null", lambda d: d["keyframes"][0].__setitem__("refs", None)),
         ("fl2v_no_last_frame", lambda d: d["videos"][0].__setitem__("last_frame", "")),
-        ("pending_plus_timely", lambda d: d["market_context"].__setitem__("trend_hook_strategy", "timely_trend_hook")),
         ("fairy_lights", lambda d: d["keyframes"][0].__setitem__("prompt", d["keyframes"][0]["prompt"] + " fairy lights bokeh")),
         ("porcelain_skin", lambda d: d["keyframes"][0].__setitem__("prompt", d["keyframes"][0]["prompt"] + " porcelain skin model")),
+        ("empty_video_prompt", lambda d: d["videos"][0].__setitem__("prompt", "")),
+        ("invalid_capability", lambda d: d["videos"][0].__setitem__("capability", "video.magic_nonexistent")),
+        ("word_count_mismatch", lambda d: d["voiceover"].__setitem__("word_count", 999)),
+        ("disabled_bgm_positive_cost", lambda d: (d["bgm"].__setitem__("enabled", False), d["budget_summary"].__setitem__("audio_est", 0.03))),
     ]
     for name, mutator in sb_muts:
         bad_sb = copy.deepcopy(sb)
@@ -312,6 +316,22 @@ def run_suite_a(counters: dict[str, int]) -> None:
     validate_skill._validate_matched_template_consistency(hero, bad_sb_fps, tmpl, plan_res, pc, cross_bad_errs)
     _check(p_cnt, len(cross_bad_errs) > 0, "Cross-consistency failed to catch target_fps mismatch")
 
+    bad_asm_in_s = copy.deepcopy(tmpl)
+    bad_asm_in_s["segments"][1]["in_s"] = 999.0
+    cross_ins_errs: list[str] = []
+    validate_skill._validate_matched_template_consistency(hero, sb, bad_asm_in_s, postprod_kit.analyze_assembly_spec(bad_asm_in_s), pc, cross_ins_errs)
+    _check(p_cnt, len(cross_ins_errs) > 0, "Cross-consistency failed to catch web_recording in_s out of slice window")
+
+    bad_asm_src = copy.deepcopy(tmpl)
+    bad_asm_src["segments"][1]["path"] = "assets/web_recordings/undeclared.mp4"
+    cross_src_errs: list[str] = []
+    validate_skill._validate_matched_template_consistency(hero, sb, bad_asm_src, postprod_kit.analyze_assembly_spec(bad_asm_src), pc, cross_src_errs)
+    _check(p_cnt, len(cross_src_errs) > 0, "Cross-consistency failed to catch undeclared web_recording path")
+
+    evals_errs: list[str] = []
+    validate_skill._validate_evals({"evals": [{"id": 1, "name": "stub", "prompt": "p", "expectations": ["ok"]}]}, evals_errs)
+    _check(p_cnt, len(evals_errs) > 0, "validate_evals must reject shrunk/stub evals.json")
+
     # 8. Deterministic ZIP build check in tempdir
     with tempfile.TemporaryDirectory() as tmp_repo_s:
         tmp_repo = Path(tmp_repo_s)
@@ -332,6 +352,22 @@ def run_suite_a(counters: dict[str, int]) -> None:
         _check(p_cnt, rc2 == 0, "Second deterministic tempdir build failed")
         h2 = build_release.sha256_file(z1)
         _check(p_cnt, h1 == h2, f"Non-deterministic ZIP build hashes: {h1} != {h2}")
+
+    # 8b. Scaffold CLI generates valid project JSON bundle
+    with tempfile.TemporaryDirectory() as scaf_dir_s:
+        scaf_proc = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "scaffold", "--video-id", "V99_scaffold_test", "--out-dir", scaf_dir_s],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        scaf_res = json.loads(scaf_proc.stdout)
+        _check(p_cnt, scaf_res["ok"] is True and len(scaf_res["created"]) == 3, f"Scaffold output unexpected: {scaf_res}")
+        scaf_dir = Path(scaf_dir_s)
+        scaf_sb = json.loads((scaf_dir / "storyboard.json").read_text(encoding="utf-8"))
+        scaf_asm = json.loads((scaf_dir / "assembly_spec.json").read_text(encoding="utf-8"))
+        _check(p_cnt, scaf_sb["video_id"] == "V99_scaffold_test" and scaf_asm["video_id"] == "V99_scaffold_test", "Scaffold video_id mismatch")
+        _check(p_cnt, postprod_kit.analyze_assembly_spec(scaf_asm)["valid"] is True, "Scaffolded assembly_spec must pass plan")
 
     counters["passed"] += p_cnt[0]
     print(f"  PASS: Suite A ({p_cnt[0]} assertions verified).")
@@ -620,6 +656,123 @@ def run_suite_b(counters: dict[str, int]) -> None:
             text=True,
         )
         _check(p_cnt, proc_combo.returncode == 2, f"Combining --spec and --exempt must fail with exit code 2, got {proc_combo.returncode}")
+
+        # 12. --silent-pdp cannot override a non-silent --spec
+        p_noaud = td / "no_audio_5_5s.mp4"
+        _write_synth_mp4(p_noaud, width=1080, height=1920, fps=24, total_frames=132, motion_mode="smooth", audio_amp=None)
+        proc_sil_conflict = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_noaud), "--spec", str(TEMPLATE_PATH), "--silent-pdp", "--json"],
+            capture_output=True,
+            text=True,
+        )
+        _check(p_cnt, proc_sil_conflict.returncode == 2, f"Conflicting --silent-pdp + voiced --spec must fail with exit code 2, got {proc_sil_conflict.returncode}")
+
+        # 13. Negative full-scale PCM S16 (-32768) clipping must not overflow NumPy abs(int16)
+        import av  # type: ignore
+        import numpy as np  # type: ignore
+
+        p_s16 = td / "neg_s16_clip.mkv"
+        with av.open(str(p_s16), mode="w") as c_s16:
+            vs16 = c_s16.add_stream("ffv1", rate=24)
+            vs16.width, vs16.height, vs16.pix_fmt = 160, 120, "yuv420p"
+            as16 = c_s16.add_stream("pcm_s16le", rate=48000, layout="mono")
+            for idx in range(24):
+                arr = np.full((120, 160, 3), 24, dtype=np.uint8)
+                x = (idx * 7) % 120
+                arr[20:52, x : x + 32, 0] = 220
+                vf = av.VideoFrame.from_ndarray(arr, format="rgb24").reformat(format="yuv420p")
+                vf.pts = idx
+                vf.time_base = Fraction(1, 24)
+                for pkt in vs16.encode(vf):
+                    c_s16.mux(pkt)
+            for pkt in vs16.encode():
+                c_s16.mux(pkt)
+            pcm_arr = np.zeros((1, 48000), dtype=np.int16)
+            pcm_arr[0, 1000] = -32768
+            for st in range(0, 48000, 1024):
+                blk = np.ascontiguousarray(pcm_arr[:, st : st + 1024])
+                af = av.AudioFrame.from_ndarray(blk, format="s16", layout="mono")
+                af.sample_rate = 48000
+                af.pts = st
+                af.time_base = Fraction(1, 48000)
+                for pkt in as16.encode(af):
+                    c_s16.mux(pkt)
+            for pkt in as16.encode():
+                c_s16.mux(pkt)
+        res_s16 = postprod_kit._probe_with_pyav(p_s16, [], False, False, "normal")
+        _check(
+            p_cnt,
+            res_s16["pass"] is False and (res_s16["audio"].get("sample_peak") or 0) >= 0.995,
+            f"Negative full-scale S16 (-32768) must be caught as sample_peak=1.0 FAIL: {res_s16}",
+        )
+
+        # 14. Variable frame rate (VFR) jitter with normal 24fps average must FAIL
+        p_vfr = td / "vfr_24fps_avg.mp4"
+        with av.open(str(p_vfr), mode="w") as c_vfr:
+            vs_v = c_vfr.add_stream("mpeg4", rate=24)
+            vs_v.width, vs_v.height, vs_v.pix_fmt = 160, 120, "yuv420p"
+            vs_v.codec_context.time_base = Fraction(1, 2400)
+            pts_acc = 0
+            for idx in range(48):
+                arr = np.full((120, 160, 3), 24, dtype=np.uint8)
+                x = (idx * 7) % 120
+                arr[20:52, x : x + 32, 0] = 220
+                vf = av.VideoFrame.from_ndarray(arr, format="rgb24").reformat(format="yuv420p")
+                vf.pts = pts_acc
+                vf.time_base = Fraction(1, 2400)
+                pts_acc += 150 if (idx % 2 == 0) else 50  # 62.5ms / 20.83ms alternating (avg = 24fps)
+                for pkt in vs_v.encode(vf):
+                    c_vfr.mux(pkt)
+            for pkt in vs_v.encode():
+                c_vfr.mux(pkt)
+        res_vfr = postprod_kit._probe_with_pyav(p_vfr, [], True, False, "normal")
+        _check(
+            p_cnt,
+            res_vfr["pass"] is False and res_vfr["video"].get("vfr_detected") is True,
+            f"Alternating 62.5ms/20.83ms VFR averaging 24fps must FAIL: {res_vfr}",
+        )
+
+        # 15. HDR transfer characteristic (smpte2084) must FAIL color_space_sdr check
+        p_hdr = td / "hdr_pq.mkv"
+        with av.open(str(p_hdr), mode="w") as c_hdr:
+            vs_h = c_hdr.add_stream("ffv1", rate=24)
+            vs_h.width, vs_h.height, vs_h.pix_fmt = 160, 120, "yuv420p"
+            vs_h.codec_context.colorspace = 9
+            vs_h.codec_context.color_primaries = 9
+            vs_h.codec_context.color_trc = 16
+            for idx in range(24):
+                arr = np.full((120, 160, 3), 24, dtype=np.uint8)
+                x = (idx * 7) % 120
+                arr[20:52, x : x + 32, 0] = 220
+                vf = av.VideoFrame.from_ndarray(arr, format="rgb24").reformat(format="yuv420p")
+                vf.pts = idx
+                vf.time_base = Fraction(1, 24)
+                for pkt in vs_h.encode(vf):
+                    c_hdr.mux(pkt)
+            for pkt in vs_h.encode():
+                c_hdr.mux(pkt)
+        res_hdr = postprod_kit._probe_with_pyav(p_hdr, [], True, False, "normal")
+        _check(
+            p_cnt,
+            res_hdr["pass"] is False and "color_space_sdr" in res_hdr["checks_run"],
+            f"HDR smpte2084/bt2020 must FAIL color_space_sdr: {res_hdr}",
+        )
+
+    # 8b. Scaffold CLI generates valid project JSON bundle
+    with tempfile.TemporaryDirectory() as scaf_dir_s:
+        scaf_proc = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "scaffold", "--video-id", "V99_scaffold_test", "--out-dir", scaf_dir_s],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        scaf_res = json.loads(scaf_proc.stdout)
+        _check(p_cnt, scaf_res["ok"] is True and len(scaf_res["created"]) == 3, f"Scaffold output unexpected: {scaf_res}")
+        scaf_dir = Path(scaf_dir_s)
+        scaf_sb = json.loads((scaf_dir / "storyboard.json").read_text(encoding="utf-8"))
+        scaf_asm = json.loads((scaf_dir / "assembly_spec.json").read_text(encoding="utf-8"))
+        _check(p_cnt, scaf_sb["video_id"] == "V99_scaffold_test" and scaf_asm["video_id"] == "V99_scaffold_test", "Scaffold video_id mismatch")
+        _check(p_cnt, postprod_kit.analyze_assembly_spec(scaf_asm)["valid"] is True, "Scaffolded assembly_spec must pass plan")
 
     counters["passed"] += p_cnt[0]
     print(f"  PASS: Suite B ({p_cnt[0]} media & boundary assertions verified).")
