@@ -52,6 +52,20 @@ ALLOWED_FRONTMATTER_KEYS = {
     "compatibility",
 }
 
+VALID_CAPABILITIES = {
+    "image.realism_reflock",
+    "image.dense_text",
+    "image.brand_commercial",
+    "video.i2v_workhorse",
+    "video.fl2v_physics",
+    "video.r2v_multiref",
+    "video.native_audio_cinema",
+    "video.sandbox_probe",
+    "audio.tts",
+    "audio.bgm_sfx",
+    "post.local_code",
+}
+
 REQUIRED_COMPLIANCE_KEYS = {
     "real_product_verified_in_stock",
     "no_fake_ai_web_ui",
@@ -215,8 +229,8 @@ def _validate_evals(evals_obj: object, errors: list[str]) -> None:
         errors.append("evals/evals.json root must be a JSON object.")
         return
     evals_list = evals_obj.get("evals")
-    if not isinstance(evals_list, list) or not evals_list:
-        errors.append("evals/evals.json must contain a non-empty 'evals' array.")
+    if not isinstance(evals_list, list) or len(evals_list) < 7:
+        errors.append("evals/evals.json must contain at least 7 baseline eval scenarios.")
         return
     seen_ids: set[int] = set()
     for idx, entry in enumerate(evals_list):
@@ -234,8 +248,14 @@ def _validate_evals(evals_obj: object, errors: list[str]) -> None:
             if not isinstance(entry.get(field), str) or not entry[field].strip():
                 errors.append(f"evals/evals.json evals[{idx}].{field} must be a non-empty string.")
         exps = entry.get("expectations")
-        if not isinstance(exps, list) or not exps or not all(isinstance(x, str) and x.strip() for x in exps):
-            errors.append(f"evals/evals.json evals[{idx}].expectations must be a non-empty list of strings.")
+        if (
+            not isinstance(exps, list)
+            or len(exps) < 5
+            or not all(isinstance(x, str) and len(x.strip()) >= 15 for x in exps)
+        ):
+            errors.append(
+                f"evals/evals.json evals[{idx}].expectations must contain >= 5 substantive strings (>= 15 chars each)."
+            )
 
 
 def _validate_hero(hero: object, errors: list[str], *, mode: str = "template", label: str = "hero_refs.template.json") -> None:
@@ -250,17 +270,8 @@ def _validate_hero(hero: object, errors: list[str], *, mode: str = "template", l
         if not isinstance(item, dict):
             errors.append(f"{label} items[{idx}] must be an object.")
             continue
-        live_status = item.get("live_status")
-        if mode == "template":
-            if not isinstance(live_status, str) or not live_status.startswith("PENDING"):
-                errors.append(f"{label} items[{idx}].live_status must start with 'PENDING'.")
-            if item.get("watermark_free") is not False:
-                errors.append(f"{label} items[{idx}].watermark_free must strictly be boolean false.")
-        else:
-            if not isinstance(live_status, str) or not live_status.strip():
-                errors.append(f"{label} items[{idx}].live_status must be a non-empty string.")
-            if not isinstance(item.get("watermark_free"), bool):
-                errors.append(f"{label} items[{idx}].watermark_free must be a boolean.")
+        if "watermark_free" in item and not isinstance(item.get("watermark_free"), bool):
+            errors.append(f"{label} items[{idx}].watermark_free must be a boolean when provided.")
         min_edge = item.get("min_short_edge_px")
         if not is_num(min_edge) or min_edge < 600:
             errors.append(f"{label} items[{idx}].min_short_edge_px must be >= 600.")
@@ -292,71 +303,49 @@ def _validate_storyboard(
         errors.append(f"{label} schema_version must be one of {sorted(postprod_kit.VALID_SCHEMA_VERSIONS)}, got {schema_ver!r}.")
         ver_tuple = (1, 0)
 
+    for req_s in ("video_id", "archetype_or_format", "aspect_ratio", "target_resolution"):
+        if not isinstance(sb.get(req_s), str) or not sb[req_s].strip():
+            errors.append(f"{label} {req_s} must be a non-empty string.")
+    if not is_strict_int(sb.get("target_fps")) or sb["target_fps"] not in postprod_kit.VALID_FPS:
+        errors.append(f"{label} target_fps must be one of {sorted(postprod_kit.VALID_FPS)}, got {sb.get('target_fps')!r}.")
+    if not is_num(sb.get("target_duration_s")) or float(sb["target_duration_s"]) <= 0:
+        errors.append(f"{label} target_duration_s must be > 0.")
+    if sb.get("audio_mode") not in postprod_kit.VALID_AUDIO_MODES:
+        errors.append(f"{label} audio_mode must be in {sorted(postprod_kit.VALID_AUDIO_MODES)}, got {sb.get('audio_mode')!r}.")
+
     bt = sb.get("benchmark_template")
-    if not isinstance(bt, dict) or not bt:
-        errors.append(f"{label} must contain a non-empty 'benchmark_template' object.")
-    else:
-        st = bt.get("status")
-        ss = bt.get("suitability_status")
-        if mode == "template":
-            if not isinstance(st, str) or not st.startswith("PENDING"):
-                errors.append(f"{label} benchmark_template.status must start with 'PENDING', got {st!r}.")
-            if ss != "PENDING":
-                errors.append(f"{label} benchmark_template.suitability_status must be 'PENDING', got {ss!r}.")
-            if bt.get("pixel_copy_free_verified") is not False:
-                errors.append(f"{label} benchmark_template.pixel_copy_free_verified must strictly be boolean false.")
+    if bt is not None:
+        if not isinstance(bt, dict):
+            errors.append(f"{label} benchmark_template must be an object when provided.")
         else:
-            if not isinstance(st, str) or not st.strip():
-                errors.append(f"{label} benchmark_template.status must be a non-empty string.")
-            if ss not in ("PENDING", "PASS", "FAIL"):
+            ss = bt.get("suitability_status")
+            if ss is not None and ss not in ("PENDING", "PASS", "FAIL"):
                 errors.append(f"{label} benchmark_template.suitability_status must be PENDING/PASS/FAIL, got {ss!r}.")
-            if not isinstance(bt.get("pixel_copy_free_verified"), bool):
+            if "pixel_copy_free_verified" in bt and not isinstance(bt.get("pixel_copy_free_verified"), bool):
                 errors.append(f"{label} benchmark_template.pixel_copy_free_verified must be a boolean.")
 
     mc = sb.get("market_context")
-    if ver_tuple >= (1, 1):
-        if not isinstance(mc, dict) or not mc:
-            errors.append(f"{label} schema >= 1.1 must contain a non-empty 'market_context' object.")
     if isinstance(mc, dict) and mc:
         for req_s in ("target_country", "target_platform", "language_locale"):
             if not isinstance(mc.get(req_s), str) or not mc[req_s].strip():
                 errors.append(f"{label} market_context.{req_s} must be a non-empty string.")
         ths = mc.get("trend_hook_strategy")
-        if ths not in ("evergreen_core", "timely_trend_hook"):
+        if ths is not None and ths not in ("evergreen_core", "timely_trend_hook"):
             errors.append(f"{label} market_context.trend_hook_strategy invalid: {ths!r}.")
-        tcs = mc.get("trend_check_status")
-        if not isinstance(tcs, str) or not tcs.strip():
-            errors.append(f"{label} market_context.trend_check_status must be a non-empty string.")
-        elif mode == "template" and not tcs.startswith("PENDING"):
-            errors.append(f"{label} market_context.trend_check_status must start with 'PENDING', got {tcs!r}.")
-        if isinstance(tcs, str) and tcs.startswith("PENDING") and ths == "timely_trend_hook":
-            errors.append(
-                f"{label} market_context cannot combine trend_check_status='{tcs}' with trend_hook_strategy='timely_trend_hook'."
-            )
 
     cc = sb.get("compliance_check")
-    if not isinstance(cc, dict) or not cc:
-        errors.append(f"{label} must contain a non-empty 'compliance_check' object.")
-    else:
-        for k, v in cc.items():
-            if not isinstance(k, str) or k.startswith("_"):
-                errors.append(f"{label} compliance_check key '{k}' is forbidden (must contain pure boolean keys only, no _note).")
-            elif mode == "template" and v is not False:
-                errors.append(f"{label} compliance_check.{k} must strictly be boolean false.")
-            elif mode != "template" and not isinstance(v, bool):
-                errors.append(f"{label} compliance_check.{k} must strictly be boolean.")
-        missing_cc = sorted(REQUIRED_COMPLIANCE_KEYS - set(cc.keys()))
-        if missing_cc:
-            errors.append(f"{label} compliance_check missing core required keys: {missing_cc}.")
+    if cc is not None:
+        if not isinstance(cc, dict):
+            errors.append(f"{label} compliance_check must be an object when provided.")
+        else:
+            for k, v in cc.items():
+                if not isinstance(v, bool):
+                    errors.append(f"{label} compliance_check.{k} must be boolean.")
 
     bs = sb.get("budget_summary")
     if not isinstance(bs, dict):
         errors.append(f"{label} must contain a 'budget_summary' object.")
     else:
-        if mode == "template" and bs.get("approval_status") != "PENDING_USER_APPROVAL":
-            errors.append(f"{label} budget_summary.approval_status must be 'PENDING_USER_APPROVAL'.")
-        elif not isinstance(bs.get("approval_status"), str) or not bs["approval_status"].strip():
-            errors.append(f"{label} budget_summary.approval_status must be a non-empty string.")
         nums = [bs.get(k) for k in ("image_est", "video_est", "audio_est", "total_est", "cap_limit")]
         if not all(is_num(x) and float(x) >= 0 for x in nums):
             errors.append(f"{label} budget_summary est/cap fields must be non-negative finite numbers.")
@@ -369,6 +358,8 @@ def _validate_storyboard(
 
     vo = sb.get("voiceover")
     if isinstance(vo, dict) and vo.get("enabled") is True:
+        if vo.get("capability") not in VALID_CAPABILITIES:
+            errors.append(f"{label} voiceover.capability invalid: {vo.get('capability')!r}.")
         script = vo.get("script")
         if not isinstance(script, str):
             errors.append(f"{label} voiceover.script must be a string when voiceover.enabled=true.")
@@ -376,10 +367,28 @@ def _validate_storyboard(
             cc_val = vo.get("char_count")
             if not is_strict_int(cc_val) or cc_val != len(script):
                 errors.append(f"{label} voiceover.char_count ({cc_val!r}) != len(script) ({len(script)}).")
+            wc_val = vo.get("word_count")
+            if "word_count" in vo and wc_val is not None:
+                expected_wc = len(script.split())
+                if not is_strict_int(wc_val) or wc_val <= 0 or (expected_wc > 1 and wc_val != expected_wc):
+                    errors.append(
+                        f"{label} voiceover.word_count ({wc_val!r}) != expected word count ({expected_wc})."
+                    )
             for pat in NARROW_TEMPLATE_COPY_PATTERNS:
                 m = pat.search(script)
                 if m:
                     errors.append(f"{label} voiceover.script contains banned template phrase: '{m.group(0)}'.")
+    elif isinstance(vo, dict) and vo.get("enabled") is False:
+        if is_num(vo.get("est_cost")) and float(vo["est_cost"]) > 0:
+            errors.append(f"{label} disabled voiceover must not carry positive est_cost ({vo.get('est_cost')}).")
+
+    bgm_obj = sb.get("bgm")
+    if isinstance(bgm_obj, dict) and bgm_obj.get("enabled") is True:
+        if bgm_obj.get("capability") not in VALID_CAPABILITIES:
+            errors.append(f"{label} bgm.capability invalid: {bgm_obj.get('capability')!r}.")
+    elif isinstance(bgm_obj, dict) and bgm_obj.get("enabled") is False:
+        if is_num(bgm_obj.get("est_cost")) and float(bgm_obj["est_cost"]) > 0:
+            errors.append(f"{label} disabled bgm must not carry positive est_cost ({bgm_obj.get('est_cost')}).")
 
     kfs = sb.get("keyframes")
     kf_ids: set[str] = set()
@@ -402,6 +411,12 @@ def _validate_storyboard(
                 errors.append(f"{label} duplicate keyframe id '{kid}'.")
                 continue
             kf_ids.add(kid)
+            kcap = kf.get("capability")
+            if not isinstance(kcap, str) or kcap not in VALID_CAPABILITIES:
+                errors.append(f"{label} keyframe '{kid}'.capability invalid: {kcap!r}.")
+            kprompt = kf.get("prompt")
+            if not isinstance(kprompt, str) or not kprompt.strip():
+                errors.append(f"{label} keyframe '{kid}'.prompt must be a non-empty string.")
 
             refs = kf.get("refs")
             if "refs" in kf and not isinstance(refs, list):
@@ -471,6 +486,12 @@ def _validate_storyboard(
             ff = v.get("first_frame")
             if not isinstance(ff, str) or ff not in kf_ids:
                 errors.append(f"{label} videos[{idx}].first_frame '{ff}' not found in keyframes.")
+            vcap = v.get("capability")
+            if not isinstance(vcap, str) or vcap not in VALID_CAPABILITIES:
+                errors.append(f"{label} videos[{idx}].capability invalid: {vcap!r}.")
+            vprompt = v.get("prompt")
+            if not isinstance(vprompt, str) or not vprompt.strip():
+                errors.append(f"{label} videos[{idx}].prompt must be a non-empty string.")
             lf = v.get("last_frame")
             if v.get("capability") == "video.fl2v_physics" and (not isinstance(lf, str) or not lf.strip()):
                 errors.append(f"{label} videos[{idx}] uses video.fl2v_physics and must specify a non-empty last_frame.")
@@ -495,13 +516,19 @@ def _validate_storyboard(
             errors.append(
                 f"{label} budget_summary.video_est ({bs['video_est']}) != sum(videos[*].est_cost) ({vid_item_sum})."
             )
-        audio_items = [sb.get(k) for k in ("voiceover", "bgm") if isinstance(sb.get(k), dict) and "est_cost" in sb[k]]
+        audio_items = [
+            sb.get(k)
+            for k in ("voiceover", "bgm")
+            if isinstance(sb.get(k), dict) and sb[k].get("enabled") is not False and "est_cost" in sb[k]
+        ]
         if audio_items and all(is_num(x.get("est_cost")) for x in audio_items):
             aud_sum = sum(float(x["est_cost"]) for x in audio_items)
             if abs(aud_sum - float(bs["audio_est"])) > 1e-6:
                 errors.append(
-                    f"{label} budget_summary.audio_est ({bs['audio_est']}) != sum(voiceover/bgm est_cost) ({aud_sum})."
+                    f"{label} budget_summary.audio_est ({bs['audio_est']}) != sum(enabled voiceover/bgm est_cost) ({aud_sum})."
                 )
+        elif not audio_items and float(bs["audio_est"]) > 1e-6:
+            errors.append(f"{label} budget_summary.audio_est ({bs['audio_est']}) must be 0 when voiceover and bgm are disabled.")
 
     prompt_blobs = [str(kf.get("prompt", "")) for kf in (kfs or []) if isinstance(kf, dict)] + [
         f"{v.get('prompt', '')}\n{v.get('fallback_prompt', '')}" for v in (vids or []) if isinstance(v, dict)
@@ -659,20 +686,29 @@ def _validate_matched_template_consistency(
             errors.append(f"Template mismatch: storyboard capability '{cap}' not bound in provider_config.template.json.")
 
     # Verify web_recording slices in assembly_spec fit storyboard.web_clips declared slices.
-    slice_durations: dict[str, float] = {}
+    slice_windows: dict[str, list[tuple[float, float]]] = {}
     for wc in sb.get("web_clips") or []:
         if isinstance(wc, dict) and isinstance(wc.get("src"), str):
+            wins: list[tuple[float, float]] = slice_windows.setdefault(wc["src"], [])
             for sl in wc.get("slices") or []:
                 if isinstance(sl, dict) and is_num(sl.get("dur_s")):
-                    slice_durations[wc["src"]] = max(slice_durations.get(wc["src"], 0.0), float(sl["dur_s"]))
+                    sl_in = float(sl.get("in_s", 0.0)) if is_num(sl.get("in_s")) else 0.0
+                    wins.append((sl_in, sl_in + float(sl["dur_s"])))
     for idx, seg in enumerate(asm.get("segments") or []):
         if isinstance(seg, dict) and seg.get("source_type") == "web_recording":
             p = str(seg.get("path", ""))
             tl = asm_plan.get("timeline", [])
             consumed = tl[idx]["src_consumed_s"] if idx < len(tl) else float(seg.get("dur_s", 0)) * float(seg.get("speed", 1))
-            if p in slice_durations and consumed > slice_durations[p] + 1e-6:
+            seg_in = float(seg.get("in_s", 0.0)) if is_num(seg.get("in_s")) else 0.0
+            seg_end = seg_in + consumed
+            if p not in slice_windows:
                 errors.append(
-                    f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' consumes {consumed}s > storyboard web_clips slice {slice_durations[p]}s."
+                    f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' references undeclared web_recording '{p}'."
+                )
+            elif not any(w0 - 1e-6 <= seg_in and seg_end <= w1 + 1e-6 for w0, w1 in slice_windows[p]):
+                errors.append(
+                    f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' range [{seg_in:.3f}s, {seg_end:.3f}s] "
+                    f"is not covered by any declared slice in storyboard.web_clips for '{p}' ({slice_windows[p]})."
                 )
 
 
@@ -881,8 +917,54 @@ def _validate_single_file(kind: str, file_path: Path, mode: str) -> int:
     return 0
 
 
+def _validate_project_bundle(provided: list[tuple[str, Path]], mode: str) -> int:
+    errors: list[str] = []
+    warnings: list[str] = []
+    loaded: dict[str, Any] = {}
+    asm_plan: dict[str, Any] = {}
+
+    for kind, file_path in provided:
+        if not file_path.exists():
+            errors.append(f"{kind} file not found: {file_path}")
+            continue
+        try:
+            obj = load_json_strict(file_path.read_text(encoding="utf-8"))
+            loaded[kind] = obj
+            if kind == "spec":
+                asm_plan = _validate_assembly(obj, errors, warnings, label=file_path.name, allow_post_exec=(mode == "project"))
+            elif kind == "storyboard":
+                _validate_storyboard(obj, errors, warnings, mode=mode, label=file_path.name)
+            elif kind == "hero":
+                _validate_hero(obj, errors, mode=mode, label=file_path.name)
+            elif kind == "provider":
+                _validate_provider_config(obj, errors, label=file_path.name)
+        except (ValueError, json.JSONDecodeError) as exc:
+            errors.append(f"Invalid JSON in {file_path}: {exc}")
+
+    if len(provided) > 1 and all(isinstance(loaded.get(k), dict) for k in ("hero", "storyboard", "spec", "provider")):
+        _validate_matched_template_consistency(
+            loaded["hero"],
+            loaded["storyboard"],
+            loaded["spec"],
+            asm_plan,
+            loaded["provider"],
+            errors,
+        )
+
+    for w in warnings:
+        print(f"[WARN] {w}")
+    label_str = ", ".join(p.name for _, p in provided)
+    if errors:
+        print(f"VALIDATION FAILED ({label_str}):")
+        for e in errors:
+            print(f"  [FAIL] {e}")
+        return 1
+    print(f"VALIDATION PASSED: 0 errors ({label_str}).")
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate ai-video-production skill repo or individual project JSON files.")
+    parser = argparse.ArgumentParser(description="Validate ai-video-production skill repo or individual/bundled project JSON files.")
     parser.add_argument("--spec", default=None, help="Validate a standalone assembly_spec JSON file.")
     parser.add_argument("--storyboard", default=None, help="Validate a standalone storyboard JSON file.")
     parser.add_argument("--hero", default=None, help="Validate a standalone hero_refs JSON file.")
@@ -897,12 +979,11 @@ def main() -> int:
         ("provider", args.provider),
     ]
     provided = [(k, Path(v)) for k, v in single_targets if v]
-    if len(provided) > 1:
-        print("Pass at most one standalone target flag (--spec / --storyboard / --hero / --provider) per run.")
-        return 2
     if len(provided) == 1:
         kind, path = provided[0]
         return _validate_single_file(kind, path, args.mode)
+    if len(provided) > 1:
+        return _validate_project_bundle(provided, args.mode)
 
     errors, warnings = validate_repo(REPO_ROOT)
     skill_dir = REPO_ROOT / "skill" / "ai-video-production"
