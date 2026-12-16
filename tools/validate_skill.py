@@ -3,41 +3,45 @@
 
 Checks:
 1. SKILL.md YAML frontmatter compliance (stdlib parser) & line/char lean budget.
-2. Markdown relative link integrity across all files in skill/ai-video-production/.
-3. Strict JSON syntax & evals/evals.json structural integrity.
-4. Strict template contracts (hero_refs, storyboard, assembly_spec, provider_config):
+2. Markdown relative link integrity (stripped of fenced code blocks, symlink/escape/file:// safe).
+3. Strict JSON syntax (no duplicate keys, no NaN/Infinity) & evals/evals.json integrity.
+4. Strict template contracts (hero_refs, storyboard, assembly_spec via postprod_kit SSOT, provider_config):
    required blocks, strict booleans, arithmetic, internal keyframe refs/star hops,
-   word-boundary banned prompt stems, and narrow unambiguous template copy sanity.
-5. Business-leakage, host-path, and masked plaintext-secret scan across skill/.
+   word-boundary banned prompt stems, and matched-template cross-file consistency.
+5. Business-leakage, host-path (Windows/Unix raw & JSON strings), and masked plaintext-secret scan across skill/.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import math
+import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
-VALID_FPS = {24, 25, 30, 60}
-VALID_AUDIO_MODES = {
-    "vo_plus_bgm",
-    "zero_vo_pure_asmr",
-    "cinema_sfx_only",
-    "bgm_plus_foley",
-    "silent_pdp",
-}
-VALID_FRAME_INTERP = {"off", "rife_quarantine"}
-VALID_FPS_POLICIES = {"match_master_cfr", "native_24_cfr", "live_action_30_cfr"}
-VALID_CAPTION_RENDERERS = {
-    "auto_probe",
-    "pillow_rgba",
-    "pillow_raqm",
-    "libass",
-    "chromium_png",
-    "remotion",
-    "manual_cue_only",
-}
+REPO_ROOT = Path(__file__).resolve().parent.parent
+KIT_PATH = REPO_ROOT / "skill" / "ai-video-production" / "scripts" / "postprod_kit.py"
+
+
+def _load_postprod_kit() -> Any:
+    prev_flag = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location("postprod_kit", KIT_PATH)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Unable to load postprod_kit from {KIT_PATH}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    finally:
+        sys.dont_write_bytecode = prev_flag
+
+
+postprod_kit = _load_postprod_kit()
 
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
@@ -48,29 +52,58 @@ ALLOWED_FRONTMATTER_KEYS = {
     "compatibility",
 }
 
+REQUIRED_COMPLIANCE_KEYS = {
+    "real_product_verified_in_stock",
+    "no_fake_ai_web_ui",
+    "no_unbranded_white_label_wash",
+    "no_unauthorized_pixel_copy",
+    "no_secrets_in_files",
+}
+
 SECRET_PATTERN = re.compile(
-    r"(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})"
+    r"(?:"
+    r"sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}"
+    r"|sk_[A-Za-z0-9]{20,}"
+    r"|gh[pousr]_[A-Za-z0-9]{20,}"
+    r"|github_pat_[A-Za-z0-9_]{20,}"
+    r"|AIza[0-9A-Za-z_-]{20,}"
+    r"|AKIA[0-9A-Z]{16}"
+    r"|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----"
+    r")"
 )
 HOST_PATH_PATTERN = re.compile(
-    r"[A-Za-z]:\\(?:Users|Workspace|Toolbox|Infra|Desktop|Documents)\\",
+    r"(?:"
+    r"[A-Za-z]:[\\/](?:Users|Workspace|Toolbox|Infra|Desktop|Documents|Windows|Program Files)[\\/]"
+    r"|(?<![A-Za-z0-9_:/])/(?:Users|home)/[A-Za-z0-9._-]+/"
+    r")",
     re.IGNORECASE,
 )
 
 BANNED_PROMPT_PATTERNS = [
     re.compile(r"\bwarm\s+golden\b", re.IGNORECASE),
-    re.compile(r"\bstudio\s+fill\s+light\b", re.IGNORECASE),
-    re.compile(r"\bfairy[- ]light\b", re.IGNORECASE),
-    re.compile(r"\bcozy\s+warm\s+glow\b", re.IGNORECASE),
-    re.compile(r"\bporcelain\s+skin\b", re.IGNORECASE),
+    re.compile(r"\bgolden\s+hour\s+glow\b", re.IGNORECASE),
+    re.compile(r"\bwarm\s+string\s+lights?\b", re.IGNORECASE),
+    re.compile(r"\bstudio\s+fill(?:\s+light)?\b", re.IGNORECASE),
+    re.compile(r"\bfairy[- ]lights?\b", re.IGNORECASE),
+    re.compile(r"\bcozy\s+warm(?:\s+glow)?\b", re.IGNORECASE),
+    re.compile(r"\bcinematic\s+soft\s+diffused\s+lighting\b", re.IGNORECASE),
+    re.compile(r"\bring\s+light\s+beauty\s+glow\b", re.IGNORECASE),
+    re.compile(r"\bporcelain\s+(?:skin|complexion|face)\b", re.IGNORECASE),
+    re.compile(r"\bflawless\s+skin\b", re.IGNORECASE),
+    re.compile(r"\bmasterpiece\b", re.IGNORECASE),
+    re.compile(r"\bultra[- ]sharp\b", re.IGNORECASE),
+    re.compile(r"\bsmooth\s+gimbal\s+glide\b", re.IGNORECASE),
     re.compile(r"\bunbranded\b", re.IGNORECASE),
     re.compile(r"\bmorph(?:ing|ed|s)?\b", re.IGNORECASE),
     re.compile(r"\bfast\s+zoom\b", re.IGNORECASE),
-    re.compile(r"\b8k\b", re.IGNORECASE),
+    re.compile(r"(?<![A-Za-z0-9])8k(?![A-Za-z0-9])", re.IGNORECASE),
     re.compile(r"\bdslr\b", re.IGNORECASE),
     re.compile(r"\bspin(?:ning|s)?\b", re.IGNORECASE),
     re.compile(r"\b360(?:\s*°|\s*deg(?:ree)?s?)?\b", re.IGNORECASE),
     re.compile(r"\b(?:TBD|TODO)\b|待补充", re.IGNORECASE),
 ]
+
+PORCELAIN_MATERIAL_WARN_PATTERN = re.compile(r"\bporcelain\b", re.IGNORECASE)
 
 NARROW_TEMPLATE_COPY_PATTERNS = [
     re.compile(r"(?<![A-Za-z0-9_])#(?:magsafe|apple\s*watch|applewatch|ipod|lego)\b", re.IGNORECASE),
@@ -79,19 +112,27 @@ NARROW_TEMPLATE_COPY_PATTERNS = [
     re.compile(r"\b(?:TBD|TODO)\b|待补充", re.IGNORECASE),
 ]
 
+FENCED_CODE_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
+
 
 def mask_secret(val: str) -> str:
-    if len(val) <= 8:
+    if len(val) <= 4:
         return "***"
+    if len(val) <= 8:
+        return f"{val[:2]}***"
     return f"{val[:4]}***{val[-2:]}"
 
 
 def is_num(val: object) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool)
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val)
 
 
 def is_strict_int(val: object) -> bool:
     return isinstance(val, int) and not isinstance(val, bool)
+
+
+def load_json_strict(text: str) -> Any:
+    return postprod_kit.load_json_strict(text)
 
 
 def load_local_blocklist(repo_root: Path) -> re.Pattern[str] | None:
@@ -109,14 +150,14 @@ def load_local_blocklist(repo_root: Path) -> re.Pattern[str] | None:
     return re.compile("(" + "|".join(re.escape(t) for t in terms) + ")", re.IGNORECASE)
 
 
-def parse_simple_frontmatter(text: str) -> dict[str, str]:
+def parse_simple_frontmatter(text: str) -> dict[str, Any]:
     """Parse standard SKILL.md YAML frontmatter using stdlib only."""
-    match = re.match(r"^---\r?\n(.*?)\r?\n---", text, re.DOTALL)
+    match = re.match(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", text, re.DOTALL)
     if not match:
         raise ValueError("Missing or malformed YAML frontmatter delimiters (--- ... ---).")
 
     lines = match.group(1).splitlines()
-    data: dict[str, str] = {}
+    data: dict[str, Any] = {}
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -127,15 +168,41 @@ def parse_simple_frontmatter(text: str) -> dict[str, str]:
         if not kv:
             raise ValueError(f"Unrecognized frontmatter line: {line!r}")
         key, val = kv.group(1), kv.group(2).strip()
+        if key in data:
+            raise ValueError(f"Duplicate frontmatter key: {key!r}")
+
         if val in (">-", ">", "|-", "|"):
             fold = val.startswith(">")
             block: list[str] = []
             i += 1
-            while i < len(lines) and (lines[i].startswith("  ") or not lines[i].strip()):
+            while i < len(lines) and (lines[i].startswith(("  ", "\t")) or not lines[i].strip()):
                 block.append(lines[i].strip())
                 i += 1
             data[key] = (" ".join(b for b in block if b) if fold else "\n".join(block)).strip()
             continue
+
+        if val == "":
+            # Support single-level nested mapping (e.g., metadata:)
+            nested: dict[str, str] = {}
+            i += 1
+            while i < len(lines):
+                nxt = lines[i]
+                if not nxt.strip() or nxt.lstrip().startswith("#"):
+                    i += 1
+                    continue
+                if not nxt.startswith(("  ", "\t")):
+                    break
+                nkv = re.match(r"^[ \t]+([A-Za-z0-9_.-]+):\s*(.*)$", nxt)
+                if not nkv:
+                    raise ValueError(f"Unrecognized nested frontmatter line under {key!r}: {nxt!r}")
+                nk, nv = nkv.group(1), nkv.group(2).strip()
+                if (nv.startswith('"') and nv.endswith('"')) or (nv.startswith("'") and nv.endswith("'")):
+                    nv = nv[1:-1]
+                nested[nk] = nv
+                i += 1
+            data[key] = nested if nested else ""
+            continue
+
         if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
             val = val[1:-1]
         data[key] = val
@@ -171,125 +238,203 @@ def _validate_evals(evals_obj: object, errors: list[str]) -> None:
             errors.append(f"evals/evals.json evals[{idx}].expectations must be a non-empty list of strings.")
 
 
-def _validate_hero(hero: object, errors: list[str]) -> None:
+def _validate_hero(hero: object, errors: list[str], *, mode: str = "template", label: str = "hero_refs.template.json") -> None:
     if not isinstance(hero, dict):
-        errors.append("hero_refs.template.json must be a JSON object.")
+        errors.append(f"{label} must be a JSON object.")
         return
     items = hero.get("items")
     if not isinstance(items, list) or not items:
-        errors.append("hero_refs.template.json must contain a non-empty 'items' array.")
+        errors.append(f"{label} must contain a non-empty 'items' array.")
         return
     for idx, item in enumerate(items):
         if not isinstance(item, dict):
-            errors.append(f"hero_refs.template.json items[{idx}] must be an object.")
+            errors.append(f"{label} items[{idx}] must be an object.")
             continue
-        if not str(item.get("live_status", "")).startswith("PENDING"):
-            errors.append(f"hero_refs.template.json items[{idx}].live_status must start with 'PENDING'.")
-        if item.get("watermark_free") is not False:
-            errors.append(f"hero_refs.template.json items[{idx}].watermark_free must strictly be boolean false.")
+        live_status = item.get("live_status")
+        if mode == "template":
+            if not isinstance(live_status, str) or not live_status.startswith("PENDING"):
+                errors.append(f"{label} items[{idx}].live_status must start with 'PENDING'.")
+            if item.get("watermark_free") is not False:
+                errors.append(f"{label} items[{idx}].watermark_free must strictly be boolean false.")
+        else:
+            if not isinstance(live_status, str) or not live_status.strip():
+                errors.append(f"{label} items[{idx}].live_status must be a non-empty string.")
+            if not isinstance(item.get("watermark_free"), bool):
+                errors.append(f"{label} items[{idx}].watermark_free must be a boolean.")
         min_edge = item.get("min_short_edge_px")
         if not is_num(min_edge) or min_edge < 600:
-            errors.append(f"hero_refs.template.json items[{idx}].min_short_edge_px must be >= 600.")
+            errors.append(f"{label} items[{idx}].min_short_edge_px must be >= 600.")
 
 
-def _validate_storyboard(sb: object, errors: list[str]) -> None:
+def _parse_ver(ver: object) -> tuple[int, ...] | None:
+    if not isinstance(ver, str) or ver not in postprod_kit.VALID_SCHEMA_VERSIONS:
+        return None
+    return tuple(int(p) for p in ver.split("."))
+
+
+def _validate_storyboard(
+    sb: object,
+    errors: list[str],
+    warnings: list[str] | None = None,
+    *,
+    mode: str = "template",
+    label: str = "storyboard.template.json",
+) -> None:
+    if warnings is None:
+        warnings = []
     if not isinstance(sb, dict):
-        errors.append("storyboard.template.json must be a JSON object.")
+        errors.append(f"{label} must be a JSON object.")
         return
+
+    schema_ver = sb.get("schema_version", "1.0")
+    ver_tuple = _parse_ver(schema_ver)
+    if ver_tuple is None:
+        errors.append(f"{label} schema_version must be one of {sorted(postprod_kit.VALID_SCHEMA_VERSIONS)}, got {schema_ver!r}.")
+        ver_tuple = (1, 0)
 
     bt = sb.get("benchmark_template")
     if not isinstance(bt, dict) or not bt:
-        errors.append("storyboard.template.json must contain a non-empty 'benchmark_template' object.")
+        errors.append(f"{label} must contain a non-empty 'benchmark_template' object.")
     else:
-        if not str(bt.get("status", "")).startswith("PENDING"):
-            errors.append(f"storyboard.template.json benchmark_template.status must start with 'PENDING', got {bt.get('status')!r}.")
-        if bt.get("suitability_status") != "PENDING":
-            errors.append(f"storyboard.template.json benchmark_template.suitability_status must be 'PENDING', got {bt.get('suitability_status')!r}.")
-        if bt.get("pixel_copy_free_verified") is not False:
-            errors.append("storyboard.template.json benchmark_template.pixel_copy_free_verified must strictly be boolean false.")
+        st = bt.get("status")
+        ss = bt.get("suitability_status")
+        if mode == "template":
+            if not isinstance(st, str) or not st.startswith("PENDING"):
+                errors.append(f"{label} benchmark_template.status must start with 'PENDING', got {st!r}.")
+            if ss != "PENDING":
+                errors.append(f"{label} benchmark_template.suitability_status must be 'PENDING', got {ss!r}.")
+            if bt.get("pixel_copy_free_verified") is not False:
+                errors.append(f"{label} benchmark_template.pixel_copy_free_verified must strictly be boolean false.")
+        else:
+            if not isinstance(st, str) or not st.strip():
+                errors.append(f"{label} benchmark_template.status must be a non-empty string.")
+            if ss not in ("PENDING", "PASS", "FAIL"):
+                errors.append(f"{label} benchmark_template.suitability_status must be PENDING/PASS/FAIL, got {ss!r}.")
+            if not isinstance(bt.get("pixel_copy_free_verified"), bool):
+                errors.append(f"{label} benchmark_template.pixel_copy_free_verified must be a boolean.")
 
-    ver_tuple = _parse_ver(str(sb.get("schema_version", "1.0")))
     mc = sb.get("market_context")
     if ver_tuple >= (1, 1):
         if not isinstance(mc, dict) or not mc:
-            errors.append("storyboard.template.json schema >= 1.1 must contain a non-empty 'market_context' object.")
+            errors.append(f"{label} schema >= 1.1 must contain a non-empty 'market_context' object.")
     if isinstance(mc, dict) and mc:
         for req_s in ("target_country", "target_platform", "language_locale"):
             if not isinstance(mc.get(req_s), str) or not mc[req_s].strip():
-                errors.append(f"storyboard.template.json market_context.{req_s} must be a non-empty string.")
+                errors.append(f"{label} market_context.{req_s} must be a non-empty string.")
         ths = mc.get("trend_hook_strategy")
         if ths not in ("evergreen_core", "timely_trend_hook"):
-            errors.append(f"storyboard.template.json market_context.trend_hook_strategy invalid: {ths!r}.")
-        if not str(mc.get("trend_check_status", "")).startswith("PENDING"):
+            errors.append(f"{label} market_context.trend_hook_strategy invalid: {ths!r}.")
+        tcs = mc.get("trend_check_status")
+        if not isinstance(tcs, str) or not tcs.strip():
+            errors.append(f"{label} market_context.trend_check_status must be a non-empty string.")
+        elif mode == "template" and not tcs.startswith("PENDING"):
+            errors.append(f"{label} market_context.trend_check_status must start with 'PENDING', got {tcs!r}.")
+        if isinstance(tcs, str) and tcs.startswith("PENDING") and ths == "timely_trend_hook":
             errors.append(
-                f"storyboard.template.json market_context.trend_check_status must start with 'PENDING', got {mc.get('trend_check_status')!r}."
+                f"{label} market_context cannot combine trend_check_status='{tcs}' with trend_hook_strategy='timely_trend_hook'."
             )
 
     cc = sb.get("compliance_check")
-    if not isinstance(cc, dict) or not any(not k.startswith("_") for k in cc):
-        errors.append("storyboard.template.json must contain a non-empty 'compliance_check' object.")
+    if not isinstance(cc, dict) or not cc:
+        errors.append(f"{label} must contain a non-empty 'compliance_check' object.")
     else:
         for k, v in cc.items():
-            if not k.startswith("_") and v is not False:
-                errors.append(f"storyboard.template.json compliance_check.{k} must strictly be boolean false.")
+            if not isinstance(k, str) or k.startswith("_"):
+                errors.append(f"{label} compliance_check key '{k}' is forbidden (must contain pure boolean keys only, no _note).")
+            elif mode == "template" and v is not False:
+                errors.append(f"{label} compliance_check.{k} must strictly be boolean false.")
+            elif mode != "template" and not isinstance(v, bool):
+                errors.append(f"{label} compliance_check.{k} must strictly be boolean.")
+        missing_cc = sorted(REQUIRED_COMPLIANCE_KEYS - set(cc.keys()))
+        if missing_cc:
+            errors.append(f"{label} compliance_check missing core required keys: {missing_cc}.")
 
     bs = sb.get("budget_summary")
     if not isinstance(bs, dict):
-        errors.append("storyboard.template.json must contain a 'budget_summary' object.")
+        errors.append(f"{label} must contain a 'budget_summary' object.")
     else:
-        if bs.get("approval_status") != "PENDING_USER_APPROVAL":
-            errors.append("storyboard.template.json budget_summary.approval_status must be 'PENDING_USER_APPROVAL'.")
+        if mode == "template" and bs.get("approval_status") != "PENDING_USER_APPROVAL":
+            errors.append(f"{label} budget_summary.approval_status must be 'PENDING_USER_APPROVAL'.")
+        elif not isinstance(bs.get("approval_status"), str) or not bs["approval_status"].strip():
+            errors.append(f"{label} budget_summary.approval_status must be a non-empty string.")
         nums = [bs.get(k) for k in ("image_est", "video_est", "audio_est", "total_est", "cap_limit")]
-        if not all(is_num(x) for x in nums):
-            errors.append("storyboard.template.json budget_summary est/cap fields must be numeric.")
+        if not all(is_num(x) and float(x) >= 0 for x in nums):
+            errors.append(f"{label} budget_summary est/cap fields must be non-negative finite numbers.")
         else:
-            expected_total = bs["image_est"] + bs["video_est"] + bs["audio_est"]
-            if abs(expected_total - bs["total_est"]) > 1e-6:
-                errors.append(f"storyboard.template.json budget_summary.total_est ({bs['total_est']}) != sum ({expected_total}).")
-            if bs["cap_limit"] < bs["total_est"]:
-                errors.append("storyboard.template.json budget_summary.cap_limit must be >= total_est.")
+            expected_total = float(bs["image_est"]) + float(bs["video_est"]) + float(bs["audio_est"])
+            if abs(expected_total - float(bs["total_est"])) > 1e-6:
+                errors.append(f"{label} budget_summary.total_est ({bs['total_est']}) != sum ({expected_total}).")
+            if float(bs["cap_limit"]) < float(bs["total_est"]) - 1e-6:
+                errors.append(f"{label} budget_summary.cap_limit must be >= total_est.")
 
     vo = sb.get("voiceover")
     if isinstance(vo, dict) and vo.get("enabled") is True:
-        script = str(vo.get("script", ""))
-        cc_val = vo.get("char_count")
-        if not is_strict_int(cc_val) or cc_val != len(script):
-            errors.append(f"storyboard.template.json voiceover.char_count ({cc_val!r}) != len(script) ({len(script)}).")
-        for pat in NARROW_TEMPLATE_COPY_PATTERNS:
-            m = pat.search(script)
-            if m:
-                errors.append(f"storyboard.template.json voiceover.script contains banned template phrase: '{m.group(0)}'.")
+        script = vo.get("script")
+        if not isinstance(script, str):
+            errors.append(f"{label} voiceover.script must be a string when voiceover.enabled=true.")
+        else:
+            cc_val = vo.get("char_count")
+            if not is_strict_int(cc_val) or cc_val != len(script):
+                errors.append(f"{label} voiceover.char_count ({cc_val!r}) != len(script) ({len(script)}).")
+            for pat in NARROW_TEMPLATE_COPY_PATTERNS:
+                m = pat.search(script)
+                if m:
+                    errors.append(f"{label} voiceover.script contains banned template phrase: '{m.group(0)}'.")
 
     kfs = sb.get("keyframes")
     kf_ids: set[str] = set()
     kf_parents: dict[str, list[str]] = {}
+    img_item_sum = 0.0
+    has_img_items = False
+
     if not isinstance(kfs, list) or not kfs:
-        errors.append("storyboard.template.json must contain a non-empty 'keyframes' array.")
+        errors.append(f"{label} must contain a non-empty 'keyframes' array.")
     else:
         for idx, kf in enumerate(kfs):
             if not isinstance(kf, dict):
+                errors.append(f"{label} keyframes[{idx}] must be an object.")
                 continue
             kid = kf.get("id")
             if not isinstance(kid, str) or not kid.strip():
-                errors.append(f"storyboard.template.json keyframes[{idx}].id must be non-empty.")
-            elif kid in kf_ids:
-                errors.append(f"storyboard.template.json duplicate keyframe id '{kid}'.")
-            else:
-                kf_ids.add(kid)
-                parents: list[str] = []
-                for ref in kf.get("refs", []):
-                    if isinstance(ref, str) and ref.startswith("@keyframe:"):
-                        parents.append(ref.split(":", 1)[1])
-                kf_parents[kid] = parents
+                errors.append(f"{label} keyframes[{idx}].id must be non-empty.")
+                continue
+            if kid in kf_ids:
+                errors.append(f"{label} duplicate keyframe id '{kid}'.")
+                continue
+            kf_ids.add(kid)
+
+            refs = kf.get("refs")
+            if "refs" in kf and not isinstance(refs, list):
+                errors.append(f"{label} keyframe '{kid}'.refs must be a list when provided.")
+                refs = []
+            parents: list[str] = []
+            for r_idx, ref in enumerate(refs or []):
+                if not isinstance(ref, str):
+                    errors.append(f"{label} keyframe '{kid}'.refs[{r_idx}] must be a string.")
+                    continue
+                if ref.startswith("@keyframe:"):
+                    parents.append(ref.split(":", 1)[1])
+            kf_parents[kid] = parents
+
+            if "est_cost" in kf and kf.get("est_cost") is not None:
+                if not is_num(kf["est_cost"]) or float(kf["est_cost"]) < 0:
+                    errors.append(f"{label} keyframe '{kid}'.est_cost must be >= 0.")
+                else:
+                    has_img_items = True
+                    img_item_sum += float(kf["est_cost"])
 
         for kid, parents in kf_parents.items():
             for p in parents:
                 if p not in kf_ids:
-                    errors.append(f"storyboard.template.json keyframe '{kid}' references missing '@keyframe:{p}'.")
+                    errors.append(f"{label} keyframe '{kid}' references missing '@keyframe:{p}'.")
+
+        reported_cycles: set[str] = set()
 
         def hop_depth(node: str, visiting: set[str]) -> int:
             if node in visiting:
-                errors.append(f"storyboard.template.json circular @keyframe reference involving '{node}'.")
+                if node not in reported_cycles:
+                    reported_cycles.add(node)
+                    errors.append(f"{label} circular @keyframe reference involving '{node}'.")
                 return 99
             ps = [p for p in kf_parents.get(node, []) if p in kf_ids]
             if not ps:
@@ -299,27 +444,64 @@ def _validate_storyboard(sb: object, errors: list[str]) -> None:
             visiting.remove(node)
             return d
 
-        for kid in kf_ids:
-            if hop_depth(kid, set()) > 2:
-                errors.append(f"storyboard.template.json keyframe '{kid}' exceeds max 2-hop star anchor chain.")
+        for kid in sorted(kf_ids):
+            depth = hop_depth(kid, set())
+            if 2 < depth < 99:
+                errors.append(f"{label} keyframe '{kid}' exceeds max 2-hop star anchor chain (depth={depth}).")
 
-    la = sb.get("lighting_anchor", {})
-    anchor_id = la.get("anchor_keyframe_id") if isinstance(la, dict) else None
-    if not isinstance(anchor_id, str) or anchor_id not in kf_ids:
-        errors.append(f"storyboard.template.json lighting_anchor.anchor_keyframe_id '{anchor_id}' not found in keyframes.")
+    la = sb.get("lighting_anchor")
+    if not isinstance(la, dict):
+        errors.append(f"{label} must contain a 'lighting_anchor' object.")
+    else:
+        anchor_id = la.get("anchor_keyframe_id")
+        if not isinstance(anchor_id, str) or anchor_id not in kf_ids:
+            errors.append(f"{label} lighting_anchor.anchor_keyframe_id '{anchor_id}' not found in keyframes.")
 
-    vids = sb.get("videos", [])
+    vids = sb.get("videos")
+    vid_item_sum = 0.0
+    has_vid_items = False
+    if vids is not None and not isinstance(vids, list):
+        errors.append(f"{label} videos must be a list.")
+        vids = []
     if isinstance(vids, list):
         for idx, v in enumerate(vids):
             if not isinstance(v, dict):
+                errors.append(f"{label} videos[{idx}] must be an object.")
                 continue
             ff = v.get("first_frame")
             if not isinstance(ff, str) or ff not in kf_ids:
-                errors.append(f"storyboard.template.json videos[{idx}].first_frame '{ff}' not found in keyframes.")
+                errors.append(f"{label} videos[{idx}].first_frame '{ff}' not found in keyframes.")
             lf = v.get("last_frame")
+            if v.get("capability") == "video.fl2v_physics" and (not isinstance(lf, str) or not lf.strip()):
+                errors.append(f"{label} videos[{idx}] uses video.fl2v_physics and must specify a non-empty last_frame.")
             if lf is not None and lf != "":
                 if not isinstance(lf, str) or lf not in kf_ids:
-                    errors.append(f"storyboard.template.json videos[{idx}].last_frame '{lf}' not found in keyframes.")
+                    errors.append(f"{label} videos[{idx}].last_frame '{lf}' not found in keyframes.")
+            if "duration_s" in v and (not is_num(v.get("duration_s")) or float(v["duration_s"]) <= 0):
+                errors.append(f"{label} videos[{idx}].duration_s must be > 0.")
+            if "est_cost" in v and v.get("est_cost") is not None:
+                if not is_num(v["est_cost"]) or float(v["est_cost"]) < 0:
+                    errors.append(f"{label} videos[{idx}].est_cost must be >= 0.")
+                else:
+                    has_vid_items = True
+                    vid_item_sum += float(v["est_cost"])
+
+    if isinstance(bs, dict) and all(is_num(bs.get(k)) for k in ("image_est", "video_est", "audio_est")):
+        if has_img_items and abs(img_item_sum - float(bs["image_est"])) > 1e-6:
+            errors.append(
+                f"{label} budget_summary.image_est ({bs['image_est']}) != sum(keyframes[*].est_cost) ({img_item_sum})."
+            )
+        if has_vid_items and abs(vid_item_sum - float(bs["video_est"])) > 1e-6:
+            errors.append(
+                f"{label} budget_summary.video_est ({bs['video_est']}) != sum(videos[*].est_cost) ({vid_item_sum})."
+            )
+        audio_items = [sb.get(k) for k in ("voiceover", "bgm") if isinstance(sb.get(k), dict) and "est_cost" in sb[k]]
+        if audio_items and all(is_num(x.get("est_cost")) for x in audio_items):
+            aud_sum = sum(float(x["est_cost"]) for x in audio_items)
+            if abs(aud_sum - float(bs["audio_est"])) > 1e-6:
+                errors.append(
+                    f"{label} budget_summary.audio_est ({bs['audio_est']}) != sum(voiceover/bgm est_cost) ({aud_sum})."
+                )
 
     prompt_blobs = [str(kf.get("prompt", "")) for kf in (kfs or []) if isinstance(kf, dict)] + [
         f"{v.get('prompt', '')}\n{v.get('fallback_prompt', '')}" for v in (vids or []) if isinstance(v, dict)
@@ -328,166 +510,192 @@ def _validate_storyboard(sb: object, errors: list[str]) -> None:
     for pat in BANNED_PROMPT_PATTERNS:
         m = pat.search(joined)
         if m:
-            errors.append(f"storyboard.template.json prompt contains banned stem: '{m.group(0)}'.")
+            errors.append(f"{label} prompt contains banned stem: '{m.group(0)}'.")
+    if not any("porcelain" in e.lower() for e in errors):
+        m_porc = PORCELAIN_MATERIAL_WARN_PATTERN.search(joined)
+        if m_porc:
+            warnings.append(
+                f"{label} prompt contains bare '{m_porc.group(0)}' (allowed only when describing real ceramic product, forbidden for skin/texture)."
+            )
 
 
-def _parse_ver(ver: object) -> tuple[int, ...]:
-    if not isinstance(ver, str):
-        return (1, 0)
-    parts: list[int] = []
-    for p in ver.strip().split("."):
-        if p.isdigit():
-            parts.append(int(p))
-        else:
-            break
-    return tuple(parts) if parts else (1, 0)
+def _validate_assembly(
+    asm: object,
+    errors: list[str],
+    warnings: list[str],
+    label: str = "assembly_spec.template.json",
+    *,
+    allow_post_exec: bool = False,
+) -> dict[str, Any]:
+    """Single-source assembly validator delegating structural & timeline checks to postprod_kit.analyze_assembly_spec()."""
+    plan = postprod_kit.analyze_assembly_spec(asm, allow_post_exec=allow_post_exec)
+    for e in plan.get("errors", []):
+        errors.append(f"{label} {e}" if not str(e).startswith(label) else str(e))
+    for w in plan.get("warnings", []):
+        warnings.append(f"{label} {w}" if not str(w).startswith(label) else str(w))
+
+    if isinstance(asm, dict) and isinstance(asm.get("overlays"), list):
+        for ov in asm["overlays"]:
+            if not isinstance(ov, dict):
+                continue
+            for field in ("text", "headline", "button_text"):
+                val = str(ov.get(field, "") or "")
+                for pat in NARROW_TEMPLATE_COPY_PATTERNS:
+                    m = pat.search(val)
+                    if m:
+                        errors.append(
+                            f"{label} overlay '{ov.get('id')}' {field} contains banned template phrase: '{m.group(0)}'."
+                        )
+    return plan
 
 
-def _validate_assembly(asm: object, errors: list[str], warnings: list[str], label: str = "assembly_spec.template.json") -> None:
-    if not isinstance(asm, dict):
+def _validate_provider_config(pc: object, errors: list[str], label: str = "provider_config.template.json") -> None:
+    if not isinstance(pc, dict):
         errors.append(f"{label} must be a JSON object.")
         return
 
-    schema_ver = str(asm.get("schema_version", "1.0"))
-    ver_tuple = _parse_ver(schema_ver)
-    audio_mode = asm.get("audio_mode")
-    if ver_tuple >= (1, 1):
-        if not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES:
-            errors.append(f"{label} schema {schema_ver} requires audio_mode in {sorted(VALID_AUDIO_MODES)}, got {audio_mode!r}.")
-    elif audio_mode is not None and (not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES):
-        errors.append(f"{label} audio_mode must be in {sorted(VALID_AUDIO_MODES)}, got {audio_mode!r}.")
-
-    out = asm.get("output")
-    width = out.get("width") if isinstance(out, dict) else None
-    height = out.get("height") if isinstance(out, dict) else None
-    fps = out.get("fps") if isinstance(out, dict) else None
-    if not is_strict_int(width) or width <= 0 or not is_strict_int(height) or height <= 0:
-        errors.append(f"{label} output.width/height must be positive integers.")
-        width = 1080
-    if not is_strict_int(fps) or fps not in VALID_FPS:
-        errors.append(f"{label} output.fps must be one of {sorted(VALID_FPS)}, got {fps!r}.")
-    if isinstance(out, dict):
-        fp = out.get("fps_policy")
-        if fp is not None and fp not in VALID_FPS_POLICIES:
-            errors.append(f"{label} output.fps_policy must be in {sorted(VALID_FPS_POLICIES)}, got {fp!r}.")
-        cr = out.get("caption_renderer")
-        if cr is not None and cr not in VALID_CAPTION_RENDERERS:
-            errors.append(f"{label} output.caption_renderer must be in {sorted(VALID_CAPTION_RENDERERS)}, got {cr!r}.")
-
-    optics = asm.get("optics_profile")
-    if not isinstance(optics, dict) or optics.get("apply_before_overlays") is not True or optics.get("disable_artificial_sharpen") is not True:
-        errors.append(f"{label} optics_profile must set apply_before_overlays=true and disable_artificial_sharpen=true.")
-
-    segs = asm.get("segments")
-    total_dur_s = 0.0
-    if not isinstance(segs, list) or not segs:
-        errors.append(f"{label} must contain a non-empty 'segments' array.")
+    bg = pc.get("budget_guard")
+    if not isinstance(bg, dict):
+        errors.append(f"{label} must contain a 'budget_guard' object.")
     else:
-        for idx, seg in enumerate(segs):
-            if not isinstance(seg, dict) or not is_num(seg.get("dur_s")) or seg["dur_s"] <= 0 or not is_num(seg.get("speed")):
-                errors.append(f"{label} segments[{idx}] must have dur_s > 0 and numeric speed.")
-                continue
-            spd = float(seg["speed"])
-            if not (0.90 <= spd <= 1.10):
-                errors.append(f"{label} segments[{idx}].speed must be within [0.90, 1.10], got {spd!r}.")
-            fi = seg.get("frame_interp")
-            if fi is not None and fi not in VALID_FRAME_INTERP:
-                errors.append(f"{label} segments[{idx}].frame_interp must be in {sorted(VALID_FRAME_INTERP)}, got {fi!r}.")
-            total_dur_s += float(seg["dur_s"])
-            if idx + 1 < len(segs) and isinstance(segs[idx + 1], dict):
-                t_out = seg.get("transition_out")
-                t_in = segs[idx + 1].get("transition_in")
-                if t_out is not None and t_in is not None and str(t_out) != str(t_in):
-                    errors.append(f"{label} boundary conflict: segments[{idx}].transition_out ({t_out!r}) != segments[{idx+1}].transition_in ({t_in!r}).")
+        if bg.get("require_user_approval_before_paid_run") is not True:
+            errors.append(
+                f"{label} budget_guard.require_user_approval_before_paid_run must strictly be boolean true."
+            )
+        max_att = bg.get("max_generation_attempts_per_shot", bg.get("max_retries_per_shot"))
+        if not is_strict_int(max_att) or not (1 <= max_att <= 3):
+            errors.append(f"{label} budget_guard max attempts/retries per shot must be int in [1, 3], got {max_att!r}.")
+        stop_fail = bg.get("stop_after_consecutive_same_spot_failures")
+        if not is_strict_int(stop_fail) or not (1 <= stop_fail <= 2):
+            errors.append(f"{label} budget_guard.stop_after_consecutive_same_spot_failures must be int in [1, 2], got {stop_fail!r}.")
+        cap_mult = bg.get("default_cap_multiplier")
+        if not is_num(cap_mult) or float(cap_mult) < 1.0:
+            errors.append(f"{label} budget_guard.default_cap_multiplier must be >= 1.0, got {cap_mult!r}.")
 
-    exempts = asm.get("static_exempt_ranges")
-    if exempts is not None:
-        if not isinstance(exempts, list):
-            errors.append(f"{label} static_exempt_ranges must be a list of {{t0, t1}} objects.")
-        else:
-            for idx, ex in enumerate(exempts):
-                if not isinstance(ex, dict) or not is_num(ex.get("t0")) or not is_num(ex.get("t1")):
-                    errors.append(f"{label} static_exempt_ranges[{idx}] must have numeric t0 and t1.")
-                    continue
-                et0, et1 = float(ex["t0"]), float(ex["t1"])
-                if et0 < 0 or et1 <= et0 or (total_dur_s > 0 and et1 > total_dur_s + 1e-6):
-                    errors.append(f"{label} static_exempt_ranges[{idx}] ({et0}..{et1}) exceeds [0, {total_dur_s:.4f}].")
-
-    am = asm.get("audio_mix")
-    if not isinstance(am, dict):
-        errors.append(f"{label} must contain an 'audio_mix' object.")
-    else:
-        if am.get("whisper_phantom_speech_checked") is not False:
-            errors.append(f"{label} audio_mix.whisper_phantom_speech_checked must strictly be boolean false.")
-        has_lufs = "target_lufs_i" in am and am.get("target_lufs_i") is not None
-        has_rms = "target_rms_dbfs" in am and am.get("target_rms_dbfs") is not None
-        if has_lufs and has_rms:
-            errors.append(f"{label} audio_mix cannot set both target_lufs_i and target_rms_dbfs.")
-        if has_lufs:
-            lufs = am.get("target_lufs_i")
-            if not is_num(lufs) or not (-18.0 <= float(lufs) <= -13.0):
-                errors.append(f"{label} audio_mix.target_lufs_i must be within [-18.0, -13.0], got {lufs!r}.")
-        if ver_tuple >= (1, 1) and audio_mode != "silent_pdp" and not has_lufs:
-            errors.append(f"{label} schema {schema_ver} requires audio_mix.target_lufs_i unless audio_mode='silent_pdp'.")
-        if audio_mode != "silent_pdp":
-            tp = am.get("true_peak_ceiling_dbtp")
-            if not is_num(tp) or float(tp) > -2.0:
-                errors.append(f"{label} audio_mix.true_peak_ceiling_dbtp must be <= -2.0, got {tp!r}.")
-
-    max_allowed_w = round(width * 0.88)
-    for ov in asm.get("overlays", []):
-        if not isinstance(ov, dict):
-            continue
-        t0, t1 = ov.get("t0"), ov.get("t1")
-        if not is_num(t0) or not is_num(t1) or float(t0) < 0 or float(t1) <= float(t0):
-            errors.append(f"{label} overlay '{ov.get('id')}' must have 0 <= t0 < t1.")
-        elif total_dur_s > 0 and float(t1) > total_dur_s + 1e-6:
-            errors.append(f"{label} overlay '{ov.get('id')}' t1 ({t1}) exceeds total segment duration ({total_dur_s:.4f}s).")
-        if ov.get("style") == "bold_callout_badge":
-            if ov.get("auto_wrap") is not True or not is_num(ov.get("max_width_px")) or ov["max_width_px"] > max_allowed_w:
-                errors.append(f"{label} overlay '{ov.get('id')}' must set auto_wrap=true and max_width_px<={max_allowed_w}.")
-        for field in ("text", "headline", "button_text"):
-            val = str(ov.get(field, ""))
-            for pat in NARROW_TEMPLATE_COPY_PATTERNS:
-                m = pat.search(val)
-                if m:
-                    errors.append(f"{label} overlay '{ov.get('id')}' {field} contains banned template phrase: '{m.group(0)}'.")
-
-    qcs = asm.get("qa_contact_sheet")
-    if isinstance(qcs, dict) and "tile_gap_px" in qcs:
-        gap = qcs["tile_gap_px"]
-        if not is_strict_int(gap) or gap < 0:
-            errors.append(f"{label} qa_contact_sheet.tile_gap_px must be a non-negative integer.")
-        elif gap == 0:
-            warnings.append(f"{label} qa_contact_sheet.tile_gap_px is 0 (recommended default: 6 to avoid cross-tile bleed).")
-
-
-def _validate_provider_config(pc: object, errors: list[str]) -> None:
-    if not isinstance(pc, dict):
-        errors.append("provider_config.template.json must be a JSON object.")
-        return
-    providers = pc.get("providers", {})
-    if not isinstance(providers, dict):
-        errors.append("provider_config.template.json providers must be an object.")
+    providers = pc.get("providers")
+    if not isinstance(providers, dict) or not providers:
+        errors.append(f"{label} must contain a non-empty 'providers' object.")
         return
     declared = set(providers.keys())
     sandbox_only = {k for k, v in providers.items() if isinstance(v, dict) and v.get("sandbox_probe_only") is True}
 
     for k, v in providers.items():
-        if isinstance(v, dict) and isinstance(v.get("error_classification_precedence"), list):
-            prec = v["error_classification_precedence"]
-            if "safety_policy" in prec and "invalid_input" in prec and prec.index("safety_policy") > prec.index("invalid_input"):
-                errors.append(f"provider_config.template.json providers['{k}'] must rank 'safety_policy' before 'invalid_input'.")
+        if isinstance(v, dict):
+            if v.get("overflow_to_paid_when_busy") is True and v.get("require_approval_before_paid_overflow") is not True:
+                errors.append(
+                    f"{label} providers['{k}'].overflow_to_paid_when_busy=true requires require_approval_before_paid_overflow=true."
+                )
+            if isinstance(v.get("error_classification_precedence"), list):
+                prec = v["error_classification_precedence"]
+                if "safety_policy" in prec and "invalid_input" in prec and prec.index("safety_policy") > prec.index("invalid_input"):
+                    errors.append(f"{label} providers['{k}'] must rank 'safety_policy' before 'invalid_input'.")
 
-    for cap, bindings in pc.get("capability_bindings", {}).items():
-        if not isinstance(bindings, list):
+    cb = pc.get("capability_bindings")
+    if not isinstance(cb, dict) or not cb:
+        errors.append(f"{label} must contain a non-empty 'capability_bindings' object.")
+        return
+    for cap, bindings in cb.items():
+        if not isinstance(bindings, list) or not bindings:
+            errors.append(f"{label} capability_bindings['{cap}'] must be a non-empty array.")
             continue
         for entry in bindings:
-            prefix = str(entry).split(":", 1)[0]
+            if not isinstance(entry, str) or not entry.strip():
+                errors.append(f"{label} capability_bindings['{cap}'] entries must be non-empty strings.")
+                continue
+            prefix = entry.split(":", 1)[0]
             if prefix not in declared:
-                errors.append(f"provider_config.template.json capability_bindings['{cap}'] references undeclared provider '{prefix}'.")
+                errors.append(f"{label} capability_bindings['{cap}'] references undeclared provider '{prefix}'.")
             if prefix in sandbox_only and cap != "video.sandbox_probe":
-                errors.append(f"provider_config.template.json sandbox_probe_only provider '{prefix}' used outside 'video.sandbox_probe' (found in '{cap}').")
+                errors.append(
+                    f"{label} sandbox_probe_only provider '{prefix}' used outside 'video.sandbox_probe' (found in '{cap}')."
+                )
+
+
+def _validate_matched_template_consistency(
+    hero: dict[str, Any],
+    sb: dict[str, Any],
+    asm: dict[str, Any],
+    asm_plan: dict[str, Any],
+    pc: dict[str, Any],
+    errors: list[str],
+) -> None:
+    """Enforce internal consistency across the 4 bundled canonical example templates ONLY."""
+    if sb.get("video_id") != asm.get("video_id"):
+        errors.append(
+            f"Template mismatch: storyboard.video_id ({sb.get('video_id')!r}) != assembly_spec.video_id ({asm.get('video_id')!r})."
+        )
+    out = asm.get("output", {})
+    if isinstance(out, dict):
+        if sb.get("target_fps") != out.get("fps"):
+            errors.append(f"Template mismatch: storyboard.target_fps ({sb.get('target_fps')}) != assembly_spec.output.fps ({out.get('fps')}).")
+        exp_res = f"{out.get('width')}x{out.get('height')}"
+        if sb.get("target_resolution") != exp_res:
+            errors.append(f"Template mismatch: storyboard.target_resolution ({sb.get('target_resolution')!r}) != {exp_res!r}.")
+    if sb.get("audio_mode") != asm.get("audio_mode"):
+        errors.append(f"Template mismatch: storyboard.audio_mode ({sb.get('audio_mode')!r}) != assembly_spec.audio_mode ({asm.get('audio_mode')!r}).")
+
+    tdur = sb.get("target_duration_s")
+    pdur = asm_plan.get("total_dur_s")
+    if is_num(tdur) and is_num(pdur) and abs(float(tdur) - float(pdur)) > 1e-6:
+        errors.append(f"Template mismatch: storyboard.target_duration_s ({tdur}) != assembly planned duration ({pdur}).")
+
+    hero_ids = {str(it.get("item_id")) for it in (hero.get("items") or []) if isinstance(it, dict) and it.get("item_id")}
+    for fid in sb.get("featured_items") or []:
+        if fid not in hero_ids:
+            errors.append(f"Template mismatch: storyboard.featured_items item '{fid}' missing in hero_refs.template.json.")
+
+    cb = pc.get("capability_bindings") or {}
+    req_caps: list[str] = []
+    for k in ("voiceover", "bgm"):
+        blk = sb.get(k)
+        if isinstance(blk, dict) and blk.get("enabled") is True and isinstance(blk.get("capability"), str):
+            req_caps.append(blk["capability"])
+    for coll in ("keyframes", "videos"):
+        for item in sb.get(coll) or []:
+            if isinstance(item, dict) and isinstance(item.get("capability"), str):
+                req_caps.append(item["capability"])
+    for cap in sorted(set(req_caps)):
+        if cap not in cb:
+            errors.append(f"Template mismatch: storyboard capability '{cap}' not bound in provider_config.template.json.")
+
+    # Verify web_recording slices in assembly_spec fit storyboard.web_clips declared slices.
+    slice_durations: dict[str, float] = {}
+    for wc in sb.get("web_clips") or []:
+        if isinstance(wc, dict) and isinstance(wc.get("src"), str):
+            for sl in wc.get("slices") or []:
+                if isinstance(sl, dict) and is_num(sl.get("dur_s")):
+                    slice_durations[wc["src"]] = max(slice_durations.get(wc["src"], 0.0), float(sl["dur_s"]))
+    for idx, seg in enumerate(asm.get("segments") or []):
+        if isinstance(seg, dict) and seg.get("source_type") == "web_recording":
+            p = str(seg.get("path", ""))
+            tl = asm_plan.get("timeline", [])
+            consumed = tl[idx]["src_consumed_s"] if idx < len(tl) else float(seg.get("dur_s", 0)) * float(seg.get("speed", 1))
+            if p in slice_durations and consumed > slice_durations[p] + 1e-6:
+                errors.append(
+                    f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' consumes {consumed}s > storyboard web_clips slice {slice_durations[p]}s."
+                )
+
+
+def _scan_json_strings_for_paths_and_secrets(
+    obj: Any,
+    rel_label: str,
+    local_bl: re.Pattern[str] | None,
+    errors: list[str],
+) -> None:
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            _scan_json_strings_for_paths_and_secrets(v, rel_label, local_bl, errors)
+    elif isinstance(obj, list):
+        for v in obj:
+            _scan_json_strings_for_paths_and_secrets(v, rel_label, local_bl, errors)
+    elif isinstance(obj, str):
+        for m in SECRET_PATTERN.finditer(obj):
+            errors.append(f"Potential plaintext secret '{mask_secret(m.group(0))}' in decoded JSON string of {rel_label}")
+        for m in HOST_PATH_PATTERN.finditer(obj):
+            errors.append(f"Potential host path '{m.group(0)}' in decoded JSON string of {rel_label}")
+        if local_bl is not None:
+            for m in local_bl.finditer(obj):
+                errors.append(f"Blocked private term '{mask_secret(m.group(0))}' in decoded JSON string of {rel_label}")
 
 
 def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
@@ -504,10 +712,10 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
     lines = raw.splitlines()
     if len(lines) > 500:
         errors.append(f"SKILL.md exceeds hard 500-line limit ({len(lines)} lines).")
-    elif len(lines) > 200:
-        warnings.append(f"SKILL.md is {len(lines)} lines (recommended <= 200).")
-    if len(raw) > 7500:
-        warnings.append(f"SKILL.md is {len(raw)} chars (recommended <= 7500 for lean context).")
+    elif len(lines) > 130:
+        warnings.append(f"SKILL.md is {len(lines)} lines (recommended <= 130).")
+    if len(raw) > 7200:
+        warnings.append(f"SKILL.md is {len(raw)} chars (recommended <= 7200 for lean context).")
 
     try:
         fm = parse_simple_frontmatter(raw)
@@ -519,7 +727,7 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
     if unexpected:
         errors.append(f"Unexpected frontmatter keys: {sorted(unexpected)}")
 
-    name = fm.get("name", "").strip()
+    name = str(fm.get("name", "")).strip()
     if not name:
         errors.append("Missing required frontmatter field: 'name'.")
     elif not re.match(r"^[a-z0-9]+(?:-[a-z0-9]+)*$", name) or len(name) > 64:
@@ -527,7 +735,7 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
     elif name != skill_dir.name:
         errors.append(f"Skill name '{name}' does not match directory name '{skill_dir.name}'.")
 
-    desc = fm.get("description", "").strip()
+    desc = str(fm.get("description", "")).strip()
     if not desc:
         errors.append("Missing required frontmatter field: 'description'.")
     else:
@@ -536,17 +744,28 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
         if len(desc) > 1024:
             errors.append(f"Frontmatter 'description' too long ({len(desc)} > 1024 chars).")
 
-    # 2. Relative Markdown link integrity
-    link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+    # 2. Relative Markdown link integrity (outside fenced code blocks; forbid file:// & traversal escapes)
+    link_re = re.compile(r"\[[^\]]+\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+    skill_resolved = skill_dir.resolve()
     for md_file in sorted(skill_dir.rglob("*.md")):
-        content = md_file.read_text(encoding="utf-8")
-        for target in link_re.findall(content):
-            if target.startswith(("http://", "https://", "mailto:", "#", "file://")):
+        content_no_code = FENCED_CODE_BLOCK_RE.sub("", md_file.read_text(encoding="utf-8"))
+        for target in link_re.findall(content_no_code):
+            if target.startswith("file://"):
+                errors.append(f"Forbidden file:// link in {md_file.relative_to(repo_root)}: {target}")
+                continue
+            if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             clean_target = target.split("#", 1)[0].strip()
             if not clean_target:
                 continue
-            resolved = (md_file.parent / clean_target).resolve()
+            candidate = md_file.parent / clean_target
+            if os.path.islink(candidate):
+                errors.append(f"Relative link points to symlink in {md_file.relative_to(repo_root)}: {target}")
+                continue
+            resolved = candidate.resolve()
+            if not resolved.is_relative_to(skill_resolved):
+                errors.append(f"Relative link escapes skill root in {md_file.relative_to(repo_root)}: {target}")
+                continue
             if not resolved.exists():
                 errors.append(f"Broken relative link in {md_file.relative_to(repo_root)}: {target}")
 
@@ -559,11 +778,13 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
         errors.append("Missing evals/evals.json.")
 
     parsed_templates: dict[str, object] = {}
+    parsed_rel: dict[str, str] = {}
     for jf in json_files:
         try:
-            obj = json.loads(jf.read_text(encoding="utf-8"))
+            obj = load_json_strict(jf.read_text(encoding="utf-8"))
             parsed_templates[jf.name] = obj
-        except json.JSONDecodeError as exc:
+            parsed_rel[jf.name] = str(jf.relative_to(repo_root))
+        except (ValueError, json.JSONDecodeError) as exc:
             errors.append(f"Invalid JSON in {jf.relative_to(repo_root)}: {exc}")
 
     if "evals.json" in parsed_templates:
@@ -580,13 +801,27 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
             errors.append(f"Missing or unparseable required template: {req_name}.")
 
     if "hero_refs.template.json" in parsed_templates:
-        _validate_hero(parsed_templates["hero_refs.template.json"], errors)
+        _validate_hero(parsed_templates["hero_refs.template.json"], errors, mode="template")
     if "storyboard.template.json" in parsed_templates:
-        _validate_storyboard(parsed_templates["storyboard.template.json"], errors)
+        _validate_storyboard(parsed_templates["storyboard.template.json"], errors, warnings, mode="template")
+    asm_plan: dict[str, Any] = {}
     if "assembly_spec.template.json" in parsed_templates:
-        _validate_assembly(parsed_templates["assembly_spec.template.json"], errors, warnings)
+        asm_plan = _validate_assembly(parsed_templates["assembly_spec.template.json"], errors, warnings)
     if "provider_config.template.json" in parsed_templates:
         _validate_provider_config(parsed_templates["provider_config.template.json"], errors)
+
+    if all(
+        isinstance(parsed_templates.get(k), dict)
+        for k in ("hero_refs.template.json", "storyboard.template.json", "assembly_spec.template.json", "provider_config.template.json")
+    ):
+        _validate_matched_template_consistency(
+            parsed_templates["hero_refs.template.json"],  # type: ignore[arg-type]
+            parsed_templates["storyboard.template.json"],  # type: ignore[arg-type]
+            parsed_templates["assembly_spec.template.json"],  # type: ignore[arg-type]
+            asm_plan,
+            parsed_templates["provider_config.template.json"],  # type: ignore[arg-type]
+            errors,
+        )
 
     # 5. Business leakage, host path & masked secret scan across skill/
     local_bl = load_local_blocklist(repo_root)
@@ -603,7 +838,11 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
             errors.append(f"Potential host path '{m.group(0)}' in {rel_f}")
         if local_bl is not None:
             for m in local_bl.finditer(text):
-                errors.append(f"Blocked private term '{m.group(0)}' in {rel_f}")
+                errors.append(f"Blocked private term '{mask_secret(m.group(0))}' in {rel_f}")
+
+    for name_key, obj in parsed_templates.items():
+        if name_key != "evals.json":
+            _scan_json_strings_for_paths_and_secrets(obj, parsed_rel[name_key], local_bl, errors)
 
     # 6. Ensure no evals/ inside distributable skill/
     if (skill_dir / "evals").exists():
@@ -612,37 +851,61 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def _validate_single_file(kind: str, file_path: Path, mode: str) -> int:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not file_path.exists():
+        errors.append(f"{kind} file not found: {file_path}")
+    else:
+        try:
+            obj = load_json_strict(file_path.read_text(encoding="utf-8"))
+            if kind == "spec":
+                _validate_assembly(obj, errors, warnings, label=file_path.name, allow_post_exec=(mode == "project"))
+            elif kind == "storyboard":
+                _validate_storyboard(obj, errors, warnings, mode=mode, label=file_path.name)
+            elif kind == "hero":
+                _validate_hero(obj, errors, mode=mode, label=file_path.name)
+            elif kind == "provider":
+                _validate_provider_config(obj, errors, label=file_path.name)
+        except (ValueError, json.JSONDecodeError) as exc:
+            errors.append(f"Invalid JSON in {file_path}: {exc}")
+
+    for w in warnings:
+        print(f"[WARN] {w}")
+    if errors:
+        print(f"{kind.upper()} VALIDATION FAILED:")
+        for e in errors:
+            print(f"  [FAIL] {e}")
+        return 1
+    print(f"{kind.upper()} VALIDATION PASSED: 0 errors ({file_path.name}).")
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate ai-video-production skill repo or a specific assembly_spec JSON.")
-    parser.add_argument("--spec", default=None, help="Optional path to an assembly_spec JSON file to validate standalone.")
+    parser = argparse.ArgumentParser(description="Validate ai-video-production skill repo or individual project JSON files.")
+    parser.add_argument("--spec", default=None, help="Validate a standalone assembly_spec JSON file.")
+    parser.add_argument("--storyboard", default=None, help="Validate a standalone storyboard JSON file.")
+    parser.add_argument("--hero", default=None, help="Validate a standalone hero_refs JSON file.")
+    parser.add_argument("--provider", default=None, help="Validate a standalone provider_config JSON file.")
+    parser.add_argument("--mode", choices=("template", "project"), default="template", help="Pre-execution vs live-project validation mode.")
     args = parser.parse_args()
 
-    if args.spec:
-        spec_path = Path(args.spec)
-        errors: list[str] = []
-        warnings: list[str] = []
-        if not spec_path.exists():
-            errors.append(f"Spec not found: {spec_path}")
-        else:
-            try:
-                spec_obj = json.loads(spec_path.read_text(encoding="utf-8"))
-                _validate_assembly(spec_obj, errors, warnings, label=spec_path.name)
-            except json.JSONDecodeError as exc:
-                errors.append(f"Invalid JSON in {spec_path}: {exc}")
-        for w in warnings:
-            print(f"[WARN] {w}")
-        if errors:
-            print("SPEC VALIDATION FAILED:")
-            for e in errors:
-                print(f"  [FAIL] {e}")
-            return 1
-        print(f"SPEC VALIDATION PASSED: 0 errors ({spec_path.name}).")
-        return 0
+    single_targets = [
+        ("spec", args.spec),
+        ("storyboard", args.storyboard),
+        ("hero", args.hero),
+        ("provider", args.provider),
+    ]
+    provided = [(k, Path(v)) for k, v in single_targets if v]
+    if len(provided) > 1:
+        print("Pass at most one standalone target flag (--spec / --storyboard / --hero / --provider) per run.")
+        return 2
+    if len(provided) == 1:
+        kind, path = provided[0]
+        return _validate_single_file(kind, path, args.mode)
 
-    repo_root = Path(__file__).resolve().parent.parent
-    errors, warnings = validate_repo(repo_root)
-
-    skill_dir = repo_root / "skill" / "ai-video-production"
+    errors, warnings = validate_repo(REPO_ROOT)
+    skill_dir = REPO_ROOT / "skill" / "ai-video-production"
     skill_raw = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
     file_count = sum(
         1

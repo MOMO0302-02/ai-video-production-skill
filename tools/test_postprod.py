@@ -1,38 +1,54 @@
 #!/usr/bin/env python3
-"""Zero-binary regression test suite for postprod_kit.py and hardened validate_skill.py.
+"""Zero-binary regression test suite for postprod_kit.py, validate_skill.py, and build_release.py.
 
 Suite A (always runs, stdlib only):
-  - Validates `postprod_kit.py env` output & complex-script fail-closed routing honesty.
-  - Validates Schema 1.1 template + backwards-compatible Schema 1.0 assembly_spec.
-  - Verifies both `validate_skill.py` and `postprod_kit.py plan` reject all 7 negative mutations.
+  - Validates `postprod_kit.py env` output & valid VALID_CAPTION_RENDERERS tokens.
+  - Validates Schema 1.1 template + backwards-compatible Schema 1.0 + ai_clip 0.95x speed math.
+  - Verifies strict JSON, frame/exemption/overlay/script guards in both `plan` and `validate_skill`.
+  - Verifies storyboard/provider_config/porcelain boundaries & matched-template cross-consistency.
+  - Verifies deterministic byte-identical compressed ZIP archive generation in tempdir.
 
-Suite B (runs automatically when PyAV is installed; synthesizes temporary tiny media in memory/tempdir):
-  - Native 24fps moving clip -> PASSES probe.
+Suite B (runs automatically when PyAV + NumPy are installed; fails under --strict if missing):
+  - Native 24fps moving clip with broadband audio -> PASSES probe & reports honest coverage.
   - Naive 24->30fps duplicated moving clip -> FAILS active_dup_ratio > 10%.
-  - 15s 30fps silent_pdp clip with 2.5s static end-card -> FAILS without exemption, PASSES with shared exemption while reporting raw_dup_ratio.
-  - Clean -16 LUFS audio passes vs 0 dBFS clipped audio fails.
+  - 15s 30fps silent_pdp clip with 2.5s hard-cut static end-card -> FAILS raw, PASSES with shared exemption.
+  - Hard-clipped stereo AND mono audio -> FAILS clipping (proves pre-resample peak detection).
+  - No-NumPy fallback sample-peak detection -> detects clipped audio identically.
+  - 35-frame (1.4583s WARN) vs 36-frame (1.5000s FAIL) @24fps freeze boundary precision.
+  - Pure digital-zero silent audio for non-silent_pdp -> FAILS.
+  - 100% exempt timeline -> FAILS INSUFFICIENT_ACTIVE_FRAMES.
+  - Non-zero initial PTS normalization + 0/1-frame crash safety + --black-profile strict.
 """
 
 from __future__ import annotations
 
+import argparse
 import copy
 import importlib.util
 import json
 import math
+import shutil
 import subprocess
 import sys
 sys.dont_write_bytecode = True
 import tempfile
+import zipfile
 from fractions import Fraction
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KIT_PATH = REPO_ROOT / "skill" / "ai-video-production" / "scripts" / "postprod_kit.py"
-TEMPLATE_PATH = REPO_ROOT / "skill" / "ai-video-production" / "assets" / "templates" / "assembly_spec.template.json"
+TEMPLATE_DIR = REPO_ROOT / "skill" / "ai-video-production" / "assets" / "templates"
+TEMPLATE_PATH = TEMPLATE_DIR / "assembly_spec.template.json"
+STORYBOARD_PATH = TEMPLATE_DIR / "storyboard.template.json"
+PROVIDER_PATH = TEMPLATE_DIR / "provider_config.template.json"
+HERO_PATH = TEMPLATE_DIR / "hero_refs.template.json"
 
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(KIT_PATH.parent))
 
+import build_release  # noqa: E402
 import postprod_kit  # noqa: E402
 import validate_skill  # noqa: E402
 
@@ -42,33 +58,92 @@ def _assert(cond: bool, msg: str) -> None:
         raise AssertionError(msg)
 
 
-def run_suite_a() -> None:
-    print("[Suite A] Contract, frame planner, and negative-mutation tests...")
+def _check(passed_counter: list[int], cond: bool, msg: str) -> None:
+    _assert(cond, msg)
+    passed_counter[0] += 1
 
-    # 1. env CLI JSON sanity
+
+def run_suite_a(counters: dict[str, int]) -> None:
+    print("[Suite A] Contract, frame planner, negative-mutation, and deterministic build tests...")
+    p_cnt = [0]
+
+    # 1. env CLI JSON sanity & valid renderer vocabulary
     env_proc = subprocess.run(
-        [sys.executable, "-X", "utf8", str(KIT_PATH), "env", "--json"],
+        [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "env", "--json"],
         capture_output=True,
         text=True,
         check=True,
     )
     env_data = json.loads(env_proc.stdout)
-    _assert("caption_routing" in env_data and "probe_backend" in env_data, "Missing env fields")
-    _assert(env_data["caption_routing"]["apply_before_overlays"] is True, "apply_before_overlays must be True")
+    _check(p_cnt, "caption_routing" in env_data and "probe_backend" in env_data, "Missing env fields")
+    _check(p_cnt, env_data["caption_routing"]["apply_before_overlays"] is True, "apply_before_overlays must be True")
+    crt = env_data["caption_routing"]["complex_rtl_thai"]
+    _check(
+        p_cnt,
+        crt["primary"] in postprod_kit.VALID_CAPTION_RENDERERS,
+        f"Invalid complex_rtl_thai.primary token: {crt['primary']!r}",
+    )
+    _check(
+        p_cnt,
+        all(x in postprod_kit.VALID_CAPTION_RENDERERS for x in crt["available_chain"]),
+        f"Invalid token in available_chain: {crt['available_chain']!r}",
+    )
 
-    # 2. Valid 1.1 template
+    # 1b. probe --help exits cleanly without Python 3.13 argparse %-format crash
+    help_proc = subprocess.run(
+        [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    _check(
+        p_cnt,
+        help_proc.returncode == 0 and "1%" in help_proc.stdout,
+        f"probe --help failed (rc={help_proc.returncode}): {help_proc.stderr}",
+    )
+
+    # 2. Strict JSON loader rejects duplicate keys and NaN
+    for bad_json in ('{"a": 1, "a": 2}', '{"x": NaN}'):
+        threw = False
+        try:
+            postprod_kit.load_json_strict(bad_json)
+        except ValueError:
+            threw = True
+        _check(p_cnt, threw, f"load_json_strict failed to reject {bad_json}")
+
+    # 3. Valid 1.1 template & ai_clip 0.95x consumption check
     tmpl = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
     plan_res = postprod_kit.analyze_assembly_spec(tmpl)
-    _assert(plan_res["valid"] is True, f"Template failed plan: {plan_res['errors']}")
-    _assert(plan_res["total_dur_s"] == 5.5, f"Expected 5.5s, got {plan_res['total_dur_s']}")
-    _assert(plan_res["total_frames"] == 132, f"Expected 132 frames at 24fps, got {plan_res['total_frames']}")
-    _assert(plan_res["timeline"][1]["src_consumed_s"] == 2.85, f"Expected src_consumed_s=2.85, got {plan_res['timeline'][1]}")
+    _check(p_cnt, plan_res["valid"] is True, f"Template failed plan: {plan_res['errors']}")
+    _check(p_cnt, plan_res["total_dur_s"] == 5.5, f"Expected 5.5s, got {plan_res['total_dur_s']}")
+    _check(p_cnt, plan_res["total_frames"] == 132, f"Expected 132 frames at 24fps, got {plan_res['total_frames']}")
+    _check(
+        p_cnt,
+        plan_res["timeline"][1]["src_consumed_s"] == 3.0,
+        f"Expected web_recording SEG_02 src_consumed_s=3.0, got {plan_res['timeline'][1]}",
+    )
 
-    errs, warns = [], []
+    ai_spd = copy.deepcopy(tmpl)
+    ai_spd["segments"][1] = {
+        "seg_id": "SEG_02_AI",
+        "source_type": "ai_clip",
+        "path": "production/V01/clips/V02.mp4",
+        "in_s": 0.0,
+        "dur_s": 3.0,
+        "speed": 0.95,
+        "keep_audio": False,
+        "frame_interp": "off",
+        "transition_in": "hard_cut_0f",
+    }
+    ai_plan = postprod_kit.analyze_assembly_spec(ai_spd)
+    _check(p_cnt, ai_plan["valid"] is True and ai_plan["timeline"][1]["src_consumed_s"] == 2.85, f"AI 0.95x mismatch: {ai_plan}")
+
+    errs: list[str] = []
+    warns: list[str] = []
     validate_skill._validate_assembly(tmpl, errs, warns)
-    _assert(not errs, f"Template failed _validate_assembly: {errs}")
+    _check(p_cnt, not errs, f"Template failed _validate_assembly: {errs}")
 
-    # 3. Backwards-compatible legacy 1.0 spec
+    # 4. Backwards-compatible legacy 1.0 spec
     legacy = copy.deepcopy(tmpl)
     legacy["schema_version"] = "1.0"
     legacy.pop("audio_mode", None)
@@ -82,10 +157,10 @@ def run_suite_a() -> None:
     legacy["audio_mix"].pop("target_lufs_i", None)
     legacy["audio_mix"]["target_rms_dbfs"] = -16.0
     leg_plan = postprod_kit.analyze_assembly_spec(legacy)
-    _assert(leg_plan["valid"] is True, f"Legacy 1.0 spec failed plan: {leg_plan['errors']}")
-    _assert(leg_plan["total_frames"] == 165, f"Expected 165 frames at 30fps, got {leg_plan['total_frames']}")
+    _check(p_cnt, leg_plan["valid"] is True, f"Legacy 1.0 spec failed plan: {leg_plan['errors']}")
+    _check(p_cnt, leg_plan["total_frames"] == 165, f"Expected 165 frames at 30fps, got {leg_plan['total_frames']}")
 
-    # 4. Negative mutations (7 distinct bugs caught earlier)
+    # 5. Assembly negative mutations (18 distinct failure modes)
     mutations: list[tuple[str, callable]] = [
         ("fps_zero", lambda d: d["output"].__setitem__("fps", 0)),
         ("overlay_t1_999", lambda d: d["overlays"][0].__setitem__("t1", 999.0)),
@@ -94,37 +169,172 @@ def run_suite_a() -> None:
         ("boundary_conflict", lambda d: d["segments"][0].__setitem__("transition_out", "hard_cut_0f")),
         ("both_lufs_and_rms", lambda d: d["audio_mix"].__setitem__("target_rms_dbfs", -16.0)),
         ("exempt_out_of_bounds", lambda d: d.__setitem__("static_exempt_ranges", [{"t0": 4.0, "t1": 9.0}])),
+        ("fps_policy_list_unhashable", lambda d: d["output"].__setitem__("fps_policy", [])),
+        ("native_24_with_fps_30", lambda d: (d["output"].__setitem__("fps_policy", "native_24_cfr"), d["output"].__setitem__("fps", 30))),
+        ("overlays_null", lambda d: d.__setitem__("overlays", None)),
+        ("overlays_non_dict_elem", lambda d: d.__setitem__("overlays", [7])),
+        ("web_rec_rife", lambda d: d["segments"][1].__setitem__("frame_interp", "rife_quarantine")),
+        ("full_clip_exempt", lambda d: (d["segments"][1].__setitem__("transition_in", "hard_cut_0f"), d.__setitem__("static_exempt_ranges", [{"t0": 0.0, "t1": 5.5}]))),
+        ("blend_into_exempt_start", lambda d: (d["segments"][1].__setitem__("transition_in", "blend_4f_dark_to_light"), d.__setitem__("static_exempt_ranges", [{"t0": 2.5, "t1": 5.5}]))),
+        ("arabic_on_pillow_rgba", lambda d: (d["output"].__setitem__("caption_renderer", "pillow_rgba"), d["overlays"][0].__setitem__("text", "مروحة محمولة"))),
+        ("schema_garbage", lambda d: d.__setitem__("schema_version", "garbage")),
+        ("dup_seg_id", lambda d: d["segments"][1].__setitem__("seg_id", "SEG_01")),
+        ("neg_in_s", lambda d: d["segments"][0].__setitem__("in_s", -0.5)),
+        ("min_9x16_360x640", lambda d: (d["output"].__setitem__("width", 360), d["output"].__setitem__("height", 640))),
+        ("overlay_9x16_y_1900", lambda d: d["overlays"][0].__setitem__("y_px", 1900)),
+        ("enabled_cta_missing_width_wrap", lambda d: (d["overlays"][1].__setitem__("enabled", True), d["overlays"][1].pop("max_width_px", None))),
+        ("exempt_ai_clip_middle", lambda d: (d["segments"][1].__setitem__("transition_in", "hard_cut_0f"), d.__setitem__("static_exempt_ranges", [{"t0": 0.1, "t1": 2.4}]))),
+        ("whisper_true_pre_exec", lambda d: d["audio_mix"].__setitem__("whisper_phantom_speech_checked", True)),
     ]
     for name, mutator in mutations:
         bad = copy.deepcopy(tmpl)
         mutator(bad)
         p_bad = postprod_kit.analyze_assembly_spec(bad)
-        _assert(p_bad["valid"] is False, f"postprod_kit.plan failed to catch mutation '{name}'")
+        _check(p_cnt, p_bad["valid"] is False, f"postprod_kit.plan failed to catch '{name}'")
         v_errs: list[str] = []
         validate_skill._validate_assembly(bad, v_errs, [], label=name)
-        _assert(len(v_errs) > 0, f"validate_skill._validate_assembly failed to catch mutation '{name}'")
+        _check(p_cnt, len(v_errs) > 0, f"validate_skill._validate_assembly failed to catch '{name}'")
 
-    # 5. silent_pdp skips true-peak requirement cleanly
+    # 6. Clean silent_pdp with independent hard_cut_0f end-card segment
     pdp = copy.deepcopy(tmpl)
     pdp["audio_mode"] = "silent_pdp"
     pdp["audio_mix"] = {"whisper_phantom_speech_checked": False}
-    pdp["static_exempt_ranges"] = [{"t0": 3.0, "t1": 5.5}]
+    pdp["segments"][1] = {
+        "seg_id": "SEG_02_CARD",
+        "source_type": "still_card",
+        "path": "assets/cards/pdp_spec.png",
+        "in_s": 0.0,
+        "dur_s": 3.0,
+        "speed": 1.0,
+        "keep_audio": False,
+        "frame_interp": "off",
+        "transition_in": "hard_cut_0f",
+    }
+    pdp["static_exempt_ranges"] = [{"t0": 2.5, "t1": 5.5}]
     pdp_plan = postprod_kit.analyze_assembly_spec(pdp)
-    _assert(pdp_plan["valid"] is True, f"silent_pdp failed plan: {pdp_plan['errors']}")
+    _check(p_cnt, pdp_plan["valid"] is True, f"silent_pdp failed plan: {pdp_plan['errors']}")
 
-    # 6. Storyboard market_context pre-execution check
-    sb_path = REPO_ROOT / "skill" / "ai-video-production" / "assets" / "templates" / "storyboard.template.json"
-    sb = json.loads(sb_path.read_text(encoding="utf-8"))
+    # 6b. 3:4 silent_pdp 950px passes while 951px & XHS 3:4 900px fail; post_exec accepts whisper=True; still_card >3s fails
+    pdp_3x4 = copy.deepcopy(pdp)
+    pdp_3x4["output"]["width"] = 1080
+    pdp_3x4["output"]["height"] = 1440
+    pdp_3x4["overlays"][0]["max_width_px"] = 950
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(pdp_3x4)["valid"] is True, "3:4 silent_pdp 950px should pass")
+    pdp_3x4_over = copy.deepcopy(pdp_3x4)
+    pdp_3x4_over["overlays"][0]["max_width_px"] = 951
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(pdp_3x4_over)["valid"] is False, "3:4 silent_pdp 951px must fail")
+    xhs_3x4 = copy.deepcopy(tmpl)
+    xhs_3x4["output"]["width"] = 1080
+    xhs_3x4["output"]["height"] = 1440
+    xhs_3x4["overlays"][0]["max_width_px"] = 900
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(xhs_3x4)["valid"] is False, "Non-silent_pdp 3:4 900px must fail")
+
+    post_ok = copy.deepcopy(tmpl)
+    post_ok["audio_mix"]["whisper_phantom_speech_checked"] = True
+    _check(
+        p_cnt,
+        postprod_kit.analyze_assembly_spec(post_ok, allow_post_exec=True)["valid"] is True,
+        "allow_post_exec=True must accept whisper_phantom_speech_checked=True",
+    )
+    pdp_long_card = copy.deepcopy(pdp)
+    pdp_long_card["segments"][1]["dur_s"] = 3.5
+    pdp_long_card["static_exempt_ranges"] = [{"t0": 2.5, "t1": 6.0}]
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(pdp_long_card)["valid"] is False, "still_card >3.0s must fail")
+
+    # 6c. _FrameDiffAccumulator catches identical & tiny backward PTS
+    acc_same = postprod_kit._FrameDiffAccumulator(fps=24.0, exempt_ranges=[], black_profile="normal")
+    acc_same.push_frame(0.0, 20.0, None, None)
+    acc_same.push_frame(0.0, 20.0, 5.0, 5.0)
+    _check(p_cnt, acc_same.summary()["non_monotonic_pts"] is True, "Identical PTS (dt==0) must be flagged non-monotonic")
+    acc_back = postprod_kit._FrameDiffAccumulator(fps=24.0, exempt_ranges=[], black_profile="normal")
+    acc_back.push_frame(1.0, 20.0, None, None)
+    acc_back.push_frame(0.99999, 20.0, 5.0, 5.0)
+    _check(p_cnt, acc_back.summary()["non_monotonic_pts"] is True, "Tiny backward PTS (-1e-5) must be flagged non-monotonic")
+
+    # 7. Storyboard, provider_config, porcelain boundaries & cross-template consistency
+    sb = json.loads(STORYBOARD_PATH.read_text(encoding="utf-8"))
+    hero = json.loads(HERO_PATH.read_text(encoding="utf-8"))
+    pc = json.loads(PROVIDER_PATH.read_text(encoding="utf-8"))
+
     sb_errs: list[str] = []
-    validate_skill._validate_storyboard(sb, sb_errs)
-    _assert(not sb_errs, f"storyboard.template.json failed _validate_storyboard: {sb_errs}")
-    bad_sb = copy.deepcopy(sb)
-    bad_sb["market_context"]["trend_check_status"] = "VERIFIED"
-    bad_sb_errs: list[str] = []
-    validate_skill._validate_storyboard(bad_sb, bad_sb_errs)
-    _assert(len(bad_sb_errs) > 0, "Expected _validate_storyboard to reject non-PENDING trend_check_status")
+    sb_warns: list[str] = []
+    validate_skill._validate_storyboard(sb, sb_errs, sb_warns, mode="template")
+    _check(p_cnt, not sb_errs, f"storyboard.template.json failed: {sb_errs}")
 
-    print(f"  PASS: Suite A ({len(mutations)} negative mutations + 1.0/1.1/silent_pdp/market_context verified).")
+    # Positive bare 'porcelain' product description -> warning only, 0 errors
+    sb_porc_ok = copy.deepcopy(sb)
+    sb_porc_ok["keyframes"][0]["prompt"] += " Ceramic mug with glazed porcelain finish."
+    e_ok, w_ok = [], []
+    validate_skill._validate_storyboard(sb_porc_ok, e_ok, w_ok)
+    _check(p_cnt, not e_ok and any("porcelain" in w.lower() for w in w_ok), f"Bare porcelain should warn cleanly, got e={e_ok} w={w_ok}")
+
+    # Negative storyboard checks
+    sb_muts: list[tuple[str, callable]] = [
+        ("cc_underscore_note", lambda d: d["compliance_check"].__setitem__("_note", "bypass")),
+        ("refs_null", lambda d: d["keyframes"][0].__setitem__("refs", None)),
+        ("fl2v_no_last_frame", lambda d: d["videos"][0].__setitem__("last_frame", "")),
+        ("pending_plus_timely", lambda d: d["market_context"].__setitem__("trend_hook_strategy", "timely_trend_hook")),
+        ("fairy_lights", lambda d: d["keyframes"][0].__setitem__("prompt", d["keyframes"][0]["prompt"] + " fairy lights bokeh")),
+        ("porcelain_skin", lambda d: d["keyframes"][0].__setitem__("prompt", d["keyframes"][0]["prompt"] + " porcelain skin model")),
+    ]
+    for name, mutator in sb_muts:
+        bad_sb = copy.deepcopy(sb)
+        mutator(bad_sb)
+        bad_errs: list[str] = []
+        validate_skill._validate_storyboard(bad_sb, bad_errs)
+        _check(p_cnt, len(bad_errs) > 0, f"_validate_storyboard failed to catch '{name}'")
+
+    # Empty or approval-disabled provider_config rejected
+    pc_errs: list[str] = []
+    validate_skill._validate_provider_config({"providers": {}, "capability_bindings": {}}, pc_errs)
+    _check(p_cnt, len(pc_errs) > 0, "Empty provider_config must be rejected")
+
+    pc_no_run = copy.deepcopy(pc)
+    pc_no_run["budget_guard"]["require_user_approval_before_paid_run"] = False
+    pc_run_errs: list[str] = []
+    validate_skill._validate_provider_config(pc_no_run, pc_run_errs)
+    _check(p_cnt, len(pc_run_errs) > 0, "require_user_approval_before_paid_run=False must be rejected")
+
+    pc_no_ov = copy.deepcopy(pc)
+    pc_no_ov["providers"]["mcp_pool"]["overflow_to_paid_when_busy"] = True
+    pc_no_ov["providers"]["mcp_pool"]["require_approval_before_paid_overflow"] = False
+    pc_ov_errs: list[str] = []
+    validate_skill._validate_provider_config(pc_no_ov, pc_ov_errs)
+    _check(p_cnt, len(pc_ov_errs) > 0, "overflow_to_paid_when_busy=True without approval must be rejected")
+
+    # Cross-template consistency positive + negative
+    cross_errs: list[str] = []
+    validate_skill._validate_matched_template_consistency(hero, sb, tmpl, plan_res, pc, cross_errs)
+    _check(p_cnt, not cross_errs, f"Matched template cross-consistency failed: {cross_errs}")
+    bad_sb_fps = copy.deepcopy(sb)
+    bad_sb_fps["target_fps"] = 30
+    cross_bad_errs: list[str] = []
+    validate_skill._validate_matched_template_consistency(hero, bad_sb_fps, tmpl, plan_res, pc, cross_bad_errs)
+    _check(p_cnt, len(cross_bad_errs) > 0, "Cross-consistency failed to catch target_fps mismatch")
+
+    # 8. Deterministic ZIP build check in tempdir
+    with tempfile.TemporaryDirectory() as tmp_repo_s:
+        tmp_repo = Path(tmp_repo_s)
+        shutil.copytree(REPO_ROOT / "skill", tmp_repo / "skill")
+        shutil.copytree(REPO_ROOT / "evals", tmp_repo / "evals")
+        rc1 = build_release.build_release(tmp_repo, "1.8.0")
+        _check(p_cnt, rc1 == 0, "First deterministic tempdir build failed")
+        z1 = tmp_repo / "dist" / "ai-video-production-v1.8.0.zip"
+        h1 = build_release.sha256_file(z1)
+        with zipfile.ZipFile(z1, "r") as zf:
+            infos = zf.infolist()
+            _check(
+                p_cnt,
+                all(zi.compress_type == zipfile.ZIP_DEFLATED for zi in infos),
+                "All zip entries must use ZIP_DEFLATED compression",
+            )
+        rc2 = build_release.build_release(tmp_repo, "1.8.0")
+        _check(p_cnt, rc2 == 0, "Second deterministic tempdir build failed")
+        h2 = build_release.sha256_file(z1)
+        _check(p_cnt, h1 == h2, f"Non-deterministic ZIP build hashes: {h1} != {h2}")
+
+    counters["passed"] += p_cnt[0]
+    print(f"  PASS: Suite A ({p_cnt[0]} assertions verified).")
 
 
 def _write_synth_mp4(
@@ -136,39 +346,48 @@ def _write_synth_mp4(
     total_frames: int,
     motion_mode: str,
     static_after_frame: int | None = None,
+    static_window: tuple[int, int] | None = None,
+    luma_val: int = 24,
     audio_amp: float | None = None,
+    audio_channels: int = 2,
+    audio_silence: bool = False,
+    start_pts_offset: int = 0,
+    video_codec: str = "mpeg4",
 ) -> None:
     import av  # type: ignore
     import numpy as np  # type: ignore
 
+    layout = "mono" if audio_channels == 1 else "stereo"
     container = av.open(str(out_path), mode="w")
     try:
-        vs = container.add_stream("mpeg4", rate=fps)
+        vs = container.add_stream(video_codec, rate=fps)
         vs.width = width
         vs.height = height
         vs.pix_fmt = "yuv420p"
 
         astream = None
-        if audio_amp is not None:
-            astream = container.add_stream("aac", rate=48000, layout="stereo")
+        if audio_amp is not None or audio_silence:
+            astream = container.add_stream("aac", rate=48000, layout=layout)
 
         for idx in range(total_frames):
             src_idx = idx
             if motion_mode == "dup_24_to_30":
-                # 4 unique frames out of every 5 at 30fps (exact 20% duplicate cadence)
                 src_idx = (idx // 5) * 4 + min(idx % 5, 3)
             if static_after_frame is not None and idx >= static_after_frame:
                 src_idx = static_after_frame
+            if static_window is not None and static_window[0] <= idx <= static_window[1]:
+                src_idx = static_window[0]
 
-            arr = np.full((height, width, 3), 24, dtype=np.uint8)
-            x = (src_idx * 7) % max(1, width - 36)
-            y = (src_idx * 5) % max(1, height - 36)
-            arr[y : y + 32, x : x + 32, 0] = 230
-            arr[y : y + 32, x : x + 32, 1] = 180
-            arr[y : y + 32, x : x + 32, 2] = 60
+            arr = np.full((height, width, 3), luma_val, dtype=np.uint8)
+            if motion_mode != "flat_dark":
+                x = (src_idx * 7) % max(1, width - 36)
+                y = (src_idx * 5) % max(1, height - 36)
+                arr[y : y + 32, x : x + 32, 0] = 230
+                arr[y : y + 32, x : x + 32, 1] = 180
+                arr[y : y + 32, x : x + 32, 2] = 60
 
             vf = av.VideoFrame.from_ndarray(arr, format="rgb24").reformat(format="yuv420p")
-            vf.pts = idx
+            vf.pts = start_pts_offset + idx
             vf.time_base = Fraction(1, fps)
             for pkt in vs.encode(vf):
                 container.mux(pkt)
@@ -176,19 +395,33 @@ def _write_synth_mp4(
         for pkt in vs.encode():
             container.mux(pkt)
 
-        if astream is not None and audio_amp is not None:
-            dur_s = total_frames / fps
+        if astream is not None:
+            dur_s = max(total_frames / fps, 0.25)
             total_samples = int(round(dur_s * 48000))
             chunk = 1024
             pts = 0
             for start in range(0, total_samples, chunk):
                 n = min(chunk, total_samples - start)
-                t = (np.arange(n, dtype=np.float32) + start) / 48000.0
-                wave = (audio_amp * np.sin(2.0 * math.pi * 1000.0 * t)).astype(np.float32)
-                if audio_amp >= 1.0:
-                    wave = np.clip(wave * 1.35, -1.0, 1.0)
-                stereo = np.stack([wave, wave], axis=0)
-                af = av.AudioFrame.from_ndarray(stereo, format="fltp", layout="stereo")
+                if audio_silence:
+                    wave = np.zeros(n, dtype=np.float32)
+                else:
+                    t = (np.arange(n, dtype=np.float32) + start) / 48000.0
+                    # Broadband harmonic + speech-like modulation instead of pure 1 kHz sine.
+                    wave = (
+                        0.45 * np.sin(2.0 * math.pi * 220.0 * t)
+                        + 0.30 * np.sin(2.0 * math.pi * 537.0 * t)
+                        + 0.15 * np.sin(2.0 * math.pi * 1410.0 * t)
+                        + 0.10 * np.sin(2.0 * math.pi * 2890.0 * t)
+                    ).astype(np.float32)
+                    amp = float(audio_amp or 0.0)
+                    wave = wave * amp
+                    if amp >= 1.0:
+                        wave = np.clip(wave * 1.45, -1.0, 1.0)
+                if audio_channels == 1:
+                    samples_arr = wave.reshape(1, -1)
+                else:
+                    samples_arr = np.stack([wave, wave], axis=0)
+                af = av.AudioFrame.from_ndarray(samples_arr, format="fltp", layout=layout)
                 af.sample_rate = 48000
                 af.pts = pts
                 af.time_base = Fraction(1, 48000)
@@ -201,32 +434,35 @@ def _write_synth_mp4(
         container.close()
 
 
-def run_suite_b() -> None:
+def run_suite_b(counters: dict[str, int]) -> None:
     if importlib.util.find_spec("av") is None or importlib.util.find_spec("numpy") is None:
         print("[Suite B] SKIPPED (PyAV/NumPy not installed in this Python environment).")
+        counters["skipped"] += 1
         return
 
     print("[Suite B] Synthesizing zero-binary temporary media fixtures via PyAV...")
+    p_cnt = [0]
     with tempfile.TemporaryDirectory() as tmp:
         td = Path(tmp)
 
-        # 1. Native 24fps moving clip with clean -16 LUFS-range audio -> PASS
+        # 1. Native 24fps moving clip + broadband audio -> PASS & honest coverage fields
         p_24 = td / "native_24.mp4"
-        _write_synth_mp4(p_24, width=160, height=120, fps=24, total_frames=72, motion_mode="smooth", audio_amp=0.14)
-        res_24 = json.loads(
-            subprocess.run([sys.executable, "-X", "utf8", str(KIT_PATH), "probe", str(p_24), "--json"], capture_output=True, text=True).stdout
-        )
-        _assert(res_24["pass"] is True, f"Native 24fps should pass, got: {res_24}")
-        _assert(res_24["video"]["active_dup_ratio"] < 0.02, f"Unexpected dup on native 24fps: {res_24['video']}")
-        _assert(res_24["audio"]["integrated_lufs"] is not None, "Expected ebur128 integrated_lufs from PyAV probe")
+        _write_synth_mp4(p_24, width=160, height=120, fps=24, total_frames=72, motion_mode="smooth", audio_amp=0.18)
+        proc_24 = subprocess.run([sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_24), "--json"], capture_output=True, text=True)
+        res_24 = json.loads(proc_24.stdout)
+        _check(p_cnt, proc_24.returncode == 0 and res_24["pass"] is True, f"Native 24fps should pass: {res_24}")
+        _check(p_cnt, res_24["video"]["active_dup_ratio"] < 0.02, f"Unexpected dup on native 24fps: {res_24['video']}")
+        _check(p_cnt, res_24["audio"]["integrated_lufs"] is not None, "Expected ebur128 integrated_lufs")
+        _check(p_cnt, res_24.get("layer1_coverage_complete") is False, "Must report layer1_coverage_complete=False")
+        _check(p_cnt, "checks_run" in res_24 and "checks_missing" in res_24, "Missing checks_run/checks_missing fields")
 
         # 2. Naive 24->30fps duplicated cadence -> FAIL active_dup_ratio > 10%
         p_dup = td / "naive_24_to_30.mp4"
-        _write_synth_mp4(p_dup, width=160, height=120, fps=30, total_frames=90, motion_mode="dup_24_to_30", audio_amp=0.14)
-        proc_dup = subprocess.run([sys.executable, "-X", "utf8", str(KIT_PATH), "probe", str(p_dup), "--json"], capture_output=True, text=True)
+        _write_synth_mp4(p_dup, width=160, height=120, fps=30, total_frames=90, motion_mode="dup_24_to_30", audio_amp=0.18)
+        proc_dup = subprocess.run([sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_dup), "--json"], capture_output=True, text=True)
         res_dup = json.loads(proc_dup.stdout)
-        _assert(proc_dup.returncode == 1 and res_dup["pass"] is False, f"Naive 24->30 should hard-fail: {res_dup}")
-        _assert(res_dup["video"]["active_dup_ratio"] >= 0.15, f"Expected dup >= 15%, got {res_dup['video']}")
+        _check(p_cnt, proc_dup.returncode == 1 and res_dup["pass"] is False, f"Naive 24->30 should fail: {res_dup}")
+        _check(p_cnt, res_dup["video"]["active_dup_ratio"] >= 0.15, f"Expected dup >= 15%, got {res_dup['video']}")
 
         # 3. 15s 30fps silent_pdp 1:1 with 2.5s static end-card -> FAIL raw, PASS with exemption
         p_pdp = td / "silent_pdp_1x1.mp4"
@@ -241,42 +477,174 @@ def run_suite_b() -> None:
             audio_amp=None,
         )
         proc_raw = subprocess.run(
-            [sys.executable, "-X", "utf8", str(KIT_PATH), "probe", str(p_pdp), "--silent-pdp", "--json"],
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_pdp), "--silent-pdp", "--json"],
             capture_output=True,
             text=True,
         )
         res_raw = json.loads(proc_raw.stdout)
-        _assert(proc_raw.returncode == 1 and res_raw["pass"] is False, f"Unexempt silent_pdp end-card should fail: {res_raw}")
-        _assert(res_raw["video"]["raw_dup_ratio"] > 0.15, f"Expected raw_dup_ratio > 15%, got {res_raw['video']}")
+        _check(p_cnt, proc_raw.returncode == 1 and res_raw["pass"] is False, f"Unexempt silent_pdp should fail: {res_raw}")
 
         proc_ex = subprocess.run(
-            [sys.executable, "-X", "utf8", str(KIT_PATH), "probe", str(p_pdp), "--silent-pdp", "--exempt", "12.5:15.0", "--json"],
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_pdp), "--silent-pdp", "--exempt", "12.5:15.0", "--json"],
             capture_output=True,
             text=True,
         )
         res_ex = json.loads(proc_ex.stdout)
-        _assert(proc_ex.returncode == 0 and res_ex["pass"] is True, f"Exempt silent_pdp end-card should pass: {res_ex}")
-        _assert(res_ex["video"]["active_dup_ratio"] == 0.0, f"Expected active_dup_ratio == 0.0, got {res_ex['video']}")
-        _assert(res_ex["video"]["raw_dup_ratio"] > 0.15, f"raw_dup_ratio must still be reported: {res_ex['video']}")
+        _check(p_cnt, proc_ex.returncode == 0 and res_ex["pass"] is True, f"Exempt silent_pdp should pass: {res_ex}")
+        _check(p_cnt, res_ex["video"]["active_dup_ratio"] == 0.0 and res_ex["video"]["raw_dup_ratio"] > 0.15, f"Dup metrics mismatch: {res_ex['video']}")
 
-        # 4. Hard-clipped 0 dBFS audio -> FAIL clipping
-        p_clip = td / "clipped_audio.mp4"
-        _write_synth_mp4(p_clip, width=160, height=120, fps=24, total_frames=48, motion_mode="smooth", audio_amp=1.0)
-        proc_clip = subprocess.run(
-            [sys.executable, "-X", "utf8", str(KIT_PATH), "probe", str(p_clip), "--json"],
+        # 4. 100% exempt timeline -> FAIL INSUFFICIENT_ACTIVE_FRAMES
+        proc_full_ex = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_pdp), "--silent-pdp", "--exempt", "0:15", "--json"],
             capture_output=True,
             text=True,
         )
-        res_clip = json.loads(proc_clip.stdout)
-        _assert(proc_clip.returncode == 1 and res_clip["pass"] is False, f"Clipped audio should hard-fail: {res_clip}")
+        res_full_ex = json.loads(proc_full_ex.stdout)
+        _check(
+            p_cnt,
+            proc_full_ex.returncode == 1 and res_full_ex["pass"] is False and any("INSUFFICIENT_ACTIVE_FRAMES" in e for e in res_full_ex["hard_fails"]),
+            f"100% exemption must fail with INSUFFICIENT_ACTIVE_FRAMES: {res_full_ex}",
+        )
 
-    print("  PASS: Suite B (24fps pass, 24->30 dup fail, silent_pdp shared exemption, ebur128 & clipping fail).")
+        # 5. Hard-clipped stereo AND mono audio (plus no-NumPy fallback peak check) -> FAIL clipping
+        p_clip = td / "clipped_stereo.mp4"
+        _write_synth_mp4(p_clip, width=160, height=120, fps=24, total_frames=48, motion_mode="smooth", audio_amp=1.0, audio_channels=2)
+        proc_clip = subprocess.run([sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_clip), "--json"], capture_output=True, text=True)
+        res_clip = json.loads(proc_clip.stdout)
+        _check(p_cnt, proc_clip.returncode == 1 and res_clip["pass"] is False, f"Clipped stereo should fail: {res_clip}")
+
+        p_mono_clip = td / "clipped_mono.mp4"
+        _write_synth_mp4(p_mono_clip, width=160, height=120, fps=24, total_frames=48, motion_mode="smooth", audio_amp=1.0, audio_channels=1)
+        proc_mclip = subprocess.run([sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_mono_clip), "--json"], capture_output=True, text=True)
+        res_mclip = json.loads(proc_mclip.stdout)
+        _check(
+            p_cnt,
+            proc_mclip.returncode == 1 and res_mclip["pass"] is False and (res_mclip["audio"].get("sample_peak") or 0) >= 0.995,
+            f"Clipped mono must be caught before stereo -3dB downmix: {res_mclip}",
+        )
+
+        # Simulated no-NumPy environment peak detection
+        orig_has_mod = postprod_kit._has_mod
+        with mock.patch.object(postprod_kit, "_has_mod", side_effect=lambda name: False if name == "numpy" else orig_has_mod(name)):
+            res_nonp = postprod_kit._probe_with_pyav(p_mono_clip, [], False, False, "normal")
+        _check(
+            p_cnt,
+            res_nonp["pass"] is False and (res_nonp["audio"].get("sample_peak") or 0) >= 0.995,
+            f"No-NumPy fallback failed to catch mono clipping: {res_nonp}",
+        )
+
+        # 6. Pure digital-zero audio track on non-silent_pdp -> FAIL
+        p_sil_aud = td / "digital_silence_audio.mp4"
+        _write_synth_mp4(p_sil_aud, width=160, height=120, fps=24, total_frames=48, motion_mode="smooth", audio_silence=True)
+        proc_sil = subprocess.run([sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_sil_aud), "--json"], capture_output=True, text=True)
+        res_sil = json.loads(proc_sil.stdout)
+        _check(p_cnt, proc_sil.returncode == 1 and res_sil["pass"] is False, f"Pure digital silence audio must fail: {res_sil}")
+
+        # 7. Exact 35-frame (1.4583s -> WARN) vs 36-frame (1.5000s -> FAIL) freeze boundary at 24fps (lossless ffv1)
+        p_35 = td / "freeze_35f.mkv"
+        _write_synth_mp4(
+            p_35, width=160, height=120, fps=24, total_frames=432, motion_mode="smooth", static_window=(20, 54), video_codec="ffv1"
+        )
+        res_35 = postprod_kit._probe_with_pyav(p_35, [], True, False, "normal")
+        _check(
+            p_cnt,
+            res_35["pass"] is True and 1.40 <= res_35["video"]["active_max_freeze_s"] < 1.50,
+            f"35 identical @24fps frames should WARN only (<1.5s), got: {res_35}",
+        )
+
+        p_36 = td / "freeze_36f.mkv"
+        _write_synth_mp4(
+            p_36, width=160, height=120, fps=24, total_frames=432, motion_mode="smooth", static_window=(20, 55), video_codec="ffv1"
+        )
+        res_36 = postprod_kit._probe_with_pyav(p_36, [], True, False, "normal")
+        _check(
+            p_cnt,
+            res_36["pass"] is False
+            and res_36["video"]["active_max_freeze_s"] >= 1.50
+            and any("Active freeze streak" in e for e in res_36["hard_fails"]),
+            f"36 identical @24fps frames must FAIL active_freeze >=1.5s, got: {res_36}",
+        )
+
+        # 8. Non-zero initial PTS normalization
+        p_pts = td / "nonzero_pts.mp4"
+        _write_synth_mp4(
+            p_pts,
+            width=160,
+            height=120,
+            fps=24,
+            total_frames=96,
+            motion_mode="smooth",
+            static_after_frame=72,
+            start_pts_offset=240,
+        )
+        res_pts = postprod_kit._probe_with_pyav(p_pts, [(3.0, 4.0)], True, False, "normal")
+        _check(
+            p_cnt,
+            res_pts["pass"] is True and abs(res_pts["video"]["duration_s"] - 4.0) < 0.05,
+            f"Non-zero initial PTS should normalize cleanly to 0..4s: {res_pts}",
+        )
+
+        # 9. 1-frame video -> FAIL cleanly
+        p_1f = td / "one_frame.mp4"
+        _write_synth_mp4(p_1f, width=160, height=120, fps=24, total_frames=1, motion_mode="smooth")
+        res_1f = postprod_kit._probe_with_pyav(p_1f, [], True, False, "normal")
+        _check(p_cnt, res_1f["pass"] is False and res_1f["hard_fails"], f"1-frame video must fail cleanly: {res_1f}")
+
+        # 10. --black-profile normal vs strict on dark-gray (luma=6) frame
+        p_dark = td / "dark_luma6.mp4"
+        _write_synth_mp4(p_dark, width=160, height=120, fps=24, total_frames=24, motion_mode="flat_dark", luma_val=6)
+        res_norm = postprod_kit._probe_with_pyav(p_dark, [(0.0, 1.0)], True, False, "normal")
+        res_strict = postprod_kit._probe_with_pyav(p_dark, [(0.0, 1.0)], True, False, "strict")
+        _check(
+            p_cnt,
+            len(res_norm["video"]["black_frames_hard_s"]) == 0 and len(res_strict["video"]["black_frames_hard_s"]) > 0,
+            f"Strict black profile should flag luma=6 while normal only warns: norm={res_norm['video']} strict={res_strict['video']}",
+        )
+
+        # 11. Bare --exempt cannot bypass middle-clip freeze and cannot combine with --spec
+        p_mid = td / "mid_freeze.mkv"
+        _write_synth_mp4(
+            p_mid, width=160, height=120, fps=24, total_frames=132, motion_mode="smooth", static_window=(24, 71), video_codec="ffv1"
+        )
+        proc_mid = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_mid), "--silent-pdp", "--exempt", "1.0:3.0", "--json"],
+            capture_output=True,
+            text=True,
+        )
+        res_mid = json.loads(proc_mid.stdout)
+        _check(p_cnt, proc_mid.returncode == 1 and res_mid["pass"] is False, f"Bare middle --exempt must fail: {res_mid}")
+
+        proc_combo = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_mid), "--spec", str(TEMPLATE_PATH), "--exempt", "1.0:3.0", "--json"],
+            capture_output=True,
+            text=True,
+        )
+        _check(p_cnt, proc_combo.returncode == 2, f"Combining --spec and --exempt must fail with exit code 2, got {proc_combo.returncode}")
+
+    counters["passed"] += p_cnt[0]
+    print(f"  PASS: Suite B ({p_cnt[0]} media & boundary assertions verified).")
 
 
 def main() -> int:
-    run_suite_a()
-    run_suite_b()
-    print("\nALL POSTPROD REGRESSION TESTS PASSED.")
+    parser = argparse.ArgumentParser(description="Run zero-binary regression tests for ai-video-production tools.")
+    parser.add_argument("--strict", action="store_true", help="Fail if any optional suite (Suite B PyAV) is skipped.")
+    args = parser.parse_args()
+
+    counters = {"passed": 0, "failed": 0, "skipped": 0}
+    try:
+        run_suite_a(counters)
+        run_suite_b(counters)
+    except Exception as exc:
+        counters["failed"] += 1
+        print(f"\nTEST FAILURE: {exc}")
+        print(f"SUMMARY: passed={counters['passed']}, failed={counters['failed']}, skipped={counters['skipped']}")
+        return 1
+
+    print(f"\nSUMMARY: passed={counters['passed']}, failed={counters['failed']}, skipped={counters['skipped']}")
+    if args.strict and counters["skipped"] > 0:
+        print("STRICT MODE FAILED: skipped suites are not allowed under --strict.")
+        return 1
+    print("ALL POSTPROD REGRESSION TESTS PASSED.")
     return 0
 
 
