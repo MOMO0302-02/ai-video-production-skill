@@ -8,9 +8,12 @@ description: >-
   storyboarding, capability routing, prompting, budgeting, API/MCP/local/WebUI execution, web
   recording, captions, RTL, CFR/frame rates, EBU R128 LUFS, cultural taboos, local trends, and
   multi-gate QA. Use for e-commerce videos (电商带货短视频/商详主图/虚拟试穿/实拍混剪/多语字幕/录屏/返修).
+metadata:
+  version: 0.10.0-beta
+  stage: beta
 ---
 
-# Universal AI Video Production System
+# Universal AI Video Production System (Beta)
 
 一套**供应商与工具链无关**的电商视频生产手册，覆盖纯 AI、真人实拍、混剪与混合流。
 
@@ -46,15 +49,15 @@ description: >-
 
 1. **付费前报预算 + 防双扣**：调付费生成前报基准+封顶金额获批；建单先记账，超时不盲重投。
 2. **绝不写明文密钥**：Key 只走环境变量或系统凭据，不进代码、Prompt 与日志。
-3. **真品保真 + 真网页录屏**：高清无水印参考图（`>=600px`），全 Prompt 不写 `unbranded`；网站/APP 演示用真浏览器 9:16 录屏，花字留给后期代码叠加。
-4. **出片跑探针并亲眼看帧**：成片跑 1 次 `postprod_kit.py probe`，亲眼看关键帧/对照卡过关再交付。
+3. **产前真爆款 + 真品与真录屏**：先锁高热竖屏对标（禁事后补拍/自对标）与 7 维文化本地化；高清参考图（`>=600px`）禁用 `unbranded` 与 AI 刻度假读数；APP/网页演示用真 9:16 录屏并核对 SKU/国旗/币种。
+4. **探针验帧 + 节拍/音频锁**：合成前核 1:1 节拍-唯一素材；成片跑 `postprod_kit.py probe` 并查反自对标、字幕对齐/遮罩、BGM 去重及文化匹配。
 
 ---
 
 ## 三、3 步直出主流程（默认轻量，复杂片按需增强）
 
-1. **Step 1 定基与分镜**：定好目标市场、真品参考图、爆款动作骨架（产品片找同款/同类实拍爆款）与可用工具，直接输出可执行分镜、Prompt 与预算。
-2. **Step 2 先图后片与本地后期**：先出并看验主首帧 `K01` → 用 `K01` 作 `ref[0]` 锚定出齐首帧 → 生成 `2–5s` 单物理事件视频（单镜最多 3 抽，同位连翻 2 次换路）→ 本地 0 帧硬切 + 先 26mm 柔化再叠锐利花字 + EBU R128 混音。
-3. **Step 3 验片与交付**：跑 `postprod_kit.py probe <成片>` 并核验关键帧与参考图对照卡；有瑕优先 0 成本裁窗或单镜替换，洁净输出成片、对照卡与发帖清单（打回旧版本立刻移出待发区）。
+1. **Step 1 产前硬门禁与分镜**：`K01` 前锁真品图、**高热竖屏爆款对标+评论痛点**（无热品报 `COLD_SKU_SWAP_CANDIDATE`）、**7 维本地化**（热度/节日/热梗/BGM/左右舵与度量币种/调性/三轨独立文案+商业披露），直接输出分镜、Prompt 与预算。
+2. **Step 2 先图后片与确定性后期**：先验 `K01` → `ref[0]` 出齐首帧 → `2–5s` 单物理事件片（3 抽/2 连败止损）→ **1:1 节拍-唯一素材审计** → 0 帧硬切 + 26mm 柔化后叠节拍锚定花字与遮罩 + 唯一/非零偏移/文化匹配 BGM 与 R128 混音。
+3. **Step 3 验片、同步与交付**：跑 `postprod_kit.py probe <成片>`，核对照卡、**反自对标独立性**、溢出/国旗字形/SKU 录屏；打回即移出待发区，返修**原子同步 4 处元数据**（版本/清单/BGM 文件名/负责人与地区链接）。
 
 > 默认采用单次独立验片 + 探针，**仅复杂机械 FL2V、高客单、强 IP 露脸或跨国多语母片**时增开多视角盲审与全量三层 JSON 归档。

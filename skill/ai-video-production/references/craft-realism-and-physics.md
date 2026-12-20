@@ -31,7 +31,7 @@
   5. `8K, masterpiece, ultra sharp, DSLR 85mm f/1.4, flawless skin, porcelain skin, smooth gimbal glide`
   - **变形词同理禁写（含否定式）**：`spin`、`360`、`fast zoom`、`morph`（含 `morphing`），一律改用正向物理描述（如 `5600K flat neutral indoor overhead LED light`、`rigid continuous metallic geometry holding exact rivet shape`）。
 - **两项例外**：商业微距大片可用明确色温光位的受控三点光（如 `4200K directional soft key light + 6500K crisp rim light`）；食品允许 `3800K–4500K` 暖中性食拍窗光。
-- **实测光照与星型锚定 `K01`**：冷白吸顶锚 `5600K`；暗房保留低亮度暗影不自动提亮；同场景后续首帧一律把已验真的 `K01` 放进 **`ref[0]`**（`<=1–2` 跳），避免 `K01→K03→K05→K06` 串联色温漂移。
+- **实测光照、地理/左右舵锚定与星型 `K01`**：冷白吸顶锚 `5600K`；暗房保留低亮度暗影不自动提亮。车内镜头必须在 `K01` 锁死**左右舵**（**RHD 右舵**：英国/澳新/日本/新加坡/马来/泰国/印尼/香港；**LHD 左舵**：美/加/欧/墨/巴西/菲律宾/韩国/中东），室内镜头匹配目标国真实建筑/暖气片/窗景/插座制式。同场景后续首帧一律把已验真的 `K01` 放进 **`ref[0]`**（`<=1–2` 跳），避免 `K01→K03→K05→K06` 串联色温漂移。
 
 ---
 
@@ -82,6 +82,8 @@
    - 插入：`Object enters and exits with IDENTICAL orientation; plug aligns coaxially perpendicular to socket plane matching exact {{PORT_TYPE}} port shape; maintain measured relative dimensions against fixed desk props.`
    - 拔出：`Fingers maintain coaxial pull straight outward along insertion axis keeping {{PORT_TYPE}} connector straight until clear of socket.`
 
+- **禁用 AI 精密刻度/仪表充当参数铁证**：**不得依赖 AI 渲染的卷尺、直尺刻度、温度计表盘或电子秤读数证明数字卖点**（将刻度移出微距焦点，数值改由后期代码叠加干净标注；凡入镜表盘/印刷数字必放大 `2×` 核验）。服饰平铺测量必须核对**半胸围/半宽 vs 全围换算**（如 98 cm 胸围平铺约 49 cm 半宽）。
+- **物理逻辑与状态增量硬防线**：严查**不可能的相机/镜面几何**（如站在手机正面却声称后置自拍）、**零变化前后对比**（未抽扁的真空袋配“瞬间压扁”字幕）、**液体/配件镜内凭空消失**、**未插电却自亮 LED**、**悬空无源蒸汽**、**封闭袋内外同时出现同款纸巾**，以及**字幕与画面数量/面料/配色自相矛盾**。
 - **气液特例**：干吹风机湿→干 FL2V **不写 `mist/spray/stream/water/droplets`**，只写透明气流与干爽位移。
 - **跨镜状态守恒（`state_delta` 与 `N → N-1`）**：状态有变化的镜填 `"<state_in> -> <state_out>"`（如 `"desk_5_pens -> hand_1_desk_4"`），后镜首帧承接前镜 `state_out`，不凭空复位或边缘增生；画面字幕只描述对应时段内肉眼已发生的动作；盒盖末帧压实不回弹，动态留白保留 `>=5%–8%`。
 

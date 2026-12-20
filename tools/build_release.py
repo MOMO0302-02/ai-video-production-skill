@@ -165,7 +165,7 @@ def build_release(repo_root: Path, version: str | None) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build deterministic distributable .zip and .skill packages.")
-    parser.add_argument("--version", "-v", default=None, help="Release version tag, e.g. 1.8.0")
+    parser.add_argument("--version", "-v", default=None, help="Release version tag, e.g. 0.10.0-beta")
     args = parser.parse_args()
     repo_root = Path(__file__).resolve().parent.parent
     return build_release(repo_root, args.version)

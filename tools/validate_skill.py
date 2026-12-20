@@ -323,6 +323,13 @@ def _validate_storyboard(
                 errors.append(f"{label} benchmark_template.suitability_status must be PENDING/PASS/FAIL, got {ss!r}.")
             if "pixel_copy_free_verified" in bt and not isinstance(bt.get("pixel_copy_free_verified"), bool):
                 errors.append(f"{label} benchmark_template.pixel_copy_free_verified must be a boolean.")
+            for bk in ("pre_shoot_locked", "heat_verified", "cold_sku_swap_candidate"):
+                if bk in bt and not isinstance(bt.get(bk), bool):
+                    errors.append(f"{label} benchmark_template.{bk} must be a boolean.")
+            if "comment_pain_points" in bt:
+                cpp = bt.get("comment_pain_points")
+                if not isinstance(cpp, list) or not all(isinstance(x, str) for x in cpp):
+                    errors.append(f"{label} benchmark_template.comment_pain_points must be a list of strings.")
 
     mc = sb.get("market_context")
     if isinstance(mc, dict) and mc:
@@ -332,6 +339,14 @@ def _validate_storyboard(
         ths = mc.get("trend_hook_strategy")
         if ths is not None and ths not in ("evergreen_core", "timely_trend_hook"):
             errors.append(f"{label} market_context.trend_hook_strategy invalid: {ths!r}.")
+        for sk in ("holiday_or_seasonal_hook", "cultural_setting_details", "bgm_cultural_fit", "ad_disclosure_tag"):
+            if sk in mc and not isinstance(mc.get(sk), str):
+                errors.append(f"{label} market_context.{sk} must be a string.")
+        for lk in ("local_meme_or_slang", "taboo_checklist"):
+            if lk in mc:
+                lv = mc.get(lk)
+                if not isinstance(lv, list) or not all(isinstance(x, str) for x in lv):
+                    errors.append(f"{label} market_context.{lk} must be a list of strings.")
 
     cc = sb.get("compliance_check")
     if cc is not None:
@@ -383,12 +398,22 @@ def _validate_storyboard(
             errors.append(f"{label} disabled voiceover must not carry positive est_cost ({vo.get('est_cost')}).")
 
     bgm_obj = sb.get("bgm")
-    if isinstance(bgm_obj, dict) and bgm_obj.get("enabled") is True:
-        if bgm_obj.get("capability") not in VALID_CAPABILITIES:
-            errors.append(f"{label} bgm.capability invalid: {bgm_obj.get('capability')!r}.")
-    elif isinstance(bgm_obj, dict) and bgm_obj.get("enabled") is False:
-        if is_num(bgm_obj.get("est_cost")) and float(bgm_obj["est_cost"]) > 0:
-            errors.append(f"{label} disabled bgm must not carry positive est_cost ({bgm_obj.get('est_cost')}).")
+    if isinstance(bgm_obj, dict):
+        if bgm_obj.get("enabled") is True:
+            if bgm_obj.get("capability") not in VALID_CAPABILITIES:
+                errors.append(f"{label} bgm.capability invalid: {bgm_obj.get('capability')!r}.")
+        elif bgm_obj.get("enabled") is False:
+            if is_num(bgm_obj.get("est_cost")) and float(bgm_obj["est_cost"]) > 0:
+                errors.append(f"{label} disabled bgm must not carry positive est_cost ({bgm_obj.get('est_cost')}).")
+        for sk in ("cultural_fit", "batch_allocation_id"):
+            if sk in bgm_obj and not isinstance(bgm_obj.get(sk), str):
+                errors.append(f"{label} bgm.{sk} must be a string.")
+        if "intro_skip_s" in bgm_obj:
+            isk = bgm_obj.get("intro_skip_s")
+            if not is_num(isk) or float(isk) < 0:
+                errors.append(f"{label} bgm.intro_skip_s must be a non-negative finite number.")
+        if "seasonal_safe" in bgm_obj and not isinstance(bgm_obj.get("seasonal_safe"), bool):
+            errors.append(f"{label} bgm.seasonal_safe must be a boolean.")
 
     kfs = sb.get("keyframes")
     kf_ids: set[str] = set()

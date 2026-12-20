@@ -18,11 +18,29 @@
     ],
     "idiomatic_tone": "Casual US UGC problem-solution; natural spoken rhythm, zero translationese",
     "seasonal_or_calendar_window": "evergreen",
-    "trend_hook_strategy": "evergreen_core"
+    "trend_hook_strategy": "evergreen_core",
+    "holiday_or_seasonal_hook": "Post-holiday New Year reset and desk declutter window (no expired pre-holiday shipping claims)",
+    "local_meme_or_slang": [
+      "new year reset",
+      "lowkey obsessed",
+      "budget-friendly find"
+    ],
+    "cultural_setting_details": "US oak desk apartment setting; LHD for any car-interior shots; 120V/60Hz Type A/B plug (USB-C preferred); Imperial units (in/lb/oz/F/mi); USD $",
+    "bgm_cultural_fit": "Clean lo-fi or crisp funk instrumental suited to everyday US 3C desk demos; zero seasonal jingles",
+    "ad_disclosure_tag": "#ad",
+    "taboo_checklist": [
+      "no expired Dec-25 delivery claims",
+      "no mid-video unit switching between Imperial and Metric",
+      "no mismatched screen currency versus headline currency",
+      "include upfront #ad on commercial posts"
+    ]
   },
   "benchmark_template": {
     "status": "draft",
     "track": "product_viral_benchmark",
+    "pre_shoot_locked": true,
+    "heat_verified": true,
+    "cold_sku_swap_candidate": false,
     "search_pool": [
       "tiktok",
       "instagram_reels",
@@ -43,6 +61,10 @@
     "hook_pattern": "",
     "detected_cuts_s": [],
     "action_chain": [],
+    "comment_pain_points": [
+      "Does the hinge stay steady while typing?",
+      "Does it fold flat enough for a laptop sleeve?"
+    ],
     "localization_required": false,
     "suitability_status": "PASS"
   },
@@ -69,6 +91,10 @@
     "model": "suno_v6_instrumental_or_cc0",
     "style": "clean lo-fi chill beat, 102 BPM, instrumental only, warm subtle groove",
     "negative_tags": "vocals, singing, harsh distortion, cheesy corporate jingle",
+    "cultural_fit": "clean_lo_fi_us_3c_desk",
+    "batch_allocation_id": "BGM_BATCH_001_UNIQUE",
+    "intro_skip_s": 4.0,
+    "seasonal_safe": true,
     "est_cost": 0.06
   },
   "keyframes": [

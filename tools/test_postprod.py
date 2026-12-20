@@ -280,6 +280,21 @@ def run_suite_a(counters: dict[str, int]) -> None:
         ("invalid_capability", lambda d: d["videos"][0].__setitem__("capability", "video.magic_nonexistent")),
         ("word_count_mismatch", lambda d: d["voiceover"].__setitem__("word_count", 999)),
         ("disabled_bgm_positive_cost", lambda d: (d["bgm"].__setitem__("enabled", False), d["budget_summary"].__setitem__("audio_est", 0.03))),
+        ("bt_pre_shoot_locked_str", lambda d: d["benchmark_template"].__setitem__("pre_shoot_locked", "yes")),
+        ("bt_heat_verified_int", lambda d: d["benchmark_template"].__setitem__("heat_verified", 1)),
+        ("bt_cold_sku_str", lambda d: d["benchmark_template"].__setitem__("cold_sku_swap_candidate", "false")),
+        ("bt_comment_pain_points_int_elem", lambda d: d["benchmark_template"].__setitem__("comment_pain_points", [123])),
+        ("mc_holiday_int", lambda d: d["market_context"].__setitem__("holiday_or_seasonal_hook", 123)),
+        ("mc_meme_not_list", lambda d: d["market_context"].__setitem__("local_meme_or_slang", "not-a-list")),
+        ("mc_cultural_setting_bool", lambda d: d["market_context"].__setitem__("cultural_setting_details", True)),
+        ("mc_bgm_cultural_fit_list", lambda d: d["market_context"].__setitem__("bgm_cultural_fit", [])),
+        ("mc_ad_disclosure_null", lambda d: d["market_context"].__setitem__("ad_disclosure_tag", None)),
+        ("mc_taboo_int_elem", lambda d: d["market_context"].__setitem__("taboo_checklist", ["ok", 42])),
+        ("bgm_cultural_fit_int", lambda d: d["bgm"].__setitem__("cultural_fit", 99)),
+        ("bgm_batch_alloc_dict", lambda d: d["bgm"].__setitem__("batch_allocation_id", {})),
+        ("bgm_intro_skip_neg", lambda d: d["bgm"].__setitem__("intro_skip_s", -1.0)),
+        ("bgm_intro_skip_bool", lambda d: d["bgm"].__setitem__("intro_skip_s", True)),
+        ("bgm_seasonal_safe_str", lambda d: d["bgm"].__setitem__("seasonal_safe", "true")),
     ]
     for name, mutator in sb_muts:
         bad_sb = copy.deepcopy(sb)
@@ -287,6 +302,25 @@ def run_suite_a(counters: dict[str, int]) -> None:
         bad_errs: list[str] = []
         validate_skill._validate_storyboard(bad_sb, bad_errs)
         _check(p_cnt, len(bad_errs) > 0, f"_validate_storyboard failed to catch '{name}'")
+
+    # v0.10.0-beta backward-compat check: legacy storyboard without new optional fields + organic empty ad_disclosure_tag
+    sb_legacy = copy.deepcopy(sb)
+    for k in ("pre_shoot_locked", "heat_verified", "cold_sku_swap_candidate", "comment_pain_points"):
+        sb_legacy.get("benchmark_template", {}).pop(k, None)
+    for k in ("holiday_or_seasonal_hook", "local_meme_or_slang", "cultural_setting_details", "bgm_cultural_fit", "ad_disclosure_tag", "taboo_checklist"):
+        sb_legacy.get("market_context", {}).pop(k, None)
+    for k in ("cultural_fit", "batch_allocation_id", "intro_skip_s", "seasonal_safe"):
+        sb_legacy.get("bgm", {}).pop(k, None)
+    leg_sb_errs: list[str] = []
+    validate_skill._validate_storyboard(sb_legacy, leg_sb_errs)
+    _check(p_cnt, not leg_sb_errs, f"Legacy storyboard without v0.10.0-beta optional fields failed: {leg_sb_errs}")
+
+    sb_org = copy.deepcopy(sb)
+    sb_org.setdefault("market_context", {})["ad_disclosure_tag"] = ""
+    sb_org.setdefault("bgm", {})["intro_skip_s"] = 0
+    org_sb_errs: list[str] = []
+    validate_skill._validate_storyboard(sb_org, org_sb_errs)
+    _check(p_cnt, not org_sb_errs, f"Organic storyboard with empty ad_disclosure_tag and intro_skip_s=0 failed: {org_sb_errs}")
 
     # Empty or approval-disabled provider_config rejected
     pc_errs: list[str] = []
