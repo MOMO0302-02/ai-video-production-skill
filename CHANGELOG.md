@@ -2,7 +2,23 @@
 
 All notable changes to `ai-video-production-skill` are documented in this file.
 
-## [1.9.0] - 2026-12-16
+> **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
+
+## [0.10.0-beta] - 2026-12-20
+### Added & Changed
+- **产前爆款热度硬门禁与 7 维文化本地化锁死**（[SKILL.md](skill/ai-video-production/SKILL.md) · [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) · [archetypes.md](skill/ai-video-production/references/archetypes.md)）：
+  - 在 `K01` 生图前强制完成高热竖屏实拍对标归一化（`bench_norm.mp4` + 评论区 1–2 个真实痛点进 `0–3s` 钩子），禁止事后补凑与 RAW-vs-FX 同源伪对比；撞登录墙走已登录浏览器人工暂停（禁绕过验证码）；双端皆冷标记 `COLD_SKU_SWAP_CANDIDATE` 申请换品；
+  - 固化产前 7 维本地化（商品热度、发布日 7–21 天节日/季候窗口与截止日、10 国热梗俚语与假朋友禁忌、BGM 文化匹配/批量去重/非零前奏偏移/节日曲隔离、左右舵 `RHD/LHD` 与单一单位币种/房屋插头、调性克制、独立三轨文案与前置法定商业披露，严禁跨国机翻克隆）；
+  - [archetypes.md](skill/ai-video-production/references/archetypes.md) 补齐原型与 F1–F6 BGM 情绪指引及 `promo_requires_card` 纯自然流养号隔离门禁。
+- **物理真实性、防自对标、字幕遮罩与 4 处原子同步加固**（[craft-realism-and-physics.md](skill/ai-video-production/references/craft-realism-and-physics.md) · [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md) · [compliance_checklist.template.md](skill/ai-video-production/assets/templates/compliance_checklist.template.md)）：
+  - 禁用 AI 卷尺/表盘/电子秤读数作参数证明，补齐服饰平铺半宽 vs 全围换算、件数/面料一致性、不可能相机几何/未插电自亮灯/零变化前后对比等物理防线，以及 `K01` 左右舵与国家建筑锚定；
+  - 新增合成前 `1:1` 节拍-唯一素材审计、左右分屏反自对标 MAD/相关性校验、字幕节拍 `[t_start, t_end]` 锚定、词中截断/空格/原生国旗 Emoji/小写残片检查、亮底 `>=60%` 暗色胶囊底条与网页录屏尾卡半透明遮罩（backdrop scrim）、内嵌录屏 SKU/国旗/币种对齐核验、合规扫描器剔除模板“禁止宣传”自检行防误报，以及返修 4 处元数据原子同步。
+- **模板 Schema 1.1 扩展、校验器、测试与 Eval 8**（[storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json) · [modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md) · [validate_skill.py](tools/validate_skill.py) · [test_postprod.py](tools/test_postprod.py) · [evals.json](evals/evals.json)）：
+  - 向下兼容新增 `market_context`、`benchmark_template` 与 `bgm` 产前门禁及 BGM 去重字段（与 `assembly_spec.template.json` 的 `audio_mix.bgm_start_s` 对齐）；
+  - [validate_skill.py](tools/validate_skill.py) 扩展上述可选字段类型校验，[test_postprod.py](tools/test_postprod.py) 扩充至 **144 项**严格测试全过（`passed=144, failed=0, skipped=0`），`SKILL.md` 维持 **`60` 行（`3,775` chars）**；
+  - 新增 **Eval 8（`pre-shoot-heat-7d-culture-and-postprod-integrity`，8 项断言）** 覆盖全量产前热品/7 维文化/反自对标/字幕遮罩与原子同步要求（全集 `8` 场景、`70` 断言）。
+
+## [0.9.0-beta] - 2026-12-16
 ### Added & Changed
 - **全包瘦身 50.2% 与全面清除免责/防御性样板话术**（保持 19 文件分发结构不变）：
   - [SKILL.md](skill/ai-video-production/SKILL.md) 精简至 **`60` 行（`3,619` chars）**，10 份参考手册由 `86,088` chars 压缩至 **`35,550` chars（`-58.7%`）**，全包 `19` 文件由 `117,122` chars 压缩至 **`58,342` chars（`-50.2%`）**，保留全部硬工艺与按需触发规则的同时移除冗余防御式规则；
@@ -15,7 +31,7 @@ All notable changes to `ai-video-production-skill` are documented in this file.
   - [validate_skill.py](tools/validate_skill.py) 新增能力白名单、分镜/提示词必填字段、禁用音频时 `est_cost == 0`、`web_recording` 切片窗口与路径跨文件校验、多文件项目包联合校验及 `evals.json` 基线守卫（`>=7` 场景、每场景 `>=5` 断言），并同步移除免责/仪式字段强制检查；
   - [test_postprod.py](tools/test_postprod.py) 扩充至 **127 项**严格测试（`passed=127, failed=0, skipped=0`），CI（[release.yml](.github/workflows/release.yml)）补充安装 `av numpy` 并以 `--strict` 模式执行全量回归。
 
-## [1.8.0] - 2026-12-16
+## [0.8.0-beta] - 2026-12-16
 ### Added & Changed
 - **GPT 6.3 Astra ⇄ Gemini 双模型两轮逐字符审计与双向交叉仲裁升级**（全仓 19 个分发文件 + `tools/` + `.github/workflows/release.yml`）：
   - **零膨胀保持 19 文件分发边界与 Fast Track 轻重分流**：保持 `19` 个分发文件，将 [SKILL.md](skill/ai-video-production/SKILL.md) 精简收敛至 **`117` 行（`6,983` chars）**（补齐中英双语高频触发词，修正第 114 行目录树连线与 Step 7/8 先盲审再交付顺序），并以 [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) 为唯一真源收敛 [SKILL.md](skill/ai-video-production/SKILL.md) 与 [modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md) 的 **Fast Track（快车道｜顶部 3 行市场/合规/预算简报 + 5 条不可妥协底线 + 全片 `probe` 与人工补检，急单不豁免付费审批与安全区）vs Full Pipeline（工业全量）** 2 档自动分流开关。
@@ -34,9 +50,9 @@ All notable changes to `ai-video-production-skill` are documented in this file.
   - 新增第 6 大高难垂类 **POD 按需定制**（定制过程 / 多图快切轮播 / 情感送礼 3 类结构 + 明示 Mockup/Preview 预览 + 图案/IP/肖像零侵权 + 工艺保真边界）、**48–72h 自然流分组 80/20 筛片机制**（含样本量前提、禁单看完播率），以及可选 **3–5 人同 SKU A/B/C 配对验证协议**（明确 3 项书面授权与 `省工时 >=30% & 有效访问 >=80%` 晋级门槛）。
 - **验证与 Iteration 6 严格匿名盲评实绩**：
   - **`validate_skill.py`**：`0 errors, 0 warnings`；`test_postprod.py --strict` **`passed=108, failed=0, skipped=0`**；确定性打包两次构建 SHA-256 100% 字节一致。
-  - Eval 7 零提示纯净复测经 **`codex/gpt-6.3-astra`** 更严匿名盲评实测 **`8/9 (88.9%)`**（`validate_skill.py` 与 `postprod_kit.py plan` 全 `0` 错误、0 违禁词、彻底消除 `v1.7.0` 巴葡同义重复与 259 WPM 超密；仅剩 1 处严格母语表达措辞扣分）。详见 [iteration-6/benchmark.md](evals/runs/iteration-6/benchmark.md)。
+  - Eval 7 零提示纯净复测经 **`codex/gpt-6.3-astra`** 更严匿名盲评实测 **`8/9 (88.9%)`**（`validate_skill.py` 与 `postprod_kit.py plan` 全 `0` 错误、0 违禁词、彻底消除 `v0.7.0-beta` 巴葡同义重复与 259 WPM 超密；仅剩 1 处严格母语表达措辞扣分）。详见 [iteration-6/benchmark.md](evals/runs/iteration-6/benchmark.md)。
 
-## [1.7.0] - 2026-12-15
+## [0.7.0-beta] - 2026-12-15
 ### Added & Changed
 - **C-Lite 确定性后期基座 `scripts/postprod_kit.py`（`env | plan | probe`，0 第三方必装依赖）**（[postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) · [SKILL.md](skill/ai-video-production/SKILL.md)）：
   - `SKILL.md` 扩充至 `121` 行 / `7,066` chars（保持 `<= 7,200` chars 精简预算），分发边界增至 `19` 个文件（`SKILL.md` + `10` references + `7` assets + `scripts/postprod_kit.py`）；
@@ -56,10 +72,10 @@ All notable changes to `ai-video-production-skill` are documented in this file.
   - 新增 `.github/workflows/release.yml` 支持 tag 触发与 `workflow_dispatch` 回补历代版本 Tags 与 GitHub Releases（附 `.zip` 与 `.skill` 资产）；
   - 修正 Eval 5 变速下限为 `0.90x–1.10x`，新增 **Eval 7（9 项高密断言）**：`codex exec -m group/gpt` 匿名盲评实测 `with_skill`（R8）达 **`8/9 (88.9%)`**（Python 契约审计 **`0` 错误**、0 违禁词干；唯一扣分为巴葡同义重复字幕与过密 VO），对比 `without_skill` 基线 **`0/9 (0.0%)`**（`30` 项契约错误 + `1` 项违禁词干 `360`）；累计 Iterations 2–5（7 场景 63 项加严断言）达 **`62/63 (98.4%)` vs `6/63 (9.5%)`**。
 
-## [1.6.0] - 2026-12-14
+## [0.6.0-beta] - 2026-12-14
 ### Added & Changed
 - **SSOT 瘦身与披露收敛（120 行主入口 + 全量精简）**（[SKILL.md](skill/ai-video-production/SKILL.md) · `references/*.md`）：
-  - 经 2 轮 8 席异构对抗辩论与多轮真实盲评收口，消除重复长段落与跨文件口径冲突：`SKILL.md` 从 `v1.5.0` 的 `133` 行（`8,546` chars）精简至 **`120` 行（`7,153` chars，减少 `16.3%`）**，`SKILL.md + 10 refs` 从对抗重构前初稿压缩至 **`78,072` chars**（低于 `78,602` chars 初稿基线），保持分发边界严格 `18` 个文件。
+  - 经 2 轮 8 席异构对抗辩论与多轮真实盲评收口，消除重复长段落与跨文件口径冲突：`SKILL.md` 从 `v0.5.0-beta` 的 `133` 行（`8,546` chars）精简至 **`120` 行（`7,153` chars，减少 `16.3%`）**，`SKILL.md + 10 refs` 从对抗重构前初稿压缩至 **`78,072` chars**（低于 `78,602` chars 初稿基线），保持分发边界严格 `18` 个文件。
 - **声明-证据三级裁决（`L1/L2/L3`）与商标三层边界（`T1/T2/T3`）**（[localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) · [compliance_checklist.template.md](skill/ai-video-production/assets/templates/compliance_checklist.template.md) · [modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md)）：
   - 废弃对 `*-free`/`zero-*`/`*-proof` 的一刀切误杀，改用独立正交编号：`L1` 有证放行（核实 `BPA-free`/`sugar-free`/测试条件下 `IP68`）、`L2` 缺证待核（`L2_PENDING`，严禁产前自定义核验字段提前标 `VERIFIED`/`L1_VERIFIED`）、`L3` 夸大拦截并改写为肉眼可证物理描述；
   - 确立 `T1` 授权带标主体 1:1 保真（`2×` 验字禁洗白）、`T2` 限定兼容声明（`compatible with MagSafe`）、`T3` 禁蹭 `#magsafe`/`#applewatch` 等标签及无关背景杂标，并补齐多规格起价（`from $X.XX`）与无来源高价对比价禁用。
@@ -73,18 +89,18 @@ All notable changes to `ai-video-production-skill` are documented in this file.
   - 重写 `validate_skill.py`（严格布尔/数字/预算加和校验、`@keyframe` 循环与 2-hop 检测、词边界禁用词干与窄匹配 `#` 标签拦截修补 `tripod`/`gallego` 误报、秘密信息脱敏显示），10/10 负例与正例边界全部通过；
   - 新增高密度 **Eval 6（`global-batch-benchmark-compliance-and-repair`，9 项断言）**，经 `codex exec -m group/gpt` 匿名盲评与 Python 审计实测 `with_skill` **`9/9 (100.0%, 0 findings)`** vs `without_skill` **`0/9 (0.0%, 8 findings)`**（累计 6 场景 54 项断言达 **`54/54 (100.0%)`**）。
 
-## [1.5.0] - 2026-12-14
+## [0.5.0-beta] - 2026-12-14
 ### Changed & Added
 - **产品为主视频升级为「内外网全平台最热同款/同类爆款模板先找后做」**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [references/ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md) · [references/modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md) · [references/qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json)）：
   - 确立**双轨分流**：产品带货视频废弃“跨品类复用账号历史原片”，改为开工前先检索 **TikTok、Instagram Reels、抖音、小红书（辅以 YouTube Shorts）** 热度最高的实拍爆款作为唯一结构模板；纯人设起号 / IP 连续剧维持原有模板轨道，软带货期保留人设并嫁接该单品爆款动作骨架；
   - 确立**两级匹配阶梯**（`exact_same_sku` 同款最热首选 > `same_category_mechanism` 同品类同机理降级兜底，严禁跨品类硬套）；
   - 在 `storyboard.template.json` 与 `assets/benchmarks/<video_id>/` 新增 `benchmark_template` 契约与 `no_unauthorized_pixel_copy` 合规检查，明确国内爆款（抖音/小红书）转海外成片时必须全量去水印、去中文 UI 并做目标市场语种/场景本地化重构。
 
-## [1.4.1] - 2026-12-11
+## [0.4.1-beta] - 2026-12-11
 ### Added
 - **「新模型发布 / 关键参数变化 / 同价汰旧」自动联网探新与进化补丁机制**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [references/model-field-guide.md](skill/ai-video-production/references/model-field-guide.md)）：明确手册只沉淀“官方文档不写的实盘暗坑”与已核语法边界，开工查池遇到新模型发布、参数/计费变化、同价汰旧、老模型下线或超 60 天未核验时，自动联网核查官方定价页与 API Schema（拒信无参数软文，老避坑须经 `/probe` 实测才摘除），并在任务末尾附 3 行新增/修改/删旧补丁建议供决策者一键迭代 Skill。
 
-## [1.4.0] - 2026-12-11
+## [0.4.0-beta] - 2026-12-11
 ### Added
 - **全球全市场本地化无死角**（[references/localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md)）：升级为覆盖中国大陆、欧美澳新、东南亚（TikTok Shop SEA / Shopee / Lazada 六国字形排版、Halal 红线、热带场景、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化规范）与拉美（pt-BR / 拉美西语）的全球市场矩阵。
 - **全形态制作与潮玩收藏品类补全**（[references/ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md)）：新增 **手办/潮玩/盲盒收藏品** 专项（强 IP 路由热回退、漆面/透明件防融化、拆盒状态隔离）以及 **纯真人实拍电商规范** 与 **合规二创/授权混剪结构重构**，使 Skill 完整覆盖 AIGC / 二创 / 真人实拍 / 半 AI 混合全电商视频形态。
@@ -94,7 +110,7 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 ### Changed
 - **四级选型裁决优先级 + 同价汰旧 + 量化动态溢流**（[SKILL.md](skill/ai-video-production/SKILL.md) · [references/capability-routing.md](skill/ai-video-production/references/capability-routing.md)）：确立 `① 本片/单镜物理与合规需求 + 同价新模型淘汰老模型 > ② 动态算力通道避让（优先同宗跨通道） > ③ 同号同类尽量沿用 > ④ 性价比微调` 唯一裁决顺序，淘汰同价老版 `NB 2.1` 默认推荐；补齐共享池忙态阈值（P0 批量在跑或排队 `>=6`）、非急单双方案报价与 `0` 成本池报备直跑边界；单镜时长下限放宽至 `2–5s` 适配 `2s` 精准短镜控费。
 
-## [1.3.0] - 2026-12-11
+## [0.3.0-beta] - 2026-12-11
 ### Added
 - 扩展 [references/model-field-guide.md](skill/ai-video-production/references/model-field-guide.md) 至 **10 大模型家族**：基于官方文档新增 **Runway Gen-4 Turbo / Gen-4.5**（`POST /v1/image_to_video` 固定 `ratio` 像素比白名单、`0.5–2.0` 输入宽高比、`<=1000` 字符纯变化量 4 轨道、`promptExpansionMode` 与单首帧机械边界），并升级本地开源栈至 **Wan 2.2**（`TI2V-5B` / `MoE A14B` 显存档位）与 **LTX-2 / LTX-2.3**（原生音画联合、FL2V、`8n+1` 帧数硬约束、`32/64` 宽高倍数、4–8 句现在时段落语法）；所有未实盘压测条目统一标注 `[待3镜沙盒自测]`。
 - 新增 **Iteration 3 专项对照评测**（[evals/evals.json](evals/evals.json) 扩展 Eval 4 国内多平台实拍混剪/静音主图/《广告法》/投后归因 + Eval 5 食品食欲暖光/大件尺度防微缩/英德泰多语出海/Runway 规范，新增 18 项断言，累计 5 用例 45 项断言）：实测 `with_skill` **`18/18 (100.0%)`** vs `without_skill` **`3/18 (16.7%)`**（`+83.3%`），结果归档至 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)。
@@ -104,7 +120,7 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 - 更新 [skill/ai-video-production/SKILL.md](skill/ai-video-production/SKILL.md) 模型手册导航摘要（仍严格保持 133 行）与 [AGENTS.md](AGENTS.md)。
 - 强化 [tools/validate_skill.py](tools/validate_skill.py) 面向开源公开仓库的脱敏校验：改为通用密钥与本机绝对路径扫描，并支持通过 gitignored 的 `.local-blocklist.txt` 按需加载本地私有黑名单。
 
-## [1.2.0] - 2026-12-11
+## [0.2.0-beta] - 2026-12-11
 ### Added
 - 独立立项为 `ai-video-production-skill` 仓库，分离纯净分发真源（`skill/ai-video-production/`）、回归评估区（`evals/`）与工程工具区（`tools/`、`dist/`）。
 - 新增 [references/ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md)：补齐电商 4 大难点品类（服饰 VTON、食品食欲感暖光例外、美妆试色与审核红线、大件家居尺度锚定）、客单价分层、商详 1:1 & 3:4 静音主图规范、投后指标（3s 留存/完播/CTR/CVR）0 成本改片归因矩阵，以及商家实拍丑素材 + AI 混合流。
@@ -115,7 +131,7 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 ### Changed
 - 更新 [skill/ai-video-production/SKILL.md](skill/ai-video-production/SKILL.md) 的描述、按需加载导航表及铁律 5 光影例外说明（纳入食品食欲感受控暖光例外），仍保持精简可控行数。
 
-## [1.1.0] - 2026-12-10
+## [0.1.0-beta] - 2026-12-10
 ### Changed (Iteration 2 — 27/27 断言实测 100% 通过 vs 基线 3/27)
 - **预执行状态卫生**：所有模板中的核验状态字段改为默认 `"PENDING_LIVE_CHECK"` / `false`，防未实测提前置真。
 - **防否定句字面泄露**：明确 5 类 AI 假光毒词与变形诱导词连否定式（如 `zero morphing`）也须清零，同步清除模板自身残留。
@@ -123,7 +139,7 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 - **`provider_config` 自洽与优先级**：禁止悬空未定义后端前缀，新增 `error_classification_precedence` 确保 `safety_policy` 优先于 HTTP `400/422` `invalid_input`，未探雷接口隔离在 `video.sandbox_probe`。
 - **9:16 字幕自动折行与诚实计数**：模板新增 `max_width_px: 868` 与 `auto_wrap: true`；错题飞轮明确区分首次观察（`occurrence_count: 1`）与二次固化（`>=2`）。
 
-## [1.0.0] - 2026-12-10
+## [0.0.1-beta] - 2026-12-10
 ### Added (Iteration 1 — 21/21 断言实测 100% 通过 vs 基线 2/21)
 - 从多套真实海外电商短视频与品牌宣传实战体系提炼并完全去业务化，建立 `SKILL.md` + 8 份按需手册 + 7 份标准 JSON/Markdown 模板。
 - 建立工具无关的 5 原语 API 适配规范（支持聚合网关、官方 API、MCP、本地 ComfyUI、自定义 REST 及零 API 网页手工交接模式）。
