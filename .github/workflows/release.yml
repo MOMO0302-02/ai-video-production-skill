@@ -124,22 +124,6 @@ jobs:
           fi
           python -B -X utf8 tools/build_release.py --version "${{ steps.meta.outputs.version }}"
 
-      - name: Ensure annotated tag points to target commit
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG="${{ steps.meta.outputs.tag }}"
-          SHA="${{ steps.meta.outputs.target_sha }}"
-          if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q "${TAG}"; then
-            echo "Remote tag ${TAG} already exists."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "${TAG}" "${SHA}" -m "Release ${TAG}"
-            git push origin "refs/tags/${TAG}"
-          fi
-
       - name: Create or update GitHub Release with .zip and .skill assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -147,6 +131,7 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.meta.outputs.tag }}"
           VER="${{ steps.meta.outputs.version }}"
+          SHA="${{ steps.meta.outputs.target_sha }}"
           TITLE="${{ steps.meta.outputs.release_title }}"
           IS_PRERELEASE="${{ steps.meta.outputs.is_prerelease }}"
           ZIP_FILE="dist/ai-video-production-v${VER}.zip"
@@ -161,11 +146,13 @@ jobs:
           else
             if [ "${IS_PRERELEASE}" = "true" ]; then
               gh release create "${TAG}" "${ZIP_FILE}" "${SKILL_FILE}" \
+                --target "${SHA}" \
                 --title "${TITLE}" \
                 --notes-file /tmp/release_notes.md \
                 --prerelease
             else
               gh release create "${TAG}" "${ZIP_FILE}" "${SKILL_FILE}" \
+                --target "${SHA}" \
                 --title "${TITLE}" \
                 --notes-file /tmp/release_notes.md \
                 --latest=${{ steps.meta.outputs.make_latest }}
@@ -183,5 +170,5 @@ jobs:
             gh release delete "${RETIRE_TAG}" --yes --cleanup-tag
           fi
           if git ls-remote --tags origin "refs/tags/${RETIRE_TAG}" | grep -q "${RETIRE_TAG}"; then
-            git push origin ":refs/tags/${RETIRE_TAG}"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RETIRE_TAG}" >/dev/null 2>&1 || true
           fi
