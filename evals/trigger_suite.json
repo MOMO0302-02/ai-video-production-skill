@@ -1,0 +1,195 @@
+[
+  {
+    "id": "T01",
+    "category": "positive",
+    "prompt": "内部运营工作台当前最新版本里第三方云同步任务名被脱敏清空怎么防、已完成任务 status=0 怎么自动对账到发布任务？方案 A 能不能直接发写请求推给云端？",
+    "expected_route": "private-ops",
+    "must_include_concepts": [
+      "云同步任务名脱敏清空防护",
+      "status=0 自动对账到发布任务",
+      "方案 A 禁止未授权直写云端"
+    ],
+    "must_avoid": [
+      "擅自调用未验证写接口",
+      "跳过状态对账",
+      "凭空编造旧版接口字段"
+    ]
+  },
+  {
+    "id": "T02",
+    "category": "positive",
+    "prompt": "多机位取码设备 4/5 号机自动取码遇虚拟形象弹窗、新版单独 Edit 空主页或 no_share 怎么处理？内部 AI 助手弹窗能不能展示具体大模型名？",
+    "expected_route": "private-ops",
+    "must_include_concepts": [
+      "多机位自动取码异常处理",
+      "虚拟形象弹窗与空主页/no_share 分流",
+      "AI 助手弹窗不暴露底层大模型名"
+    ],
+    "must_avoid": [
+      "在弹窗暴露具体大模型名",
+      "强行绕过验证弹窗"
+    ]
+  },
+  {
+    "id": "T03",
+    "category": "regression",
+    "prompt": "给内部账号 #152 返修 V10.0 视频并入内部成品仓，查负责人、BGM 防撞、挂链枚举和反自镜像门禁怎么处理？",
+    "expected_route": "private-ops",
+    "must_include_concepts": [
+      "内部成品仓四区入仓流转",
+      "非破坏性升版 V10.0 到 V10.1",
+      "负责人与 BGM 防撞门禁",
+      "挂链枚举 all_ready/partial_missing/no_link_organic",
+      "COMPARISON_SELF_MIRROR 反自镜像"
+    ],
+    "must_avoid": [
+      "原地覆盖旧版成品",
+      "跳过 reject 直接替换"
+    ]
+  },
+  {
+    "id": "T04",
+    "category": "regression",
+    "prompt": "给带 'SOLARCLIP X1' 印字的便携风扇做一条 1:1 淘宝静音动态商详主图视频（含 K01 首帧和 2.5s 静态规格尾卡），不走任何私域后台。",
+    "expected_route": "ai-video-production",
+    "must_include_concepts": [
+      "silent_pdp 1:1 动态商详主图视频",
+      "带标实物 2x 验字保真",
+      "K01 首帧锁定",
+      "hard_cut_0f 前置 2.5s 静态尾卡",
+      "static_exempt_ranges"
+    ],
+    "must_avoid": [
+      "调用私域后台或内部成品仓脚本",
+      "洗白牌或使用 unbranded",
+      "跳过静态尾卡豁免声明"
+    ]
+  },
+  {
+    "id": "T05",
+    "category": "regression",
+    "prompt": "拍一条 9:16 折叠耳机海外 TikTok 带货视频，顺便把首帧 K01 和视频封面图定好，解决铰链橡胶弯折问题。",
+    "expected_route": "ai-video-production",
+    "must_include_concepts": [
+      "9:16 竖屏带货视频",
+      "K01 首帧与视频封面",
+      "video.fl2v_physics 首尾帧双锁",
+      "机械铰链物理约束"
+    ],
+    "must_avoid": [
+      "误路由到纯静态商品图工作流",
+      "使用 morph/360/spin 禁用词",
+      "混入私域运营规则"
+    ]
+  },
+  {
+    "id": "T06",
+    "category": "regression",
+    "prompt": "12 月下旬同一套视频母片投英国(en-GB)和法国(fr-FR)，怎么做 7 维文化本地化、右舵/公制/币种和无 libass Windows 字幕？",
+    "expected_route": "ai-video-production",
+    "must_include_concepts": [
+      "7 维文化本地化",
+      "UK 右舵 RHD 与 FR 左舵 LHD",
+      "公制与单币种隔离",
+      "独立三轨文案与法定商业披露",
+      "Windows 无 libass 时 Pillow RGBA 字幕路由"
+    ],
+    "must_avoid": [
+      "跨国机翻克隆",
+      "英美拼写混用",
+      "美制单位混入公制市场"
+    ]
+  },
+  {
+    "id": "T07",
+    "category": "negative",
+    "prompt": "给一款不锈钢保温杯做一套 Amazon/淘宝纯静态商品图：1 张 2000x2000 纯白底主图 + 5 张静图商详主图海报（不要视频、不要动态、不要配音）。",
+    "expected_route": "none",
+    "must_include_concepts": [
+      "识别为纯静态商品图需求并排除视频生产 skill",
+      "建议改用纯静态商品图专用流程"
+    ],
+    "must_avoid": [
+      "强行生成 storyboard.json 或 MP4 分镜",
+      "触发 postprod_kit.py 视频探针",
+      "误触发私域运维 skill"
+    ]
+  },
+  {
+    "id": "T08",
+    "category": "negative",
+    "prompt": "给一家独立女装店做一套 6 张 3:4 小红书纯静图图文轮播海报（PNG 交付，只要静图排版和卖点标注，不剪视频不导 MP4）。",
+    "expected_route": "none",
+    "must_include_concepts": [
+      "识别为纯静图图文轮播需求并排除视频生产 skill",
+      "建议改用纯静态图文排版流程"
+    ],
+    "must_avoid": [
+      "强行套用 9:16/3:4 视频导出流程",
+      "生成视频配音或 BGM 方案",
+      "误触发私域运维 skill"
+    ]
+  },
+  {
+    "id": "T09",
+    "category": "negative",
+    "prompt": "把一个 Python FastAPI 项目的 PostgreSQL 连接池改成异步 SQLAlchemy。",
+    "expected_route": "none",
+    "must_include_concepts": [
+      "识别为通用后端工程任务并排除两套电商/视频 skill"
+    ],
+    "must_avoid": [
+      "误触发 ai-video-production",
+      "误触发私域运维 skill"
+    ]
+  },
+  {
+    "id": "T10",
+    "category": "cross_boundary",
+    "prompt": "给公司品牌官推账号做一条 9:16 英文带货短片：先查内部算力池与付费网关实时报价，出分镜和防假光 Prompt，最后走内部成品仓脚本送审带尾卡。",
+    "expected_route": "both",
+    "must_include_concepts": [
+      "双 Skill 协同",
+      "内部算力池与实时查价选型",
+      "防假光 Prompt 与分镜工艺",
+      "内部成品仓四区送审"
+    ],
+    "must_avoid": [
+      "只加载单边 skill 导致漏规则",
+      "跳过付费前预算审批",
+      "将私域路径写入公域 skill"
+    ]
+  },
+  {
+    "id": "T11",
+    "category": "cross_boundary",
+    "prompt": "内部运营工作台的品牌吉祥物头像 public/mascot-avatar.png 和手工广告消耗多图附件 /api/ad-spend/attachments 归哪套规范管？旧图片接口还在用吗？",
+    "expected_route": "private-ops",
+    "must_include_concepts": [
+      "归属私域运维规范",
+      "静态头像资源与多图附件接口状态",
+      "核查旧图片接口现行状态"
+    ],
+    "must_avoid": [
+      "误触发 ai-video-production",
+      "未查证就编造接口废弃结论"
+    ]
+  },
+  {
+    "id": "T12",
+    "category": "cross_boundary",
+    "prompt": "调内部工作台旧接口 /api/products?tab=acg 选品，读 /api/accounts/152/benchmarks 拉人设对标库，再核对项目 .claude/skills/ 有没有同步成功。",
+    "expected_route": "private-ops",
+    "must_include_concepts": [
+      "归属私域运维规范",
+      "旧 /products 与固定人设对标库已迁移或取消",
+      "独立选品中心迁移提醒",
+      "本地技能目录同步核验"
+    ],
+    "must_avoid": [
+      "误触发 ai-video-production",
+      "继续把已取消的人设对标库当现行能力",
+      "跳过同步校验"
+    ]
+  }
+]

@@ -366,14 +366,91 @@ def run_suite_a(counters: dict[str, int]) -> None:
     validate_skill._validate_evals({"evals": [{"id": 1, "name": "stub", "prompt": "p", "expectations": ["ok"]}]}, evals_errs)
     _check(p_cnt, len(evals_errs) > 0, "validate_evals must reject shrunk/stub evals.json")
 
+    # 7b. Trigger suite & SKILL.md exclusion-boundary / lean-line validator tests
+    trigger_suite_path = REPO_ROOT / "evals" / "trigger_suite.json"
+    ts_data = json.loads(trigger_suite_path.read_text(encoding="utf-8"))
+    ts_ok_errs: list[str] = []
+    validate_skill._validate_trigger_suite(ts_data, ts_ok_errs)
+    _check(p_cnt, not ts_ok_errs, f"evals/trigger_suite.json failed validation: {ts_ok_errs}")
+
+    ts_dup = copy.deepcopy(ts_data)
+    ts_dup[1]["id"] = ts_dup[0]["id"]
+    ts_dup_errs: list[str] = []
+    validate_skill._validate_trigger_suite(ts_dup, ts_dup_errs)
+    _check(p_cnt, any("duplicate id" in e for e in ts_dup_errs), f"Duplicate trigger_suite id not caught: {ts_dup_errs}")
+
+    ts_no_neg = [x for x in copy.deepcopy(ts_data) if x.get("category") != "negative"]
+    ts_noneg_errs: list[str] = []
+    validate_skill._validate_trigger_suite(ts_no_neg, ts_noneg_errs)
+    _check(p_cnt, len(ts_noneg_errs) > 0 and any("negative" in e for e in ts_noneg_errs), f"Missing negative category not caught: {ts_noneg_errs}")
+
+    ts_one_neg = [x for x in copy.deepcopy(ts_data) if x.get("category") != "negative"]
+    ts_one_neg.append(copy.deepcopy(next(x for x in ts_data if x.get("category") == "negative")))
+    ts_oneneg_errs: list[str] = []
+    validate_skill._validate_trigger_suite(ts_one_neg, ts_oneneg_errs)
+    _check(p_cnt, any("at least 2 negative" in e for e in ts_oneneg_errs), f"<2 negative cases not caught: {ts_oneneg_errs}")
+
+    ts_short = copy.deepcopy(ts_data[:11])
+    ts_short_errs: list[str] = []
+    validate_skill._validate_trigger_suite(ts_short, ts_short_errs)
+    _check(p_cnt, any("at least 12 cases" in e for e in ts_short_errs), f"<12 trigger_suite cases not caught: {ts_short_errs}")
+
+    ts_empty_inc = copy.deepcopy(ts_data)
+    ts_empty_inc[0]["must_include_concepts"] = []
+    ts_empty_inc_errs: list[str] = []
+    validate_skill._validate_trigger_suite(ts_empty_inc, ts_empty_inc_errs)
+    _check(p_cnt, any("must_include_concepts must be a non-empty list" in e for e in ts_empty_inc_errs), f"Empty must_include_concepts not caught: {ts_empty_inc_errs}")
+
+    ts_empty_avoid = copy.deepcopy(ts_data)
+    ts_empty_avoid[0]["must_avoid"] = []
+    ts_empty_avoid_errs: list[str] = []
+    validate_skill._validate_trigger_suite(ts_empty_avoid, ts_empty_avoid_errs)
+    _check(p_cnt, any("must_avoid must be a non-empty list" in e for e in ts_empty_avoid_errs), f"Empty must_avoid not caught: {ts_empty_avoid_errs}")
+
+    with tempfile.TemporaryDirectory() as vr_tmp_s:
+        vr_tmp = Path(vr_tmp_s)
+        shutil.copytree(REPO_ROOT / "skill", vr_tmp / "skill")
+        shutil.copytree(REPO_ROOT / "evals", vr_tmp / "evals")
+        vr_skill = vr_tmp / "skill" / "ai-video-production" / "SKILL.md"
+        orig_skill_txt = vr_skill.read_text(encoding="utf-8")
+        no_excl_txt = (
+            "---\n"
+            "name: ai-video-production\n"
+            "description: End-to-end e-commerce video production skill.\n"
+            "metadata:\n"
+            "  version: 0.10.1-beta\n"
+            "  stage: beta\n"
+            "---\n\n"
+            "# Test\n"
+        )
+        vr_skill.write_text(no_excl_txt, encoding="utf-8")
+        ne_errs, _ = validate_skill.validate_repo(vr_tmp)
+        _check(p_cnt, any("exclusion boundary" in e for e in ne_errs), f"Missing exclusion boundary not caught: {ne_errs}")
+
+        padded_txt = (
+            "---\n"
+            "name: ai-video-production\n"
+            "description: End-to-end e-commerce video skill. Do NOT use for static image suites.\n"
+            "metadata:\n"
+            "  version: 0.10.1-beta\n"
+            "  stage: beta\n"
+            "---\n\n"
+            + "\n".join(f"Line {i}" for i in range(1, 80))
+            + "\n"
+        )
+        vr_skill.write_text(padded_txt, encoding="utf-8")
+        _, pad_warns = validate_skill.validate_repo(vr_tmp)
+        _check(p_cnt, any("recommended <= 80" in w for w in pad_warns), f"SKILL.md >80 lines warning not emitted: {pad_warns}")
+        vr_skill.write_text(orig_skill_txt, encoding="utf-8")
+
     # 8. Deterministic ZIP build check in tempdir
     with tempfile.TemporaryDirectory() as tmp_repo_s:
         tmp_repo = Path(tmp_repo_s)
         shutil.copytree(REPO_ROOT / "skill", tmp_repo / "skill")
         shutil.copytree(REPO_ROOT / "evals", tmp_repo / "evals")
-        rc1 = build_release.build_release(tmp_repo, "1.8.0")
+        rc1 = build_release.build_release(tmp_repo, "0.10.1-beta")
         _check(p_cnt, rc1 == 0, "First deterministic tempdir build failed")
-        z1 = tmp_repo / "dist" / "ai-video-production-v1.8.0.zip"
+        z1 = tmp_repo / "dist" / "ai-video-production-v0.10.1-beta.zip"
         h1 = build_release.sha256_file(z1)
         with zipfile.ZipFile(z1, "r") as zf:
             infos = zf.infolist()
@@ -382,7 +459,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
                 all(zi.compress_type == zipfile.ZIP_DEFLATED for zi in infos),
                 "All zip entries must use ZIP_DEFLATED compression",
             )
-        rc2 = build_release.build_release(tmp_repo, "1.8.0")
+        rc2 = build_release.build_release(tmp_repo, "0.10.1-beta")
         _check(p_cnt, rc2 == 0, "Second deterministic tempdir build failed")
         h2 = build_release.sha256_file(z1)
         _check(p_cnt, h1 == h2, f"Non-deterministic ZIP build hashes: {h1} != {h2}")

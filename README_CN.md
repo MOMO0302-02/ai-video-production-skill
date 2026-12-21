@@ -4,13 +4,15 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
 </p>
 
-一个专注**电商与品牌短视频（并以通用底座预留扩展能力）**的独立 Skill 研发仓库。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
+一个专注**电商与品牌短视频（含视频首帧 `K01..Kn`、封面与静音动态商详主图视频）**的独立 Skill 研发仓库。纯静态商品图套组（纯白底主图、静图商详、纯静图轮播、静态海报）不在本仓库范围内，应交给独立的静态商品图工作流。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
 
-> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.0-beta`），正式版再切 `v1.0.0`。
+> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.1-beta`），正式版再切 `v1.0.0`。
 
 ---
 
-## 核心特性（v0.10.0-beta）
+## 核心特性（v0.10.1-beta）
+
+- **触发/排除边界硬化、动态主图视频消歧与 12 题路由盲测集（v0.10.1-beta）**：在 [SKILL.md](skill/ai-video-production/SKILL.md) `description` 与正文顶部显式声明排除纯静态商品图套组及公司私域后台/取码盒/内部仓库；在 [ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md)、[capability-routing.md](skill/ai-video-production/references/capability-routing.md) 与 [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) 统一将“商详主图”消歧为“静音动态主图视频（动态 MP4）”；新增通用脱敏必检 12 题 [evals/trigger_suite.json](evals/trigger_suite.json)（四类路由覆盖，反例误触率 `0%`），[validate_skill.py](tools/validate_skill.py) 对齐 `>80` 行 / `>4200` 字符告警与排除边界正则校验，[test_postprod.py](tools/test_postprod.py) `--strict` 扩充至 **153/153** 全过。
 
 - **产前爆款热度硬门禁、7 维文化本地化与后期完整性加固（v0.10.0-beta）**：`K01` 前强制锁定高热竖屏实拍对标并提炼 1–2 个评论痛点进 `0–3s` 钩子（禁事后补拍与 RAW-vs-FX 同源伪对比；撞登录墙切已登录浏览器人工暂停；双端皆冷标 `COLD_SKU_SWAP_CANDIDATE` 换品）；新增 7 维 `market_context`（发布日 7–21 天节日/截止日窗口、10 国热梗与假朋友禁忌、BGM 文化匹配/批量去重/非零前奏偏移/节日曲隔离、左右舵 `RHD/LHD` 与单一单位币种/房屋插头、独立三轨口播花字文案与前置法定商业披露、严禁跨国机翻克隆）及 `promo_requires_card` 自然流隔离；禁用 AI 卷尺/表盘读数证参数与物理穿帮；补齐合成前 1:1 节拍-唯一素材审计、字幕节拍锚定/截断空格/国旗 Emoji/暗底胶囊与录屏尾卡遮罩、内嵌录屏 SKU/国旗/币种对齐、合规扫描剔除模板说明行及 4 处原子元数据同步；扩展 `storyboard.template.json` 与 [validate_skill.py](tools/validate_skill.py) 向下兼容校验，[test_postprod.py](tools/test_postprod.py) 扩充至 **144 项**严格测试全过，新增 **Eval 8**（8 项断言，全集 `8` 场景 / `70` 断言），[SKILL.md](skill/ai-video-production/SKILL.md) 保持 **`60` 行（`3,775` chars）**。
 
@@ -33,7 +35,7 @@
 - **全品类、全制作形态与全球全市场覆盖（v0.2-beta–v0.8-beta）**：
   - 统一覆盖 **纯 AIGC、真人实拍、合规二创/混剪重构、实拍 + AI 混合流** 四大电商视频形态（含轻小百货真手实拍 + AI 多语原生配音捷径、转化片前 6 秒结构硬规、48–72h 自然流 80/20 筛片与可选 3–5 人 A/B/C 配对验证协议）；
   - 6 大高难垂直品类专项（服饰 VTON 版型面料防美化、食品食欲感暖光例外、美妆试色与四端联动审核红线、家居大件尺度防微缩、**手办/潮玩/盲盒** 与 **POD 按需定制三类结构/预览明示/侵权防线**）；
-  - 客单价分层脚本、商详 1:1 & 3:4 **静音主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵；
+  - 客单价分层脚本、商详 1:1 & 3:4 **静音动态主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵；
   - **全球所有主流市场本地化规范**：中国大陆（抖音/千川、小红书、淘宝/天猫、视频号、《广告法》）、欧美澳新（TikTok/Meta/Amazon、FTC/`#ad`）、东南亚（TikTok Shop SEA/Shopee/Lazada 六国字形、Halal 红线、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化红线）及拉美（pt-BR/拉美西语）；
   - **12 大图像/视频模型家族避坑**（含 NB3 同价汰旧、FLUX 3 Klein、Kling 4.0 Flash 无尾帧红线、Runway Gen-4/4.5、HappyWan 2s 短镜/`edit`、PixVerse v6 / Vidu Q4 / Wan 3.0）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / Remotion），未实测项严守 `[待3镜沙盒自测]` 标注。
 - **三层声明式数据契约**：`hero_refs.json`（真实资产锁定）→ `storyboard.json`（DAG 生成与合规/预算门禁）→ `assembly_spec.json`（0 成本本地无限次返修）。
@@ -49,12 +51,13 @@ ai-video-production-skill/
 ├── AGENTS.md                          # 新开对话接棒总规与维护红线
 ├── CHANGELOG.md                       # 版本演进日志
 ├── skill/ai-video-production/         # ← 唯一纯净可分发真源
-│   ├── SKILL.md                       # 精简总控入口（60 行，按需加载导航）
+│   ├── SKILL.md                       # 精简总控入口（65 行，按需加载导航）
 │   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
 │   ├── assets/                        # 7 份标准 JSON / Markdown 模板
 │   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe/scaffold 后期确定性 CLI
 ├── evals/                             # 回归测试集与历次对照评估基准
 │   ├── evals.json                     # 8 场景 70 项加严回归断言
+│   ├── trigger_suite.json             # 12 题触发与排除边界盲测集
 │   └── runs/                          # iteration-1 ~ 6 基准与审阅页
 ├── tools/
 │   ├── validate_skill.py              # 零第三方依赖全自动校验器
@@ -75,7 +78,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.0-beta
+python -B -X utf8 tools/build_release.py --version 0.10.1-beta
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；
@@ -85,7 +88,7 @@ python -B -X utf8 tools/build_release.py --version 0.10.0-beta
 
 ## 回归评估实绩
 
-基于 [evals/evals.json](evals/evals.json) 累计覆盖 **7 类高难实战场景、63 项加严断言**（累计 Iteration 2–5：`with_skill` **`62/63 (98.4%)`** vs `without_skill` **`6/63 (9.5%)`**）：
+基于 [evals/evals.json](evals/evals.json) 累计覆盖 **8 场景 70 项加严断言**，并新增 12 题 [evals/trigger_suite.json](evals/trigger_suite.json) 触发与排除边界盲测集（以下历史基准表为 Iteration 1–6 / 7 场景 63 项加严断言结果，累计 Iteration 2–5：`with_skill` **`62/63 (98.4%)`** vs `without_skill` **`6/63 (9.5%)`**）：
 - **Iteration 1（Eval 1–3，21 项断言）**：带 Skill `21/21 (100.0%)` vs 无 Skill 基线 `2/21 (9.5%)`（`+90.5%`），并通过隐含声明审计揪出 6 处微瑕疵；详见 [evals/runs/iteration-1/benchmark.md](evals/runs/iteration-1/benchmark.md)；
 - **Iteration 2（Eval 1–3 加严至 27 项断言）**：带 Skill `27/27 (100.0%)` vs 无 Skill 基线 `3/27 (11.1%)`（`+88.9%`），6 项针对性打磨全部经 Python 自动化核验 0 违规通过。详见 [evals/runs/iteration-2/benchmark.md](evals/runs/iteration-2/benchmark.md)；
 - **Iteration 3（Eval 4–5 新增 18 项专项断言）**：带 Skill `18/18 (100.0%)` vs 无 Skill 基线 `3/18 (16.7%)`（`+83.3%`），覆盖国内电商垂类、实拍混剪、静音商详、三语出海、Runway Gen-4.5 与 LTX-2。详见 [evals/runs/iteration-3/benchmark.md](evals/runs/iteration-3/benchmark.md)；

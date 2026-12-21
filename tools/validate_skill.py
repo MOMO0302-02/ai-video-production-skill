@@ -127,6 +127,9 @@ NARROW_TEMPLATE_COPY_PATTERNS = [
 ]
 
 FENCED_CODE_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
+DESC_EXCLUSION_RE = re.compile(r"(?:do\s+not\s+use|exclude|not\s+for|不适用|严禁用于)", re.IGNORECASE)
+VALID_TRIGGER_CATEGORIES = {"positive", "negative", "cross_boundary", "regression"}
+VALID_TRIGGER_ROUTES = {"private-ops", "ai-video-production", "both", "none"}
 
 
 def mask_secret(val: str) -> str:
@@ -256,6 +259,56 @@ def _validate_evals(evals_obj: object, errors: list[str]) -> None:
             errors.append(
                 f"evals/evals.json evals[{idx}].expectations must contain >= 5 substantive strings (>= 15 chars each)."
             )
+
+
+def _validate_trigger_suite(obj: object, errors: list[str]) -> None:
+    if not isinstance(obj, list):
+        errors.append("evals/trigger_suite.json root must be a JSON array.")
+        return
+    if len(obj) < 12:
+        errors.append(f"evals/trigger_suite.json must contain at least 12 cases (got {len(obj)}).")
+    seen_ids: set[str] = set()
+    seen_categories: set[str] = set()
+    negative_count = 0
+    for idx, item in enumerate(obj):
+        if not isinstance(item, dict):
+            errors.append(f"evals/trigger_suite.json [{idx}] must be an object.")
+            continue
+        cid = item.get("id")
+        if not isinstance(cid, str) or not cid.strip():
+            errors.append(f"evals/trigger_suite.json [{idx}].id must be a non-empty string.")
+        elif cid in seen_ids:
+            errors.append(f"evals/trigger_suite.json duplicate id: {cid}.")
+        else:
+            seen_ids.add(cid)
+        cat = item.get("category")
+        if cat not in VALID_TRIGGER_CATEGORIES:
+            errors.append(
+                f"evals/trigger_suite.json [{idx}].category invalid: {cat!r} "
+                f"(expected one of {sorted(VALID_TRIGGER_CATEGORIES)})."
+            )
+        else:
+            seen_categories.add(cat)
+            if cat == "negative":
+                negative_count += 1
+        route = item.get("expected_route")
+        if route not in VALID_TRIGGER_ROUTES:
+            errors.append(
+                f"evals/trigger_suite.json [{idx}].expected_route invalid: {route!r} "
+                f"(expected one of {sorted(VALID_TRIGGER_ROUTES)})."
+            )
+        prompt = item.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            errors.append(f"evals/trigger_suite.json [{idx}].prompt must be a non-empty string.")
+        for list_field in ("must_include_concepts", "must_avoid"):
+            val = item.get(list_field)
+            if not isinstance(val, list) or not val or not all(isinstance(x, str) and x.strip() for x in val):
+                errors.append(f"evals/trigger_suite.json [{idx}].{list_field} must be a non-empty list of non-empty strings.")
+    missing_cats = VALID_TRIGGER_CATEGORIES - seen_categories
+    if missing_cats:
+        errors.append(f"evals/trigger_suite.json missing required categories: {sorted(missing_cats)}.")
+    if negative_count < 2:
+        errors.append(f"evals/trigger_suite.json must contain at least 2 negative cases (got {negative_count}).")
 
 
 def _validate_hero(hero: object, errors: list[str], *, mode: str = "template", label: str = "hero_refs.template.json") -> None:
@@ -773,10 +826,10 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
     lines = raw.splitlines()
     if len(lines) > 500:
         errors.append(f"SKILL.md exceeds hard 500-line limit ({len(lines)} lines).")
-    elif len(lines) > 130:
-        warnings.append(f"SKILL.md is {len(lines)} lines (recommended <= 130).")
-    if len(raw) > 7200:
-        warnings.append(f"SKILL.md is {len(raw)} chars (recommended <= 7200 for lean context).")
+    elif len(lines) > 80:
+        warnings.append(f"SKILL.md is {len(lines)} lines (recommended <= 80).")
+    if len(raw) > 4200:
+        warnings.append(f"SKILL.md is {len(raw)} chars (recommended <= 4200 for lean context).")
 
     try:
         fm = parse_simple_frontmatter(raw)
@@ -804,6 +857,11 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
             errors.append("Frontmatter 'description' must not contain '<' or '>'.")
         if len(desc) > 1024:
             errors.append(f"Frontmatter 'description' too long ({len(desc)} > 1024 chars).")
+        if not DESC_EXCLUSION_RE.search(desc):
+            errors.append(
+                "Frontmatter 'description' must include an explicit exclusion boundary "
+                "(e.g. 'do not use', 'exclude', 'not for', '不适用', or '严禁用于')."
+            )
 
     # 2. Relative Markdown link integrity (outside fenced code blocks; forbid file:// & traversal escapes)
     link_re = re.compile(r"\[[^\]]+\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
@@ -830,13 +888,18 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
             if not resolved.exists():
                 errors.append(f"Broken relative link in {md_file.relative_to(repo_root)}: {target}")
 
-    # 3. Strict JSON syntax & evals/evals.json structure
+    # 3. Strict JSON syntax & evals/evals.json + evals/trigger_suite.json structure
     json_files = sorted((skill_dir / "assets").rglob("*.json"))
     evals_json = repo_root / "evals" / "evals.json"
     if evals_json.exists():
         json_files.append(evals_json)
     else:
         errors.append("Missing evals/evals.json.")
+    trigger_suite_json = repo_root / "evals" / "trigger_suite.json"
+    if trigger_suite_json.exists():
+        json_files.append(trigger_suite_json)
+    else:
+        errors.append("Missing evals/trigger_suite.json.")
 
     parsed_templates: dict[str, object] = {}
     parsed_rel: dict[str, str] = {}
@@ -850,6 +913,8 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
 
     if "evals.json" in parsed_templates:
         _validate_evals(parsed_templates["evals.json"], errors)
+    if "trigger_suite.json" in parsed_templates:
+        _validate_trigger_suite(parsed_templates["trigger_suite.json"], errors)
 
     # 4. Strict template contracts
     for req_name in (
@@ -902,7 +967,7 @@ def validate_repo(repo_root: Path) -> tuple[list[str], list[str]]:
                 errors.append(f"Blocked private term '{mask_secret(m.group(0))}' in {rel_f}")
 
     for name_key, obj in parsed_templates.items():
-        if name_key != "evals.json":
+        if name_key not in ("evals.json", "trigger_suite.json"):
             _scan_json_strings_for_paths_and_secrets(obj, parsed_rel[name_key], local_bl, errors)
 
     # 6. Ensure no evals/ inside distributable skill/

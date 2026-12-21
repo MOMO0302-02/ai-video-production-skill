@@ -9,20 +9,22 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.0--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.1--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta-yellow" />
-  <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20assertions-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-60%20lines-informational" />
+  <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2012%20triggers-brightgreen" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-65%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
 ---
 
-An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production**. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
+An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.0-beta`).
+> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.1-beta`).
 
-## Core Capabilities (v0.10.0-beta)
+## Core Capabilities (v0.10.1-beta)
+
+- **Trigger/Exclusion Boundaries, Static-vs-Dynamic Disambiguation & 12-Case Routing Suite (v0.10.1-beta)**: Hardens [SKILL.md](skill/ai-video-production/SKILL.md) `description` and body callout to explicitly exclude standalone static product image suites and private ops portals/ad-code boxes/internal warehouses; disambiguates dynamic PDP videos (`静音动态主图视频` / dynamic MP4) across [ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md), [capability-routing.md](skill/ai-video-production/references/capability-routing.md), and [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md); adds required sanitized 12-case [evals/trigger_suite.json](evals/trigger_suite.json) (`positive`/`negative`/`cross_boundary`/`regression`, `0%` negative false-trigger rate), aligns [validate_skill.py](tools/validate_skill.py) lean warnings (`>80` lines / `>4200` chars) + exclusion-boundary regex check, and grows [test_postprod.py](tools/test_postprod.py) (`--strict`) to **153/153** passing assertions.
 
 - **Pre-Shoot Viral Heat Gate, 7D Cultural Localization & Postprod Integrity (v0.10.0-beta)**: Locks real vertical high-heat benchmarks (`bench_norm.mp4` + 1–2 comment pain points) BEFORE `K01` with authenticated browser login-pause fallback and `COLD_SKU_SWAP_CANDIDATE` escalation (forbidding post-hoc backfilling & RAW-vs-FX self-benchmarking); adds 7-dimension `market_context` (publish-date 7–21d holiday/cutoff windows, 10-market slang/false-friend table, BGM cultural fit/dedup/non-zero intro skip/seasonal quarantine, RHD/LHD driving-side & single-unit/currency rules, independent 3-track copy with upfront statutory ad disclosures, anti-MT cloning) and archetype `promo_requires_card` gating; bans AI tape-measure/dial numeric proof and impossible physics; enforces pre-render 1:1 beat-to-unique-asset audits, beat-synced captions with overflow/space/flag-emoji/scrim checks, exact-SKU/flag/currency web-recording checks, compliance-scanner false-positive guards, and atomic 4-spot revision sync; extends `storyboard.template.json` & [validate_skill.py](tools/validate_skill.py) (backward-compatible), grows `test_postprod.py --strict` to **144/144**, adds **Eval 8** (8 assertions; `8` scenarios / `70` total), and keeps [SKILL.md](skill/ai-video-production/SKILL.md) at `60` lines (`3,775` chars).
 
@@ -48,7 +50,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
   - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
 - **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
-- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `60` lines (`3,775` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `65` lines (`3,777` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
 
 ---
 
@@ -67,7 +69,7 @@ Layer 1 Probe + Layer 2 Blind QA ◀── Local Assembly (assembly_spec.json) �
 
 ## Empirical Benchmarks
 
-Evaluated against [evals/evals.json](evals/evals.json) across **7 real-world production scenarios and 63 hardened assertions** (`62/63 (98.4%)` cumulative with_skill vs `6/63 (9.5%)` baseline across Iterations 2–5; Iteration 6 retested Eval 7 cleanly; Fast Track is verified by unit/contract assertions in `test_postprod.py`):
+Evaluated against [evals/evals.json](evals/evals.json) (**8 scenarios, 70 hardened assertions**) plus the 12-case routing & exclusion blind suite in [evals/trigger_suite.json](evals/trigger_suite.json) (historical cumulative table below covers Iterations 1–6 / 7 scenarios & 63 assertions: `62/63 (98.4%)` with_skill vs `6/63 (9.5%)` baseline across Iterations 2–5; Fast Track is verified by unit/contract assertions in `test_postprod.py`):
 
 | Iteration | Scope | With Skill | Baseline (No Skill) | Uplift | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -99,7 +101,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.0-beta
+python -B -X utf8 tools/build_release.py --version 0.10.1-beta
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 
@@ -127,11 +129,11 @@ ai-video-production-skill/
 ├── AGENTS.md                          # Maintainer rules & single-source boundary
 ├── CHANGELOG.md                       # Release history
 ├── skill/ai-video-production/         # ← Pure, distributable skill source of truth (19 files)
-│   ├── SKILL.md                       # Master router (60 lines, progressive loading)
+│   ├── SKILL.md                       # Master router (65 lines, progressive loading)
 │   ├── references/                    # 10 on-demand domain & model manuals
 │   ├── assets/                        # 7 standard JSON & Markdown templates
 │   └── scripts/postprod_kit.py        # Zero-dep env/plan/probe/scaffold deterministic CLI
-├── evals/                             # 8 scenarios, 70 hardened assertions & benchmarks
+├── evals/                             # 8 scenarios (70 assertions) + 12-case trigger_suite.json & benchmarks
 ├── tools/                             # Validator, zero-binary media tests & release packager
 └── .github/workflows/release.yml      # Automated GitHub Tag & Release packaging workflow
 ```

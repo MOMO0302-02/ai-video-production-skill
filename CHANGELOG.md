@@ -4,6 +4,19 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.1-beta] - 2026-12-21
+### English
+- **Trigger & Exclusion Boundaries** ([SKILL.md](skill/ai-video-production/SKILL.md)): Bumped to `0.10.1-beta`, tightened `description` and added a 1-line scope callout explicitly covering short-form selling videos, keyframes (`K01..Kn`), video covers, and silent dynamic PDP MP4 videos while excluding standalone static e-commerce product image suites and private ops portals/ad-code boxes/internal warehouses.
+- **Dynamic PDP Video Disambiguation** ([ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md) · [capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md)): Clarified all "main image" references as dynamic PDP MP4 videos (including `Amazon 1:1 dynamic main-image video`); static image carousels belong to a dedicated static-image workflow.
+- **12-Case Routing Suite & Stricter Validator/Tests** ([evals/trigger_suite.json](evals/trigger_suite.json) · [tools/validate_skill.py](tools/validate_skill.py) · [tools/test_postprod.py](tools/test_postprod.py)): Added sanitized 12-case `trigger_suite.json` (`positive`/`negative`/`cross_boundary`/`regression`), aligned `SKILL.md` lean warnings (`>80` lines / `>4200` chars), added description exclusion-clause regex & strict `_validate_trigger_suite()` checks (`>=12` cases, non-empty `must_include_concepts`/`must_avoid`), and grew `test_postprod.py --strict` to **153/153** passing assertions (double-build `0.10.1-beta`, `0%` negative false-trigger rate in blind routing).
+- **Docs Synced** ([AGENTS.md](AGENTS.md) · [README.md](README.md) · [README_CN.md](README_CN.md)): Updated eval counts to `8 scenarios / 70 assertions + 12 trigger cases` and `v0.10.1-beta` release notes.
+
+### 简体中文
+- **触发/排除边界硬化**（[SKILL.md](skill/ai-video-production/SKILL.md)）：版本升至 `0.10.1-beta`，重写 `description` 并新增正文 1 行「适用与排除边界」提示——明确覆盖电商短视频、视频首帧 `K01..Kn`、封面与静音动态商详主图视频，明确排除纯静态商品图套组（纯白底主图/静图商详/纯静图轮播/静态海报）及公司私域后台/取码盒/内部仓库；同时去重压缩二、三节重复表述。
+- **动态主图视频消歧**（[ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md) · [capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md)）：统一明确“商详静音主图”为动态 MP4 视频，纯静图轮播图集归独立静态商品图流程；补齐 `Amazon 动态主图视频 1:1` 与 `商详动态视频` 措辞。
+- **12 题脱敏触发盲测集 + 校验器与测试升级**（[evals/trigger_suite.json](evals/trigger_suite.json) · [tools/validate_skill.py](tools/validate_skill.py) · [tools/test_postprod.py](tools/test_postprod.py)）：新增通用脱敏 12 题 `trigger_suite.json`（四类路由覆盖，`private-ops` 枚举），`validate_skill.py` 对齐 `>80` 行 / `>4200` 字符告警、排除边界正则与严格校验（`>=12` 题、非空 `must_include_concepts`/`must_avoid`）；`test_postprod.py --strict` 扩充至 **153/153** 全过（双构建 `0.10.1-beta`，盲测反例误触率 `0%`）。
+- **仓库文档同步**（[AGENTS.md](AGENTS.md) · [README.md](README.md) · [README_CN.md](README_CN.md)）：更新评测口径为 `8 场景 70 项 + 12 题触发盲测集` 与 `v0.10.1-beta` 发行说明。
+
 ## [0.10.0-beta] - 2026-12-20
 ### Added & Changed
 - **产前爆款热度硬门禁与 7 维文化本地化锁死**（[SKILL.md](skill/ai-video-production/SKILL.md) · [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) · [archetypes.md](skill/ai-video-production/references/archetypes.md)）：
