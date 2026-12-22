@@ -6,11 +6,13 @@
 
 一个专注**电商与品牌短视频（含视频首帧 `K01..Kn`、封面与静音动态商详主图视频）**的独立 Skill 研发仓库。纯静态商品图套组（纯白底主图、静图商详、纯静图轮播、静态海报）不在本仓库范围内，应交给独立的静态商品图工作流。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
 
-> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.2-beta`），正式版再切 `v1.0.0`。
+> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.3-beta`），正式版再切 `v1.0.0`。
 
 ---
 
-## 核心特性（v0.10.2-beta）
+## 核心特性（v0.10.3-beta）
+
+- **校验器与 `postprod_kit.py` 质检引擎硬拦截升级（v0.10.3-beta）**：`validate_skill.py` 纳入顶层 `evals/*.json` 脱敏扫描、强制 `>=2` 正例触发路由并强化 `--mode project` 全套契约（市场/爆款/披露/语速/成本/单模型/高清/`ai_clip` 裁切边界）；`postprod_kit.py` 新增 `silent_pdp` 非静音硬拦、`audio_coverage_sync`、精确帧数、分段录屏重复比 `<=1%`、`390×844` 告警、无豁免 `still_card`、`source_type` 枚举与 CTA `backdrop_scrim` 校验（**`229/229`** 严格测试全过）。
 
 - **双模型逐字审计、双档分辨率上限、单视频单模型锁与 Schema 先查防雷（v0.10.2-beta）**：经 `Gemini 4 Neon` × `codex/gpt-6.3-astra` 两轮对抗复审落盘 20 文件 / 47 条共识改写，清零悬空内部编号 `Rule 9`，统一所有回退严格限定在累计 3 抽上限内，在 `provider_config.template.json` 补齐 `poll_paused`，要求建单前查 `GET /api/v1/models/{model}/schema` 并仅在 Schema 支持时显式关闭水印，统一已知 `<10k` 播放全平台硬淘汰、`silent_pdp` 静音检测与“仅含 AI 视频镜头的成片核验单模型数”（纯实拍/录屏允许为 `0`），并完成 `postprod_kit.py` 两处外科修复（`SKILL.md` `67` 行 / `4,185` 字符，`153/153` 严格测试全过）。
 
@@ -80,7 +82,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.2-beta
+python -B -X utf8 tools/build_release.py --version 0.10.3-beta
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

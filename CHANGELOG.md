@@ -4,6 +4,27 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.3-beta] - 2026-12-22
+### English
+- **Hardened `tools/validate_skill.py` (`CODE-07`)**:
+  - Extended secret/host-path/`.local-blocklist.txt` scanning (raw text + decoded JSON strings) to top-level `evals/evals.json` and `evals/trigger_suite.json` while excluding historical `evals/runs/**` archives.
+  - Enforced `>=2` `positive` cases routing to `ai-video-production` (and barred `negative` cases from routing to it) in `_validate_trigger_suite()`.
+  - Hardened both-mode and `--mode project` schema checks: `market_context` dict & required 1.1 fields, `benchmark_template` verification & contradiction guards, commercial `ad_disclosure_tag` + unreplaced placeholder check, Latin VO 1-word fix & WPM cap (`145`/`155` for `es-*`), explicit per-shot `est_cost`, concrete `primary_video_model` / `single_model_lock` / native-HD & Flash-FL2V guards, unique `videos[].id`, and `ai_clip` trim-bound cross-checks.
+- **Hardened `scripts/postprod_kit.py` (`CODE-08`)** ([qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md)):
+  - Preserved 5-positional-arg `_probe_with_pyav` and `_FrameDiffAccumulator` compatibility; `silent_pdp` now measures attached audio tracks (hard-fails non-silent, warns only on pure digital silence, passes cleanly with no audio stream).
+  - Added `audio_coverage_sync` (start delay & duration coverage checks), exact planned `frame_count` enforcement, per-segment `web_recording` dup ratio `<=1%`, `390x844` non-9:16 screen-recording warning (keeping `780x1688`/`1170x2532` clean), unconditional `still_card <=3.0s` / terminal / `hard_cut_0f` validation, legacy-safe `source_type` enum, and enabled `dual_layer_cta_card` `backdrop_scrim` validation.
+- **Regression Tests**: Grew `tools/test_postprod.py --strict` from `153` to **229/229 passed (0 failed, 0 skipped)**; `validate_skill.py` `0 errors`.
+
+### 简体中文
+- **校验器加固 `tools/validate_skill.py`（`CODE-07`）**：
+  - 将密钥/宿主路径/`.local-blocklist.txt` 扫描扩展至顶层 `evals/evals.json` 与 `evals/trigger_suite.json`（保留历史 `evals/runs/**` 不扫描）。
+  - `_validate_trigger_suite()` 强制要求 `>=2` 条路由至 `ai-video-production` 的正例，并禁止反例路由至本技能。
+  - 强化双模式及 `--mode project` 校验：`market_context` 必填与类型检查、`benchmark_template` 锁标与矛盾拦截、商业帖 `ad_disclosure_tag` 与占位符扫描、英文 1 词计数修复及 WPM 上限（`145` / 西语 `155`）、逐镜显式 `est_cost`、具体 `primary_video_model` / 单模型锁 / 原生高清与 Flash-FL2V 拦截、`videos[].id` 唯一性及 `ai_clip` 裁切越界跨文件校验。
+- **探针与规格引擎加固 `scripts/postprod_kit.py`（`CODE-08`）**（[qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md)）：
+  - 保持 `_probe_with_pyav` 五位置参数与 `_FrameDiffAccumulator` 兼容；`silent_pdp` 若带音轨仍实测静音（非静音硬拦、纯数字静音仅告警、无音轨直接通过）。
+  - 新增 `audio_coverage_sync`（起播延迟与覆盖率）、精确 `frame_count` 对齐、分段 `web_recording` 重复比 `<=1%`、`390x844` 低清非 9:16 录屏告警（不误杀 `780x1688`/`1170x2532`）、无豁免 `still_card <=3.0s`/末段/`hard_cut_0f` 校验、向下兼容 `source_type` 枚举与启用态 CTA `backdrop_scrim` 校验。
+- **回归验证**：`tools/test_postprod.py --strict` 由 `153` 扩充至 **`229/229` 全过（0 失败 / 0 跳过）**；`validate_skill.py` `0 errors`。
+
 ## [0.10.2-beta] - 2026-12-22
 ### English
 - **Dual-Model Word-by-Word Audit (47 Consensus Edits Across 20 Files)**: Audited all 19 distributable files plus `evals/trigger_suite.json` via two independent models (`Gemini 4 Neon` × `codex/gpt-6.3-astra`) across 2 adversarial review rounds; eliminated dangling internal labels (`Rule 9`), aligned relative references (`75/75` reachable across the suite), and preserved `SKILL.md` within budget (`67` lines / `4,185` chars <= `80L / 4,200C`).

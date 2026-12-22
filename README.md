@@ -20,9 +20,11 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.2-beta`).
+> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.3-beta`).
 
-## Core Capabilities (v0.10.2-beta)
+## Core Capabilities (v0.10.3-beta)
+
+- **Hardened Validator & `postprod_kit.py` QA Engine (v0.10.3-beta)**: Extended `validate_skill.py` leak scanning to top-level `evals/*.json`, enforced `>=2` positive trigger routes, tightened `--mode project` gates (market/benchmark/disclosure/WPM/est_cost/single-model/native-HD/`ai_clip` trim bounds); upgraded `postprod_kit.py` with `silent_pdp` non-silent audio hard-fail, `audio_coverage_sync`, exact planned `frame_count`, per-segment `web_recording` dup `<=1%`, `390x844` warning, unconditional `still_card` rules, `source_type` enum, and CTA `backdrop_scrim` checks (**229/229** strict tests passing).
 
 - **Dual-Model Word-by-Word Audit, Dual-Tier Cap, Single-Model Lock & Schema-First Billing Guards (v0.10.2-beta)**: Applied 47 consensus edits across 20 files through 2 adversarial review rounds (`Gemini 4 Neon` × `codex/gpt-6.3-astra`), closing all dangling internal refs (`Rule 9`), unifying the cumulative 3-attempt cap across fallback paths, adding `poll_paused` to `provider_config.template.json`, requiring per-model `GET /api/v1/models/{model}/schema` checks with conditional watermark disabling, tightening `<10k` view rejection (engagement fallback only when views are hidden), unifying `silent_pdp` audio checks & AI-shot-only single-model enforcement (`0` allowed for pure live-action/recordings), and applying 2 surgical `postprod_kit.py` fixes (`SKILL.md` `67` lines / `4,185` chars; `153/153` strict tests passing).
 
@@ -103,7 +105,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.2-beta
+python -B -X utf8 tools/build_release.py --version 0.10.3-beta
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 

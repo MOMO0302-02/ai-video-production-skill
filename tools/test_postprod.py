@@ -418,7 +418,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
             "name: ai-video-production\n"
             "description: End-to-end e-commerce video production skill.\n"
             "metadata:\n"
-            "  version: 0.10.2-beta\n"
+            "  version: 0.10.3-beta\n"
             "  stage: beta\n"
             "---\n\n"
             "# Test\n"
@@ -432,7 +432,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
             "name: ai-video-production\n"
             "description: End-to-end e-commerce video skill. Do NOT use for static image suites.\n"
             "metadata:\n"
-            "  version: 0.10.2-beta\n"
+            "  version: 0.10.3-beta\n"
             "  stage: beta\n"
             "---\n\n"
             + "\n".join(f"Line {i}" for i in range(1, 80))
@@ -448,9 +448,9 @@ def run_suite_a(counters: dict[str, int]) -> None:
         tmp_repo = Path(tmp_repo_s)
         shutil.copytree(REPO_ROOT / "skill", tmp_repo / "skill")
         shutil.copytree(REPO_ROOT / "evals", tmp_repo / "evals")
-        rc1 = build_release.build_release(tmp_repo, "0.10.2-beta")
+        rc1 = build_release.build_release(tmp_repo, "0.10.3-beta")
         _check(p_cnt, rc1 == 0, "First deterministic tempdir build failed")
-        z1 = tmp_repo / "dist" / "ai-video-production-v0.10.2-beta.zip"
+        z1 = tmp_repo / "dist" / "ai-video-production-v0.10.3-beta.zip"
         h1 = build_release.sha256_file(z1)
         with zipfile.ZipFile(z1, "r") as zf:
             infos = zf.infolist()
@@ -459,7 +459,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
                 all(zi.compress_type == zipfile.ZIP_DEFLATED for zi in infos),
                 "All zip entries must use ZIP_DEFLATED compression",
             )
-        rc2 = build_release.build_release(tmp_repo, "0.10.2-beta")
+        rc2 = build_release.build_release(tmp_repo, "0.10.3-beta")
         _check(p_cnt, rc2 == 0, "Second deterministic tempdir build failed")
         h2 = build_release.sha256_file(z1)
         _check(p_cnt, h1 == h2, f"Non-deterministic ZIP build hashes: {h1} != {h2}")
@@ -480,6 +480,301 @@ def run_suite_a(counters: dict[str, int]) -> None:
         _check(p_cnt, scaf_sb["video_id"] == "V99_scaffold_test" and scaf_asm["video_id"] == "V99_scaffold_test", "Scaffold video_id mismatch")
         _check(p_cnt, postprod_kit.analyze_assembly_spec(scaf_asm)["valid"] is True, "Scaffolded assembly_spec must pass plan")
 
+    # 9. CODE-07 tests: evals leakage scan, trigger_suite hardening, storyboard project/template gates, AI trim bounds
+    def _make_valid_project_sb() -> dict:
+        proj = copy.deepcopy(sb)
+        proj["primary_video_model"] = "kling_4_0_keyframe"
+        proj["single_model_lock"] = True
+        proj["benchmark_template"]["pre_shoot_locked"] = True
+        proj["benchmark_template"]["heat_verified"] = True
+        proj["benchmark_template"]["cold_sku_swap_candidate"] = False
+        proj["benchmark_template"]["suitability_status"] = "PASS"
+        proj["benchmark_template"]["source_url"] = "https://www.tiktok.com/@creator/video/7400000000000000001"
+        proj["benchmark_template"]["engagement_metrics"]["views"] = 250000
+        proj["videos"][0]["preferred_model"] = "kling_4_0_keyframe"
+        return proj
+
+    proj_ok = _make_valid_project_sb()
+    pe_ok: list[str] = []
+    validate_skill._validate_storyboard(proj_ok, pe_ok, [], mode="project")
+    _check(p_cnt, not pe_ok, f"Valid project storyboard failed: {pe_ok}")
+
+    # Non-product exempt project storyboard (organic, empty ad_disclosure_tag)
+    proj_exempt = _make_valid_project_sb()
+    proj_exempt["benchmark_template"] = {"track": "non_product_exempt"}
+    proj_exempt["market_context"]["ad_disclosure_tag"] = ""
+    pe_ex: list[str] = []
+    validate_skill._validate_storyboard(proj_exempt, pe_ex, [], mode="project")
+    _check(p_cnt, not pe_ex, f"non_product_exempt organic project storyboard failed: {pe_ex}")
+
+    # Project-mode negative mutations
+    proj_muts: list[tuple[str, callable]] = [
+        ("proj_auto_primary_model", lambda d: d.__setitem__("primary_video_model", "auto_from_provider_config")),
+        ("proj_single_model_lock_false", lambda d: d.__setitem__("single_model_lock", False)),
+        ("proj_model_mismatch_no_exc", lambda d: d["videos"][0].__setitem__("preferred_model", "veo_3_1_lite_fl2v")),
+        ("proj_model_exc_empty_reason", lambda d: (d["videos"][0].__setitem__("preferred_model", "veo_3_1_lite_fl2v"), d["videos"][0].__setitem__("single_model_exception_approved", True), d["videos"][0].__setitem__("single_model_exception_reason", "  "))),
+        ("proj_bt_not_locked", lambda d: d["benchmark_template"].__setitem__("pre_shoot_locked", False)),
+        ("proj_bt_example_url", lambda d: d["benchmark_template"].__setitem__("source_url", "https://example.com/video/1")),
+        ("proj_bt_zero_views", lambda d: d["benchmark_template"]["engagement_metrics"].__setitem__("views", 0)),
+        ("proj_bt_missing", lambda d: d.pop("benchmark_template", None)),
+        ("proj_mc_missing_cultural", lambda d: d["market_context"].pop("cultural_setting_details", None)),
+        ("proj_mc_missing_bgm_fit", lambda d: d["market_context"].pop("bgm_cultural_fit", None)),
+        ("proj_comm_empty_ad_tag", lambda d: (d["market_context"].__setitem__("is_commercial", True), d["market_context"].__setitem__("ad_disclosure_tag", ""))),
+        ("proj_vo_placeholder_price", lambda d: (d["voiceover"].__setitem__("script", "Only $X.XX today."), d["voiceover"].__setitem__("char_count", len("Only $X.XX today.")), d["voiceover"].__setitem__("word_count", 3))),
+        ("proj_vo_placeholder_brace", lambda d: (d["voiceover"].__setitem__("script", "Try {{brand}} now."), d["voiceover"].__setitem__("char_count", len("Try {{brand}} now.")), d["voiceover"].__setitem__("word_count", 3))),
+        ("proj_vo_wpm_en_over_145", lambda d: (d["voiceover"].__setitem__("script", " ".join(["word"] * 13)), d["voiceover"].__setitem__("char_count", len(" ".join(["word"] * 13))), d["voiceover"].__setitem__("word_count", 13), d["voiceover"].__setitem__("available_vo_s", 4.8))),
+        ("proj_vo_wpm_es_over_155", lambda d: (d["market_context"].__setitem__("language_locale", "es-MX"), d["voiceover"].__setitem__("script", " ".join(["hola"] * 13)), d["voiceover"].__setitem__("char_count", len(" ".join(["hola"] * 13))), d["voiceover"].__setitem__("word_count", 13), d["voiceover"].__setitem__("available_vo_s", 4.8))),
+        ("proj_missing_kf_est_cost", lambda d: d["keyframes"][0].pop("est_cost", None)),
+        ("proj_missing_vid_est_cost", lambda d: d["videos"][0].pop("est_cost", None)),
+    ]
+    for name, mutator in proj_muts:
+        bad_p = _make_valid_project_sb()
+        mutator(bad_p)
+        p_errs: list[str] = []
+        validate_skill._validate_storyboard(bad_p, p_errs, [], mode="project")
+        _check(p_cnt, len(p_errs) > 0, f"project storyboard failed to catch '{name}'")
+
+    # Project-mode positive edge cases: approved single-model exception & es-* 150 WPM
+    proj_exc = _make_valid_project_sb()
+    proj_exc["videos"][0]["preferred_model"] = "veo_3_1_lite_fl2v"
+    proj_exc["videos"][0]["single_model_exception_approved"] = True
+    proj_exc["videos"][0]["single_model_exception_reason"] = "Safety fallback after 2 consecutive policy blocks."
+    e_exc: list[str] = []
+    validate_skill._validate_storyboard(proj_exc, e_exc, [], mode="project")
+    _check(p_cnt, not e_exc, f"Approved single-model exception should pass: {e_exc}")
+
+    proj_es_ok = _make_valid_project_sb()
+    proj_es_ok["market_context"]["language_locale"] = "es-MX"
+    es_txt = " ".join(["hola"] * 12)  # 12 words in 4.8s = 150 WPM <= 155
+    proj_es_ok["voiceover"]["script"] = es_txt
+    proj_es_ok["voiceover"]["char_count"] = len(es_txt)
+    proj_es_ok["voiceover"]["word_count"] = 12
+    proj_es_ok["voiceover"]["available_vo_s"] = 4.8
+    e_es: list[str] = []
+    validate_skill._validate_storyboard(proj_es_ok, e_es, [], mode="project")
+    _check(p_cnt, not e_es, f"es-MX 150 WPM should pass (<=155): {e_es}")
+
+    # Both-mode storyboard hardening
+    both_muts: list[tuple[str, callable]] = [
+        ("mc_non_dict_none", lambda d: d.__setitem__("market_context", None)),
+        ("mc_non_dict_list", lambda d: d.__setitem__("market_context", ["US"])),
+        ("cold_contradicts_heat", lambda d: (d["benchmark_template"].__setitem__("cold_sku_swap_candidate", True), d["benchmark_template"].__setitem__("heat_verified", True))),
+        ("cold_contradicts_pass", lambda d: (d["benchmark_template"].__setitem__("cold_sku_swap_candidate", True), d["benchmark_template"].__setitem__("suitability_status", "PASS"))),
+        ("empty_video_id", lambda d: d["videos"][0].__setitem__("id", "  ")),
+        ("dup_video_id", lambda d: d["videos"].append(copy.deepcopy(d["videos"][0]))),
+        ("single_model_lock_str", lambda d: d.__setitem__("single_model_lock", "true")),
+        ("upscale_plan_non_dict", lambda d: d.__setitem__("upscale_plan", "none")),
+        ("upscale_plan_bad_mode", lambda d: d["upscale_plan"].__setitem__("mode", "magic_4k")),
+        ("upscale_plan_bad_override", lambda d: d["upscale_plan"].__setitem__("approved_native_hd_override", "false")),
+        ("upscale_plan_neg_cost", lambda d: d["upscale_plan"].__setitem__("est_cost", -0.1)),
+        ("upscale_plan_neg_v2a", lambda d: d["upscale_plan"].__setitem__("v2a_est", -0.05)),
+        ("native_hd_1080p_unapproved", lambda d: d["videos"][0].__setitem__("resolution", "1080p")),
+        ("native_hd_4k_unapproved", lambda d: d["videos"][0].__setitem__("resolution", "4K")),
+        ("fl2v_flash_keyframe", lambda d: d["videos"][0].__setitem__("preferred_model", "kling_flash_keyframe")),
+        ("fl2v_flash_reference", lambda d: d["videos"][0].__setitem__("model", "seedance-flash-reference")),
+        ("vo_whitespace_script", lambda d: (d["voiceover"].__setitem__("script", "   "), d["voiceover"].__setitem__("char_count", 3))),
+        ("vo_1word_bypass", lambda d: (d["voiceover"].__setitem__("script", "Hi"), d["voiceover"].__setitem__("char_count", 2), d["voiceover"].__setitem__("word_count", 5))),
+    ]
+    for name, mutator in both_muts:
+        bad_b = copy.deepcopy(sb)
+        mutator(bad_b)
+        b_errs: list[str] = []
+        validate_skill._validate_storyboard(bad_b, b_errs, [], mode="template")
+        _check(p_cnt, len(b_errs) > 0, f"template storyboard failed to catch '{name}'")
+
+    # Approved native HD & CJK/Thai VO word_count pass cleanly
+    sb_hd_ok = copy.deepcopy(sb)
+    sb_hd_ok["upscale_plan"]["mode"] = "approved_native_hd"
+    sb_hd_ok["upscale_plan"]["approved_native_hd_override"] = True
+    sb_hd_ok["videos"][0]["resolution"] = "1080P"
+    e_hd: list[str] = []
+    validate_skill._validate_storyboard(sb_hd_ok, e_hd, [], mode="template")
+    _check(p_cnt, not e_hd, f"Approved native 1080P override should pass: {e_hd}")
+
+    sb_cjk = copy.deepcopy(sb)
+    cjk_txt = "单手开合稳固支架"
+    sb_cjk["voiceover"]["script"] = cjk_txt
+    sb_cjk["voiceover"]["char_count"] = len(cjk_txt)
+    sb_cjk["voiceover"]["word_count"] = 4
+    e_cjk: list[str] = []
+    validate_skill._validate_storyboard(sb_cjk, e_cjk, [], mode="template")
+    _check(p_cnt, not e_cjk, f"CJK voiceover word_count should pass cleanly: {e_cjk}")
+
+    # Assembly overlay placeholder check in project mode (allow_post_exec=True)
+    asm_ph = copy.deepcopy(tmpl)
+    asm_ph["overlays"][0]["text"] = "Now {{price}}!"
+    e_ph: list[str] = []
+    validate_skill._validate_assembly(asm_ph, e_ph, [], allow_post_exec=True)
+    _check(p_cnt, any("placeholder" in e.lower() for e in e_ph), f"Enabled overlay placeholder not caught: {e_ph}")
+    asm_ph_off = copy.deepcopy(tmpl)
+    asm_ph_off["overlays"][1]["headline"] = "{{placeholder}}"
+    e_ph_off: list[str] = []
+    validate_skill._validate_assembly(asm_ph_off, e_ph_off, [], allow_post_exec=True)
+    _check(p_cnt, not e_ph_off, f"Disabled overlay placeholder should be ignored: {e_ph_off}")
+
+    # AI clip trim bounds + dangling storyboard_video_id + path-stem fallback + 2-file bundle cross-check
+    asm_dangling = copy.deepcopy(tmpl)
+    asm_dangling["segments"][0]["storyboard_video_id"] = "V99_missing"
+    e_dang: list[str] = []
+    validate_skill._validate_storyboard_assembly_consistency(sb, asm_dangling, postprod_kit.analyze_assembly_spec(asm_dangling), e_dang)
+    _check(p_cnt, any("V99_missing" in e for e in e_dang), f"Dangling storyboard_video_id not caught: {e_dang}")
+
+    asm_overtrim = copy.deepcopy(tmpl)
+    asm_overtrim["segments"][0]["in_s"] = 2.0  # 2.0 + 2.5 = 4.5 > 4.0
+    e_ot: list[str] = []
+    validate_skill._validate_storyboard_assembly_consistency(sb, asm_overtrim, postprod_kit.analyze_assembly_spec(asm_overtrim), e_ot)
+    _check(p_cnt, any("exceeds storyboard video" in e for e in e_ot), f"ai_clip over-trim via storyboard_video_id not caught: {e_ot}")
+
+    asm_stem = copy.deepcopy(tmpl)
+    asm_stem["segments"][0].pop("storyboard_video_id", None)
+    asm_stem["segments"][0]["in_s"] = 2.0
+    e_stem: list[str] = []
+    validate_skill._validate_storyboard_assembly_consistency(sb, asm_stem, postprod_kit.analyze_assembly_spec(asm_stem), e_stem)
+    _check(p_cnt, any("exceeds storyboard video" in e for e in e_stem), f"ai_clip over-trim via stem fallback not caught: {e_stem}")
+
+    with tempfile.TemporaryDirectory() as bdl_tmp_s:
+        bdl_tmp = Path(bdl_tmp_s)
+        sb_fp = bdl_tmp / "sb.json"
+        asm_fp = bdl_tmp / "asm.json"
+        sb_fp.write_text(json.dumps(proj_ok), encoding="utf-8")
+        asm_fp.write_text(json.dumps(asm_overtrim), encoding="utf-8")
+        rc_bdl = validate_skill._validate_project_bundle([("storyboard", sb_fp), ("spec", asm_fp)], "project")
+        _check(p_cnt, rc_bdl == 1, "2-file bundle (storyboard+spec) must fail on ai_clip over-trim")
+
+    # trigger_suite: require >=2 positive ai-video-production & disallow negative -> ai-video-production
+    ts_bad_neg = copy.deepcopy(ts_data)
+    next(x for x in ts_bad_neg if x.get("category") == "negative")["expected_route"] = "ai-video-production"
+    e_ts_neg: list[str] = []
+    validate_skill._validate_trigger_suite(ts_bad_neg, e_ts_neg)
+    _check(p_cnt, any("negative case must not route" in e for e in e_ts_neg), f"negative->avp not caught: {e_ts_neg}")
+
+    ts_one_pos = copy.deepcopy(ts_data)
+    next(x for x in ts_one_pos if x.get("category") == "positive" and x.get("expected_route") == "ai-video-production")["expected_route"] = "both"
+    e_ts_pos: list[str] = []
+    validate_skill._validate_trigger_suite(ts_one_pos, e_ts_pos)
+    _check(p_cnt, any("at least 2 positive" in e for e in e_ts_pos), f"<2 positive avp cases not caught: {e_ts_pos}")
+
+    # evals/ leakage scan covers top-level evals.json & trigger_suite.json while skipping evals/runs/**
+    with tempfile.TemporaryDirectory() as lk_tmp_s:
+        lk_tmp = Path(lk_tmp_s)
+        shutil.copytree(REPO_ROOT / "skill", lk_tmp / "skill")
+        shutil.copytree(REPO_ROOT / "evals", lk_tmp / "evals")
+        # Historical log in evals/runs/** must NOT be flagged
+        runs_dir = lk_tmp / "evals" / "runs" / "legacy_run"
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        (runs_dir / "old_log.json").write_text('{"path": "C:/Users/old/host/file.txt"}', encoding="utf-8")
+        lk_clean_e, _ = validate_skill.validate_repo(lk_tmp)
+        _check(p_cnt, not lk_clean_e, f"evals/runs/** must NOT trigger leakage errors: {lk_clean_e}")
+        # Secret in top-level trigger_suite.json MUST be flagged
+        ts_lk = json.loads((lk_tmp / "evals" / "trigger_suite.json").read_text(encoding="utf-8"))
+        ts_lk[0]["prompt"] += " C:\\Users\\leakage_user\\secret.txt"
+        (lk_tmp / "evals" / "trigger_suite.json").write_text(json.dumps(ts_lk, ensure_ascii=False), encoding="utf-8")
+        lk_bad_e, _ = validate_skill.validate_repo(lk_tmp)
+        _check(p_cnt, any("trigger_suite.json" in e for e in lk_bad_e), f"Leak in top-level trigger_suite.json not caught: {lk_bad_e}")
+
+    # CODE-08 Suite A checks: unconditional still_card, source_type enum, CTA backdrop_scrim, 390x844 vs 780x1688
+    sc_no_ex_11 = copy.deepcopy(pdp)
+    sc_no_ex_11.pop("static_exempt_ranges", None)
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(sc_no_ex_11)["valid"] is False, "1.1 still_card without static_exempt_ranges must fail")
+
+    sc_no_ex_10 = copy.deepcopy(legacy)
+    sc_no_ex_10["segments"][1] = {
+        "seg_id": "SEG_02_CARD",
+        "source_type": "still_card",
+        "path": "assets/cards/end.png",
+        "in_s": 0.0,
+        "dur_s": 3.0,
+        "speed": 1.0,
+        "transition_in": "hard_cut_0f",
+    }
+    sc10_res = postprod_kit.analyze_assembly_spec(sc_no_ex_10)
+    _check(p_cnt, sc10_res["valid"] is True and any("static_exempt_ranges" in w for w in sc10_res["warnings"]), f"1.0 still_card w/o exempt should warn only: {sc10_res}")
+
+    sc_no_ex_blend = copy.deepcopy(sc_no_ex_11)
+    sc_no_ex_blend["segments"][1]["transition_in"] = "blend_4f_dark_to_light"
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(sc_no_ex_blend)["valid"] is False, "Unconditional still_card with blend must fail")
+
+    sc_two = copy.deepcopy(pdp)
+    sc_two["segments"].append({
+        "seg_id": "SEG_03_CARD",
+        "source_type": "end_card",
+        "path": "assets/cards/end2.png",
+        "in_s": 0.0,
+        "dur_s": 1.5,
+        "speed": 1.0,
+        "transition_in": "hard_cut_0f",
+    })
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(sc_two)["valid"] is False, "Multiple static cards must fail")
+
+    sc_first = copy.deepcopy(pdp)
+    sc_first["segments"][0]["source_type"] = "title_card"
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(sc_first)["valid"] is False, "Non-terminal static card at idx 0 must fail")
+
+    # source_type enum (required in 1.1, optional in 1.0, excludes ken_burns)
+    st_kb_11 = copy.deepcopy(tmpl)
+    st_kb_11["segments"][0]["source_type"] = "ken_burns"
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(st_kb_11)["valid"] is False, "1.1 ken_burns source_type must fail")
+    st_miss_11 = copy.deepcopy(tmpl)
+    st_miss_11["segments"][0].pop("source_type", None)
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(st_miss_11)["valid"] is False, "1.1 missing source_type must fail")
+    st_miss_10 = copy.deepcopy(legacy)
+    st_miss_10["segments"][0].pop("source_type", None)
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(st_miss_10)["valid"] is True, "1.0 missing source_type must remain valid")
+    st_kb_10 = copy.deepcopy(legacy)
+    st_kb_10["segments"][0]["source_type"] = "ken_burns"
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(st_kb_10)["valid"] is False, "1.0 invalid source_type ken_burns must fail")
+
+    # CTA backdrop_scrim checks
+    cta_no_scrim_11 = copy.deepcopy(tmpl)
+    cta_no_scrim_11["overlays"][1]["enabled"] = True
+    cta_no_scrim_11["overlays"][1].pop("backdrop_scrim", None)
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(cta_no_scrim_11)["valid"] is False, "1.1 enabled CTA without backdrop_scrim must fail")
+
+    cta_low_op_11 = copy.deepcopy(tmpl)
+    cta_low_op_11["overlays"][1]["enabled"] = True
+    cta_low_op_11["overlays"][1]["backdrop_scrim"] = {"enabled": True, "opacity": 0.4}
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(cta_low_op_11)["valid"] is False, "1.1 CTA backdrop_scrim opacity 0.4 must fail")
+
+    cta_str_scrim_11 = copy.deepcopy(tmpl)
+    cta_str_scrim_11["overlays"][1]["enabled"] = True
+    cta_str_scrim_11["overlays"][1]["backdrop_scrim"] = "rgba(0,0,0,0.72)"
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(cta_str_scrim_11)["valid"] is True, "1.1 CTA string backdrop_scrim should pass")
+
+    cta_no_scrim_10 = copy.deepcopy(legacy)
+    cta_no_scrim_10["overlays"][1]["enabled"] = True
+    cta_no_scrim_10["overlays"][1].pop("backdrop_scrim", None)
+    cta10_res = postprod_kit.analyze_assembly_spec(cta_no_scrim_10)
+    _check(p_cnt, cta10_res["valid"] is True and any("backdrop_scrim" in w for w in cta10_res["warnings"]), f"1.0 CTA without scrim should warn only: {cta10_res}")
+
+    # 390x844 warning vs 780x1688 / 1170x2532 clean in analyze_assembly_spec
+    wr_390 = copy.deepcopy(tmpl)
+    wr_390["output"]["width"] = 390
+    wr_390["output"]["height"] = 844
+    wr_390["overlays"][0]["max_width_px"] = 300
+    wr_390["overlays"][0]["y_px"] = 120
+    wr_390["overlays"][1]["max_width_px"] = 300
+    wr_390["overlays"][1]["y_px"] = 600
+    wr_390_res = postprod_kit.analyze_assembly_spec(wr_390)
+    _check(p_cnt, wr_390_res["valid"] is True and any("390x844" in w for w in wr_390_res["warnings"]), f"390x844 web_recording should warn only: {wr_390_res}")
+
+    wr_780 = copy.deepcopy(tmpl)
+    wr_780["output"]["width"] = 780
+    wr_780["output"]["height"] = 1688
+    wr_780["overlays"][0]["max_width_px"] = 620
+    wr_780["overlays"][0]["y_px"] = 220
+    wr_780["overlays"][1]["max_width_px"] = 620
+    wr_780["overlays"][1]["y_px"] = 1200
+    wr_780_res = postprod_kit.analyze_assembly_spec(wr_780)
+    _check(p_cnt, wr_780_res["valid"] is True and not any("780x1688" in w for w in wr_780_res["warnings"]), f"780x1688 19.5:9 should pass cleanly without resolution warning: {wr_780_res}")
+
+    wr_1170 = copy.deepcopy(tmpl)
+    wr_1170["output"]["width"] = 1170
+    wr_1170["output"]["height"] = 2532
+    wr_1170["overlays"][0]["max_width_px"] = 900
+    wr_1170["overlays"][1]["max_width_px"] = 900
+    wr_1170_res = postprod_kit.analyze_assembly_spec(wr_1170)
+    _check(p_cnt, wr_1170_res["valid"] is True and not any("1170x2532" in w for w in wr_1170_res["warnings"]), f"1170x2532 19.5:9 should pass cleanly without resolution warning: {wr_1170_res}")
+
     counters["passed"] += p_cnt[0]
     print(f"  PASS: Suite A ({p_cnt[0]} assertions verified).")
 
@@ -498,6 +793,8 @@ def _write_synth_mp4(
     audio_amp: float | None = None,
     audio_channels: int = 2,
     audio_silence: bool = False,
+    audio_dur_s: float | None = None,
+    audio_start_pts_s: float = 0.0,
     start_pts_offset: int = 0,
     video_codec: str = "mpeg4",
 ) -> None:
@@ -543,10 +840,10 @@ def _write_synth_mp4(
             container.mux(pkt)
 
         if astream is not None:
-            dur_s = max(total_frames / fps, 0.25)
+            dur_s = float(audio_dur_s) if audio_dur_s is not None else max(total_frames / fps, 0.25)
             total_samples = int(round(dur_s * 48000))
             chunk = 1024
-            pts = 0
+            pts = int(round(audio_start_pts_s * 48000))
             for start in range(0, total_samples, chunk):
                 n = min(chunk, total_samples - start)
                 if audio_silence:
@@ -867,6 +1164,131 @@ def run_suite_b(counters: dict[str, int]) -> None:
             p_cnt,
             res_hdr["pass"] is False and "color_space_sdr" in res_hdr["checks_run"],
             f"HDR smpte2084/bt2020 must FAIL color_space_sdr: {res_hdr}",
+        )
+
+        # 16. CODE-08: silent_pdp with non-silent audio -> HARD FAIL; pure digital silence -> WARNING only
+        p_silpdp_loud = td / "silent_pdp_with_audio.mp4"
+        _write_synth_mp4(p_silpdp_loud, width=160, height=120, fps=24, total_frames=48, motion_mode="smooth", audio_amp=0.18)
+        res_sp_loud = postprod_kit._probe_with_pyav(p_silpdp_loud, [], True, False, "normal")
+        _check(
+            p_cnt,
+            res_sp_loud["pass"] is False and any("non-silent audio" in e for e in res_sp_loud["hard_fails"]),
+            f"silent_pdp with non-silent audio must HARD FAIL: {res_sp_loud}",
+        )
+
+        p_silpdp_zero = td / "silent_pdp_digital_zero.mp4"
+        _write_synth_mp4(p_silpdp_zero, width=160, height=120, fps=24, total_frames=48, motion_mode="smooth", audio_silence=True)
+        res_sp_zero = postprod_kit._probe_with_pyav(p_silpdp_zero, [], True, False, "normal")
+        _check(
+            p_cnt,
+            res_sp_zero["pass"] is True and any("digital-silence" in w for w in res_sp_zero["warnings"]),
+            f"silent_pdp with pure digital silence should WARN only: {res_sp_zero}",
+        )
+
+        # 17. CODE-08: audio_coverage_sync catches short audio & delayed start; included in checks_run
+        _check(p_cnt, "audio_coverage_sync" in res_24["checks_run"], f"checks_run missing audio_coverage_sync: {res_24['checks_run']}")
+        p_short_aud = td / "short_audio.mp4"
+        _write_synth_mp4(p_short_aud, width=160, height=120, fps=24, total_frames=72, motion_mode="smooth", audio_amp=0.18, audio_dur_s=1.0)
+        res_short_a = postprod_kit._probe_with_pyav(p_short_aud, [], False, False, "normal")
+        _check(
+            p_cnt,
+            res_short_a["pass"] is False and any("coverage too short" in e for e in res_short_a["hard_fails"]),
+            f"Short audio (1.0s on 3.0s video) must fail audio_coverage_sync: {res_short_a}",
+        )
+
+        p_late_aud = td / "late_audio.mp4"
+        _write_synth_mp4(p_late_aud, width=160, height=120, fps=24, total_frames=72, motion_mode="smooth", audio_amp=0.18, audio_start_pts_s=0.5)
+        res_late_a = postprod_kit._probe_with_pyav(p_late_aud, [], False, False, "normal")
+        _check(
+            p_cnt,
+            res_late_a["pass"] is False and any("start delay" in e for e in res_late_a["hard_fails"]),
+            f"Delayed audio start (+0.5s) must fail audio_coverage_sync: {res_late_a}",
+        )
+
+        # 18. CODE-08: exact planned frame_count mismatch -> HARD FAIL
+        spec_exact = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
+        spec_exact["output"]["width"] = 160
+        spec_exact["output"]["height"] = 120
+        spec_exact["segments"] = [
+            {
+                "seg_id": "SEG_01",
+                "source_type": "ai_clip",
+                "path": "clips/a.mp4",
+                "in_s": 0.0,
+                "dur_s": 3.0,
+                "speed": 1.0,
+            }
+        ]
+        spec_exact["overlays"] = []
+        plan_exact = postprod_kit.analyze_assembly_spec(spec_exact)
+        p_71f = td / "frames_71.mp4"
+        _write_synth_mp4(p_71f, width=160, height=120, fps=24, total_frames=71, motion_mode="smooth", audio_amp=0.18)
+        res_71 = postprod_kit._probe_with_pyav(p_71f, [], False, False, "normal", spec_obj=spec_exact, planned_spec=plan_exact)
+        _check(
+            p_cnt,
+            res_71["pass"] is False and any("frame_count 71 != planned spec total_frames 72" in e for e in res_71["hard_fails"]),
+            f"Off-by-one frame_count (71 vs 72) must HARD FAIL: {res_71}",
+        )
+
+        # 19. CODE-08: per-segment web_recording dup ratio > 1% fails even without global --screen-recording
+        p_wr_dup = td / "seg_web_rec_dup.mp4"
+        _write_synth_mp4(p_wr_dup, width=160, height=120, fps=24, total_frames=72, motion_mode="smooth", static_window=(48, 55), audio_amp=0.18)
+        wr_spec = copy.deepcopy(spec_exact)
+        wr_spec["segments"] = [
+            {"seg_id": "SEG_01", "source_type": "ai_clip", "path": "clips/a.mp4", "in_s": 0.0, "dur_s": 1.5, "speed": 1.0},
+            {"seg_id": "SEG_02", "source_type": "web_recording", "path": "clips/wr.mp4", "in_s": 0.0, "dur_s": 1.5, "speed": 1.0},
+        ]
+        wr_spec_fp = td / "wr_spec.json"
+        wr_spec_fp.write_text(json.dumps(wr_spec), encoding="utf-8")
+        proc_wr = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "probe", str(p_wr_dup), "--spec", str(wr_spec_fp), "--json"],
+            capture_output=True,
+            text=True,
+        )
+        res_wr = json.loads(proc_wr.stdout)
+        _check(
+            p_cnt,
+            proc_wr.returncode == 1
+            and res_wr["pass"] is False
+            and res_wr["video"]["web_recording_dup_ratio"] > 0.01
+            and any("web_recording segment duplicate frame ratio" in e for e in res_wr["hard_fails"]),
+            f"Per-segment web_recording dup >1% must FAIL without global --screen-recording: {res_wr}",
+        )
+
+        # 20. CODE-08: portrait 390x844 warns under --screen-recording while 780x1688 does not
+        def _write_moving_portrait(out_fp: Path, w: int, h: int, fps: int = 24, frames: int = 24) -> None:
+            with av.open(str(out_fp), mode="w") as cp:
+                vsp = cp.add_stream("mpeg4", rate=fps)
+                vsp.width, vsp.height, vsp.pix_fmt = w, h, "yuv420p"
+                for fi in range(frames):
+                    arr_p = np.full((h, w, 3), 36, dtype=np.uint8)
+                    bh = max(48, h // 4)
+                    y0 = (fi * max(20, h // frames)) % max(1, h - bh)
+                    arr_p[y0 : y0 + bh, :, :] = (230, 180, 60)
+                    vfp = av.VideoFrame.from_ndarray(arr_p, format="rgb24").reformat(format="yuv420p")
+                    vfp.pts = fi
+                    vfp.time_base = Fraction(1, fps)
+                    for pkt in vsp.encode(vfp):
+                        cp.mux(pkt)
+                for pkt in vsp.encode():
+                    cp.mux(pkt)
+
+        p_390 = td / "sr_390x844.mp4"
+        _write_moving_portrait(p_390, 390, 844)
+        res_390 = postprod_kit._probe_with_pyav(p_390, [], True, True, "normal")
+        _check(
+            p_cnt,
+            res_390["pass"] is True and any("390x844" in w for w in res_390["warnings"]),
+            f"390x844 screen_recording should WARN only: {res_390}",
+        )
+
+        p_780 = td / "sr_780x1688.mp4"
+        _write_moving_portrait(p_780, 780, 1688)
+        res_780 = postprod_kit._probe_with_pyav(p_780, [], True, True, "normal")
+        _check(
+            p_cnt,
+            res_780["pass"] is True and not any("780x1688" in w for w in res_780["warnings"]),
+            f"780x1688 19.5:9 screen_recording should pass without warning: {res_780}",
         )
 
     # 8b. Scaffold CLI generates valid project JSON bundle

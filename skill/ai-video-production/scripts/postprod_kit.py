@@ -49,6 +49,14 @@ VALID_LOUDNESS_MODES = {"ebur128_2pass", "ebur128_1pass"}
 VALID_BLACK_PROFILES = {"normal", "strict"}
 VALID_BACKENDS = {"auto", "pyav", "ffmpeg_cli"}
 VALID_STATIC_CARD_SOURCE_TYPES = {"still_card", "spec_card", "end_card", "title_card"}
+VALID_SEGMENT_SOURCE_TYPES = {
+    "ai_clip",
+    "web_recording",
+    "live_action",
+    "real_footage",
+    "b_roll",
+    "screen_recording",
+} | VALID_STATIC_CARD_SOURCE_TYPES
 
 TARGET_FILTERS = ("loudnorm", "ebur128", "ass", "subtitles", "drawtext", "overlay")
 COMPLEX_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0E00-\u0E7F]")
@@ -484,6 +492,16 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                         )
 
             stype = seg.get("source_type")
+            if ver_tuple >= (1, 1):
+                if not isinstance(stype, str) or stype not in VALID_SEGMENT_SOURCE_TYPES:
+                    errors.append(
+                        f"segments[{idx}] ({sid}).source_type must be in {sorted(VALID_SEGMENT_SOURCE_TYPES)}, got {stype!r}."
+                    )
+            elif stype is not None:
+                if not isinstance(stype, str) or stype not in VALID_SEGMENT_SOURCE_TYPES:
+                    errors.append(
+                        f"segments[{idx}] ({sid}).source_type must be in {sorted(VALID_SEGMENT_SOURCE_TYPES)}, got {stype!r}."
+                    )
             fi = seg.get("frame_interp")
             if fi is not None and (not isinstance(fi, str) or fi not in VALID_FRAME_INTERP):
                 errors.append(f"segments[{idx}] ({sid}) frame_interp must be in {sorted(VALID_FRAME_INTERP)}, got {fi!r}.")
@@ -546,6 +564,18 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                     )
 
     total_dur_s = round(float(cum_t), 6)
+
+    has_web_recording = any(sr.get("source_type") == "web_recording" for sr in seg_records)
+    if (
+        has_web_recording
+        and height_val > width_val
+        and width_val * 16 != height_val * 9
+        and (width_val < 720 or height_val < 1280)
+    ):
+        warnings.append(
+            f"Portrait non-9:16 web_recording resolution {width_val}x{height_val} is below 720x1280 "
+            "(capture mobile web recordings at >=2x DPR such as 780x1688 or 1170x2532)."
+        )
 
     exempts = spec.get("static_exempt_ranges")
     valid_exempt_tuples: list[tuple[float, float]] = []
@@ -615,6 +645,46 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                                     f"Terminal static card '{sr_last['seg_id']}' in static_exempt_ranges[0] must explicitly declare 'hard_cut_0f'."
                                 )
 
+    static_segs = [sr for sr in seg_records if sr.get("source_type") in VALID_STATIC_CARD_SOURCE_TYPES]
+    if static_segs:
+        if len(static_segs) > 1:
+            errors.append(
+                f"At most one standalone terminal static card segment is allowed (found {len(static_segs)}: "
+                f"{[sr['seg_id'] for sr in static_segs]})."
+            )
+        last_idx = len(seg_records) - 1
+        for sr in static_segs:
+            s_dur = sr["out_t1"] - sr["out_t0"]
+            if s_dur > 3.0 + 1e-6:
+                errors.append(
+                    f"Static card segment '{sr['seg_id']}' duration {s_dur:.3f}s exceeds 3.0s standalone static card limit."
+                )
+            if sr["idx"] == 0 or sr["idx"] != last_idx:
+                errors.append(
+                    f"Static card segment '{sr['seg_id']}' must be in terminal position (idx={sr['idx']}, last={last_idx}, must be > 0)."
+                )
+            else:
+                t_in = sr["transition_in"]
+                prev_out = sr["prev_transition_out"]
+                if not (t_in == "hard_cut_0f" or (t_in is None and prev_out == "hard_cut_0f")):
+                    errors.append(
+                        f"Terminal static card segment '{sr['seg_id']}' must explicitly declare 'hard_cut_0f'."
+                    )
+            has_matching_exempt = any(
+                abs(sr["out_t0"] - et0) <= 1e-3 and abs(sr["out_t1"] - et1) <= 1e-3
+                for et0, et1 in valid_exempt_tuples
+            )
+            if not has_matching_exempt:
+                if ver_tuple >= (1, 1):
+                    errors.append(
+                        f"schema_version {schema_ver_str} requires a matching static_exempt_ranges entry for static card "
+                        f"'{sr['seg_id']}' ({sr['out_t0']}..{sr['out_t1']})."
+                    )
+                else:
+                    warnings.append(
+                        f"Static card '{sr['seg_id']}' ({sr['out_t0']}..{sr['out_t1']}) has no matching static_exempt_ranges entry."
+                    )
+
     is_9x16 = width_val * 16 == height_val * 9
     if height_val <= width_val or (audio_mode == "silent_pdp" and width_val * 4 == height_val * 3):
         max_allowed_w = math.floor(width_val * 0.88)
@@ -675,6 +745,25 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                         errors.append(
                             f"overlay '{oid}' {ov.get('style')} must set auto_wrap=true and 0 < max_width_px <= {max_allowed_w}."
                         )
+                if is_cta_enabled:
+                    scrim = ov.get("backdrop_scrim")
+                    if scrim is None:
+                        if ver_tuple >= (1, 1):
+                            errors.append(f"overlay '{oid}' enabled dual_layer_cta_card requires backdrop_scrim.")
+                        else:
+                            warnings.append(f"overlay '{oid}' enabled dual_layer_cta_card omits backdrop_scrim.")
+                    elif isinstance(scrim, str):
+                        if not scrim.strip():
+                            errors.append(f"overlay '{oid}' backdrop_scrim string must be non-empty.")
+                    elif isinstance(scrim, dict):
+                        if scrim.get("enabled") is not True:
+                            errors.append(f"overlay '{oid}' backdrop_scrim.enabled must be true.")
+                        if "opacity" in scrim and scrim.get("opacity") is not None:
+                            op = scrim.get("opacity")
+                            if not _is_num(op) or not (0.60 <= float(op) <= 1.0):
+                                errors.append(f"overlay '{oid}' backdrop_scrim.opacity ({op!r}) must be in [0.60, 1.0].")
+                    else:
+                        errors.append(f"overlay '{oid}' backdrop_scrim must be an object or non-empty string.")
 
                 if caption_renderer == "pillow_rgba" and ov.get("enabled", True) is not False:
                     text_blob = " ".join(str(ov.get(k, "") or "") for k in ("text", "headline", "button_text"))
@@ -810,6 +899,13 @@ def _is_exempt_time(t_mid: float, exempt_ranges: list[tuple[float, float]]) -> b
     return False
 
 
+def _in_strict_ranges(t_mid: float, ranges: list[tuple[float, float]]) -> bool:
+    for r0, r1 in ranges:
+        if (r0 + 1e-6) <= t_mid <= (r1 - 1e-6):
+            return True
+    return False
+
+
 def _mean_gray_py(buf: bytes) -> float:
     return sum(buf) / len(buf) if buf else 0.0
 
@@ -866,10 +962,12 @@ class _FrameDiffAccumulator:
         fps: float,
         exempt_ranges: list[tuple[float, float]],
         black_profile: str,
+        web_recording_ranges: list[tuple[float, float]] | None = None,
     ) -> None:
         self.fps = fps if fps > 0 else 24.0
         self.nominal_dt = 1.0 / self.fps
         self.exempt_ranges = exempt_ranges
+        self.web_recording_ranges = list(web_recording_ranges or [])
         if black_profile == "strict":
             self.black_hard_thresh = 8.0
             self.black_warn_thresh = 12.0
@@ -889,6 +987,8 @@ class _FrameDiffAccumulator:
         self.active_dup_count = 0
         self.total_pairs = 0
         self.active_pairs = 0
+        self.web_rec_pairs = 0
+        self.web_rec_dup_count = 0
 
         self.raw_freeze_cur = 0.0
         self.raw_freeze_max = 0.0
@@ -940,6 +1040,10 @@ class _FrameDiffAccumulator:
                 self.active_pairs += 1
                 if is_dup:
                     self.active_dup_count += 1
+                if self.web_recording_ranges and _in_strict_ranges(t_mid, self.web_recording_ranges):
+                    self.web_rec_pairs += 1
+                    if is_dup:
+                        self.web_rec_dup_count += 1
                 if is_freeze:
                     self.active_freeze_cur = (
                         (self.prev_dt + dt) if self.active_freeze_cur == 0.0 else (self.active_freeze_cur + dt)
@@ -970,6 +1074,8 @@ class _FrameDiffAccumulator:
             "active_pairs": self.active_pairs,
             "raw_dup_ratio": round((self.raw_dup_count / self.total_pairs) if self.total_pairs else 0.0, 6),
             "active_dup_ratio": round((self.active_dup_count / self.active_pairs) if self.active_pairs else 0.0, 6),
+            "web_rec_pairs": self.web_rec_pairs,
+            "web_recording_dup_ratio": round((self.web_rec_dup_count / self.web_rec_pairs) if self.web_rec_pairs else 0.0, 6),
             "raw_freeze_max": round(self.raw_freeze_max, 4),
             "active_freeze_max": round(self.active_freeze_max, 4),
             "non_monotonic_pts": self.non_monotonic_pts,
@@ -1006,6 +1112,7 @@ def _probe_with_pyav(
     spec_obj: dict[str, Any] | None = None,
     planned_spec: dict[str, Any] | None = None,
     color_info: dict[str, str] | None = None,
+    web_recording_ranges: list[tuple[float, float]] | None = None,
 ) -> dict[str, Any]:
     import av  # type: ignore
 
@@ -1044,7 +1151,12 @@ def _probe_with_pyav(
         w4, h4 = max(16, width // 4), max(16, height // 4)
         w8, h8 = max(8, width // 8), max(8, height // 8)
 
-        acc = _FrameDiffAccumulator(fps=fps or 24.0, exempt_ranges=exempt_ranges, black_profile=black_profile)
+        acc = _FrameDiffAccumulator(
+            fps=fps or 24.0,
+            exempt_ranges=exempt_ranges,
+            black_profile=black_profile,
+            web_recording_ranges=web_recording_ranges,
+        )
         prev_4: Any = None
         prev_8: Any = None
         missing_pts = False
@@ -1092,11 +1204,12 @@ def _probe_with_pyav(
         has_audio = len(astreams) > 0
         audio_info: dict[str, Any] = {
             "has_audio": has_audio,
-            "skipped_by_silent_pdp": silent_pdp,
-            "measurement_status": "SKIPPED" if (silent_pdp or not has_audio) else "OK",
+            "skipped_by_silent_pdp": False,
+            "measurement_status": "OK" if has_audio else "SKIPPED",
         }
 
-        if has_audio and not silent_pdp:
+        if has_audio:
+            v_base_t = acc.base_t if acc.base_t is not None else 0.0
             container.seek(0)
             as_stream = container.streams.audio[0]
             resampler = av.AudioResampler(format="flt", layout="stereo", rate=48000)
@@ -1121,6 +1234,8 @@ def _probe_with_pyav(
             last_i: float | None = None
             max_tp_lin: float | None = None
             next_pts = 0
+            audio_first_pts_s: float | None = None
+            audio_total_dur_s = 0.0
 
             def _pull_ebur_frames(*, update_i: bool = True) -> None:
                 nonlocal last_i, max_tp_lin
@@ -1161,6 +1276,14 @@ def _probe_with_pyav(
 
             native_peak_resampler = None
             for aframe in container.decode(as_stream):
+                sr_f = float(aframe.sample_rate or 0)
+                if sr_f > 0:
+                    audio_total_dur_s += float(aframe.samples) / sr_f
+                if audio_first_pts_s is None and aframe.pts is not None:
+                    af_tb = float(aframe.time_base) if aframe.time_base else (1.0 / sr_f if sr_f > 0 else 0.0)
+                    if af_tb > 0:
+                        audio_first_pts_s = float(aframe.pts) * af_tb
+
                 # Measure sample_peak on native channel layout BEFORE stereo downmix!
                 if aframe.format.name in ("flt", "fltp", "dbl", "dblp", "s16", "s16p", "s32", "s32p"):
                     if np_mod is not None:
@@ -1221,14 +1344,24 @@ def _probe_with_pyav(
 
             if filter_error is not None:
                 audio_info["measurement_status"] = f"ERROR: {filter_error}"
-            elif last_i is None or true_peak_dbtp is None:
+            elif last_i is None or (true_peak_dbtp is None and not (silent_pdp and sample_peak < 1e-6)):
                 audio_info["measurement_status"] = "INCOMPLETE_AUDIO_METRICS"
+
+            vid_dur = float(stats["duration_s"])
+            if audio_first_pts_s is None and as_stream.start_time is not None and as_stream.time_base:
+                audio_first_pts_s = float(as_stream.start_time) * float(as_stream.time_base)
+            audio_start_s = round(audio_first_pts_s - v_base_t, 4) if audio_first_pts_s is not None else None
+            audio_duration_s = round(audio_total_dur_s, 4)
+            audio_coverage_ratio = round(audio_duration_s / vid_dur, 4) if vid_dur > 0 else None
 
             audio_info.update(
                 {
                     "sample_peak": round(sample_peak, 6),
                     "integrated_lufs": round(last_i, 3) if last_i is not None else None,
                     "true_peak_dbtp": true_peak_dbtp,
+                    "audio_start_s": audio_start_s,
+                    "audio_duration_s": audio_duration_s,
+                    "audio_coverage_ratio": audio_coverage_ratio,
                 }
             )
     finally:
@@ -1273,6 +1406,7 @@ def _probe_with_ffmpeg_cli(
     spec_obj: dict[str, Any] | None = None,
     planned_spec: dict[str, Any] | None = None,
     color_info: dict[str, str] | None = None,
+    web_recording_ranges: list[tuple[float, float]] | None = None,
 ) -> dict[str, Any]:
     fp_res = subprocess.run(
         [ffprobe_bin, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(media_path)],
@@ -1401,7 +1535,12 @@ def _probe_with_ffmpeg_cli(
     t_err4.start()
     t_err8.start()
 
-    acc = _FrameDiffAccumulator(fps=fps, exempt_ranges=exempt_ranges, black_profile=black_profile)
+    acc = _FrameDiffAccumulator(
+        fps=fps,
+        exempt_ranges=exempt_ranges,
+        black_profile=black_profile,
+        web_recording_ranges=web_recording_ranges,
+    )
     prev4: bytes | None = None
     prev8: bytes | None = None
     stream_mismatch = False
@@ -1452,10 +1591,11 @@ def _probe_with_ffmpeg_cli(
     has_audio = len(astreams) > 0
     audio_info: dict[str, Any] = {
         "has_audio": has_audio,
-        "skipped_by_silent_pdp": silent_pdp,
-        "measurement_status": "SKIPPED" if (silent_pdp or not has_audio) else "OK",
+        "skipped_by_silent_pdp": False,
+        "measurement_status": "OK" if has_audio else "SKIPPED",
     }
-    if has_audio and not silent_pdp:
+    if has_audio:
+        as_meta = astreams[0]
         eb = subprocess.run(
             [ffmpeg_bin, "-nostats", "-i", str(media_path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
             capture_output=True,
@@ -1471,9 +1611,11 @@ def _probe_with_ffmpeg_cli(
 
         integrated_lufs = _safe_float(m_i.group(1)) if m_i else None
         true_peak_dbtp = _safe_float(m_tp.group(1)) if m_tp else None
+        tp_is_neginf = bool(m_tp and m_tp.group(1) == "-inf")
 
         # Exact native-channel sample_peak via streamed f32le PCM (avoids coarse 0.1 dB volumedetect rounding).
         sample_peak = 0.0
+        total_f32_samples = 0
         pcm_proc = subprocess.Popen(
             [ffmpeg_bin, "-v", "error", "-i", str(media_path), "-vn", "-acodec", "pcm_f32le", "-f", "f32le", "-"],
             stdout=subprocess.PIPE,
@@ -1494,6 +1636,7 @@ def _probe_with_ffmpeg_cli(
                 if aligned:
                     arr = array.array("f")
                     arr.frombytes(data[:aligned])
+                    total_f32_samples += len(arr)
                     for v in arr:
                         av_v = abs(v)
                         if math.isfinite(av_v) and av_v > sample_peak:
@@ -1506,7 +1649,7 @@ def _probe_with_ffmpeg_cli(
 
         if eb.returncode != 0 or pcm_rc != 0:
             audio_info["measurement_status"] = f"ERROR: ffmpeg audio rc=({eb.returncode},{pcm_rc})"
-        elif integrated_lufs is None or true_peak_dbtp is None:
+        elif integrated_lufs is None or (true_peak_dbtp is None and not (silent_pdp and (tp_is_neginf or sample_peak < 1e-6))):
             audio_info["measurement_status"] = "INCOMPLETE_AUDIO_METRICS"
 
         if true_peak_dbtp is not None and sample_peak > 0:
@@ -1514,11 +1657,25 @@ def _probe_with_ffmpeg_cli(
             if true_peak_dbtp < sp_dbfs:
                 true_peak_dbtp = sp_dbfs
 
+        v_start_s = frame_pts[0] if frame_pts else (_safe_float(vs.get("start_time")) or 0.0)
+        a_start_raw = _safe_float(as_meta.get("start_time"))
+        a_dur_raw = _safe_float(as_meta.get("duration"))
+        a_ch = int(as_meta.get("channels") or 0)
+        a_sr = int(as_meta.get("sample_rate") or 0)
+        pcm_dur_s = (total_f32_samples / float(a_ch * a_sr)) if (pcm_rc == 0 and a_ch > 0 and a_sr > 0) else 0.0
+        vid_dur = float(stats["duration_s"])
+        audio_start_s = round(a_start_raw - v_start_s, 4) if a_start_raw is not None else None
+        audio_duration_s = round(pcm_dur_s if pcm_dur_s > 0 else (a_dur_raw or 0.0), 4)
+        audio_coverage_ratio = round(audio_duration_s / vid_dur, 4) if vid_dur > 0 else None
+
         audio_info.update(
             {
                 "sample_peak": round(sample_peak, 6) if pcm_rc == 0 else None,
                 "integrated_lufs": round(integrated_lufs, 3) if integrated_lufs is not None else None,
                 "true_peak_dbtp": round(true_peak_dbtp, 3) if true_peak_dbtp is not None else None,
+                "audio_start_s": audio_start_s,
+                "audio_duration_s": audio_duration_s,
+                "audio_coverage_ratio": audio_coverage_ratio,
             }
         )
 
@@ -1579,6 +1736,18 @@ def _evaluate_probe_metrics(
 
     if width > 0 and height > 0 and width * 16 == height * 9 and (width < 720 or height < 1280):
         hard_fails.append(f"9:16 video resolution {width}x{height} is below minimum 720x1280.")
+    elif (
+        screen_recording
+        and width > 0
+        and height > 0
+        and height > width
+        and width * 16 != height * 9
+        and (width < 720 or height < 1280)
+    ):
+        warnings.append(
+            f"Portrait non-9:16 screen_recording resolution {width}x{height} is below 720x1280 "
+            "(capture mobile web recordings at >=2x DPR such as 780x1688 or 1170x2532)."
+        )
     if frame_count < 2 or duration_s <= 0:
         hard_fails.append(f"Video has insufficient frames/duration (frame_count={frame_count}, duration_s={duration_s}).")
     if stats.get("pts_incomplete"):
@@ -1620,6 +1789,13 @@ def _evaluate_probe_metrics(
     elif active_freeze_max >= 0.6 - 1e-6:
         warnings.append(f"Active freeze streak {active_freeze_max:.4f}s >= 0.6s warning")
 
+    web_rec_pairs = int(stats.get("web_rec_pairs", 0))
+    web_rec_dup_ratio = float(stats.get("web_recording_dup_ratio", 0.0))
+    if web_rec_pairs > 0 and web_rec_dup_ratio > 0.01:
+        hard_fails.append(
+            f"web_recording segment duplicate frame ratio {web_rec_dup_ratio:.2%} > 1% limit ({web_rec_pairs} pairs)."
+        )
+
     dup_hard_limit = 0.01 if screen_recording else 0.10
     if active_dup_ratio > dup_hard_limit:
         hard_fails.append(
@@ -1632,7 +1808,20 @@ def _evaluate_probe_metrics(
 
     if silent_pdp:
         if audio_info.get("has_audio"):
-            warnings.append("silent_pdp mode enabled, audio loudness checks skipped (audio stream still present).")
+            mstat = str(audio_info.get("measurement_status", "OK"))
+            sp = audio_info.get("sample_peak")
+            lufs = audio_info.get("integrated_lufs")
+            if mstat != "OK" or sp is None or lufs is None:
+                incomplete = True
+                hard_fails.append(f"silent_pdp audio stream metrics unavailable ({mstat}).")
+            elif sp >= 1e-6 or (lufs is not None and lufs > -70.0):
+                hard_fails.append(
+                    f"silent_pdp media contains non-silent audio stream (sample_peak={sp:.6f}, integrated_lufs={lufs:.2f} LUFS)."
+                )
+            else:
+                warnings.append(
+                    "silent_pdp mode enabled with pure digital-silence audio stream present (prefer stripping audio track)."
+                )
     else:
         if not audio_info.get("has_audio"):
             hard_fails.append("Audio stream missing for non-silent_pdp media.")
@@ -1657,6 +1846,28 @@ def _evaluate_probe_metrics(
                     warnings.append(f"Audio true peak {tp:.2f} dBTP exceeds -2.0 dBTP broadcast target.")
                 if not (-20.0 <= lufs <= -12.0):
                     warnings.append(f"Integrated loudness {lufs:.2f} LUFS outside [-20.0, -12.0] LUFS warning window.")
+            a_start = audio_info.get("audio_start_s")
+            a_dur = audio_info.get("audio_duration_s")
+            a_cov = audio_info.get("audio_coverage_ratio")
+            expected_dur = (
+                float(planned_spec["total_dur_s"])
+                if (planned_spec and planned_spec.get("total_dur_s", 0) > 0)
+                else duration_s
+            )
+            if a_start is not None:
+                if a_start > 0.25 + 1e-6:
+                    hard_fails.append(f"Audio start delay {a_start:.3f}s exceeds 0.25s limit.")
+                elif a_start < -0.10 - 1e-6:
+                    hard_fails.append(
+                        f"Audio start offset {a_start:.3f}s leads video by more than 0.10s AAC priming allowance."
+                    )
+            if a_dur is not None and expected_dur > 0:
+                min_dur = expected_dur - max(0.25, 0.05 * duration_s)
+                if a_dur < min_dur - 1e-6 or (a_cov is not None and a_cov < 0.85 - 1e-6):
+                    hard_fails.append(
+                        f"Audio coverage too short (audio_duration_s={a_dur:.3f}s, expected>={min_dur:.3f}s, "
+                        f"coverage_ratio={a_cov if a_cov is not None else 0:.2%})."
+                    )
 
     checks_run = [
         "black_frames",
@@ -1688,7 +1899,7 @@ def _evaluate_probe_metrics(
     else:
         checks_missing.append("color_space_sdr")
     if not silent_pdp:
-        checks_run.extend(["audio_sample_peak", "audio_true_peak_dbtp", "audio_integrated_lufs"])
+        checks_run.extend(["audio_sample_peak", "audio_true_peak_dbtp", "audio_integrated_lufs", "audio_coverage_sync"])
 
     if spec_obj is not None and planned_spec is not None:
         checks_run.append("spec_parity")
@@ -1709,6 +1920,9 @@ def _evaluate_probe_metrics(
             tol = max(0.15, 2.0 / (fps if fps > 0 else 24.0))
             if abs(duration_s - edur) > tol:
                 hard_fails.append(f"Output duration {duration_s:.3f}s != planned spec duration {edur:.3f}s (tol={tol:.3f}s).")
+        eframes = planned_spec.get("total_frames")
+        if _is_int(eframes) and eframes > 0 and frame_count != eframes:
+            hard_fails.append(f"Output frame_count {frame_count} != planned spec total_frames {eframes}.")
 
     passed = (len(hard_fails) == 0) and (not incomplete)
     status = "INCOMPLETE" if incomplete else ("PASS" if passed else "FAIL")
@@ -1734,6 +1948,7 @@ def _evaluate_probe_metrics(
             "black_frames_warn_s": black_warn,
             "raw_dup_ratio": raw_dup_ratio,
             "active_dup_ratio": active_dup_ratio,
+            "web_recording_dup_ratio": web_rec_dup_ratio,
             "raw_max_freeze_s": raw_freeze_max,
             "active_max_freeze_s": active_freeze_max,
             "vfr_detected": bool(stats.get("vfr_detected", False)),
@@ -1775,6 +1990,7 @@ def cmd_probe(args: argparse.Namespace) -> int:
             return 2
 
         exempt_ranges: list[tuple[float, float]] = []
+        web_recording_ranges: list[tuple[float, float]] = []
         silent_pdp = bool(args.silent_pdp)
         spec_obj: dict[str, Any] | None = None
         planned_spec: dict[str, Any] | None = None
@@ -1819,6 +2035,14 @@ def cmd_probe(args: argparse.Namespace) -> int:
             for ex in spec_obj.get("static_exempt_ranges", []) or []:
                 if isinstance(ex, dict) and _is_num(ex.get("t0")) and _is_num(ex.get("t1")) and float(ex["t1"]) > float(ex["t0"]):
                     exempt_ranges.append((float(ex["t0"]), float(ex["t1"])))
+            segs_list = spec_obj.get("segments") or []
+            tl_list = (planned_spec or {}).get("timeline") or []
+            for idx, seg in enumerate(segs_list):
+                if isinstance(seg, dict) and seg.get("source_type") == "web_recording" and idx < len(tl_list):
+                    rec = tl_list[idx]
+                    r0, r1 = rec.get("out_t0"), rec.get("out_t1")
+                    if _is_num(r0) and _is_num(r1) and float(r1) > float(r0):
+                        web_recording_ranges.append((float(r0), float(r1)))
 
         for raw_ex in args.exempt or []:
             exempt_ranges.append(_parse_exempt_arg(raw_ex))
@@ -1840,6 +2064,7 @@ def cmd_probe(args: argparse.Namespace) -> int:
                 args.black_profile,
                 spec_obj=spec_obj,
                 planned_spec=planned_spec,
+                web_recording_ranges=web_recording_ranges,
             )
             print(_dump_json(res))
             if res.get("status") == "INCOMPLETE":
@@ -1857,6 +2082,7 @@ def cmd_probe(args: argparse.Namespace) -> int:
                 args.black_profile,
                 spec_obj=spec_obj,
                 planned_spec=planned_spec,
+                web_recording_ranges=web_recording_ranges,
             )
             print(_dump_json(res))
             if res.get("status") == "INCOMPLETE":
