@@ -50,7 +50,7 @@
 - `skill/ai-video-production/references/`：10 份按需手册（工作流、四级能力路由与探新汰旧、API 适配、真实感与物理、题材矩阵、电商 6 大垂类与全形态制作、全球全市场本地化、12 大模型与开源栈避坑、6 模式与 JSON 规范、QA 与录屏母带）
 - `skill/ai-video-production/assets/`：标准模板（三层 JSON 契约、自定义 API 配置、合规表、零 API 手工单、3 镜探雷日志）
 - `skill/ai-video-production/scripts/`：零必装依赖的 `postprod_kit.py`（`env | plan | probe | scaffold` 确定性后期探针、规划与脚手架）
-- `evals/`：8 场景 70 项加严断言回归集 + 12 题触发与边界盲测集（`trigger_suite.json`）及 `runs/` 历史评估基准
+- `evals/`：8 场景 70 项加严断言回归集 + 14 题触发与边界盲测集（`trigger_suite.json`）及 `runs/` 历史评估基准
 - `tools/`：零依赖校验器 `validate_skill.py`、零二进制自合成媒体测试 `test_postprod.py` 与发版脚本 `build_release.py`
 - `.github/workflows/release.yml`：GitHub Tag 与 Release 自动化发版工作流（支持历代版本回补）
 - `dist/`：打包生成的 `.zip` 与 `.skill` 成品

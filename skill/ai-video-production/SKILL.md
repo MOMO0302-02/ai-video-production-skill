@@ -11,7 +11,7 @@ description: >-
   galleries, image-only carousels, static posters — use ai-image-production) or company-private ops
   portals, ad-code boxes, and internal warehouses.
 metadata:
-  version: 0.10.3-beta
+  version: 0.10.4-beta
   stage: beta
 ---
 

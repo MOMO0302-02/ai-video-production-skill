@@ -20,9 +20,9 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.3-beta`).
+> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.4-beta`).
 
-## Core Capabilities (v0.10.3-beta)
+## Core Capabilities (v0.10.4-beta)
 
 - **Hardened Validator & `postprod_kit.py` QA Engine (v0.10.3-beta)**: Extended `validate_skill.py` leak scanning to top-level `evals/*.json`, enforced `>=2` positive trigger routes, tightened `--mode project` gates (market/benchmark/disclosure/WPM/est_cost/single-model/native-HD/`ai_clip` trim bounds); upgraded `postprod_kit.py` with `silent_pdp` non-silent audio hard-fail, `audio_coverage_sync`, exact planned `frame_count`, per-segment `web_recording` dup `<=1%`, `390x844` warning, unconditional `still_card` rules, `source_type` enum, and CTA `backdrop_scrim` checks (**229/229** strict tests passing).
 
@@ -105,7 +105,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.3-beta
+python -B -X utf8 tools/build_release.py --version 0.10.4-beta
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 

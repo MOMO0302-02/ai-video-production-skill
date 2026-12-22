@@ -4,6 +4,17 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.4-beta] - 2026-12-22
+### English
+- **Positive-Only Storyboard Prompt Phrasing**: Replaced negative phrasing (`zero cuts, zero dissolves, zero transitions`, `ZERO extra upper hinge...`) in [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json) with purely positive continuity and rigid-geometry wording to align with `model-field-guide.md` and `AGENTS.md`.
+- **Docs Sync**: Updated the `trigger_suite.json` count in [AGENTS.md](AGENTS.md) from `12` to `14`.
+- **Verification**: With local gitignored `.local-blocklist.txt` active — `tools/validate_skill.py` `0 errors`, `tools/test_postprod.py --strict` **229/229 passed (0 failed, 0 skipped)**.
+
+### 简体中文
+- **分镜模板正向化表述**：清理 [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json) 主 Prompt 中的否定词写法（`zero cuts/dissolves/transitions` 与 `ZERO extra upper hinge...`），统一改为纯正向连贯运镜与刚体结构锁句，与 `model-field-guide.md` 和 `AGENTS.md` 保持一致。
+- **维护文档同步**：修正 [AGENTS.md](AGENTS.md) 中 `trigger_suite.json` 题目数（`12` → `14` 题）。
+- **验证结果**：在启用本地 `.local-blocklist.txt`（已被 `.gitignore` 忽略）条件下，`tools/validate_skill.py` **`0 errors`**，`tools/test_postprod.py --strict` **`229/229` 全过（0 失败 / 0 跳过）**。
+
 ## [0.10.3-beta] - 2026-12-22
 ### English
 - **Hardened `tools/validate_skill.py` (`CODE-07`)**:
