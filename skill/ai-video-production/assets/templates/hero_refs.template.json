@@ -15,7 +15,11 @@
         "packaging_box": "assets/refs/SKU_01/04_retail_box.jpg"
       },
       "min_short_edge_px": 1000,
-      "watermark_free": true,
+      "watermark_free": false,
+      "has_brand_text": true,
+      "brand_text_2x_verified": false,
+      "third_party_logo_clear_verified": false,
+      "in_stock_verified": false,
       "contact_sheet": "assets/refs/SKU_01/_contact_sheet_SKU_01.jpg",
       "visual_lock_anchors": "Matte slate anodized aluminum folding stand with two parallel hinge arms, single circular silver pivot rivet at center, subtle laser-etched 'BRAND' mark on lower front lip, dark grey silicone anti-slip pads on top cradle, matching matte white retail box with crisp black sans-serif front label.",
       "packaging_rule": "exact_retail_box_consistent_across_all_shots"

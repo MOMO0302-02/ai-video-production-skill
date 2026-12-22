@@ -418,7 +418,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
             "name: ai-video-production\n"
             "description: End-to-end e-commerce video production skill.\n"
             "metadata:\n"
-            "  version: 0.10.1-beta\n"
+            "  version: 0.10.2-beta\n"
             "  stage: beta\n"
             "---\n\n"
             "# Test\n"
@@ -432,7 +432,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
             "name: ai-video-production\n"
             "description: End-to-end e-commerce video skill. Do NOT use for static image suites.\n"
             "metadata:\n"
-            "  version: 0.10.1-beta\n"
+            "  version: 0.10.2-beta\n"
             "  stage: beta\n"
             "---\n\n"
             + "\n".join(f"Line {i}" for i in range(1, 80))
@@ -448,9 +448,9 @@ def run_suite_a(counters: dict[str, int]) -> None:
         tmp_repo = Path(tmp_repo_s)
         shutil.copytree(REPO_ROOT / "skill", tmp_repo / "skill")
         shutil.copytree(REPO_ROOT / "evals", tmp_repo / "evals")
-        rc1 = build_release.build_release(tmp_repo, "0.10.1-beta")
+        rc1 = build_release.build_release(tmp_repo, "0.10.2-beta")
         _check(p_cnt, rc1 == 0, "First deterministic tempdir build failed")
-        z1 = tmp_repo / "dist" / "ai-video-production-v0.10.1-beta.zip"
+        z1 = tmp_repo / "dist" / "ai-video-production-v0.10.2-beta.zip"
         h1 = build_release.sha256_file(z1)
         with zipfile.ZipFile(z1, "r") as zf:
             infos = zf.infolist()
@@ -459,7 +459,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
                 all(zi.compress_type == zipfile.ZIP_DEFLATED for zi in infos),
                 "All zip entries must use ZIP_DEFLATED compression",
             )
-        rc2 = build_release.build_release(tmp_repo, "0.10.1-beta")
+        rc2 = build_release.build_release(tmp_repo, "0.10.2-beta")
         _check(p_cnt, rc2 == 0, "Second deterministic tempdir build failed")
         h2 = build_release.sha256_file(z1)
         _check(p_cnt, h1 == h2, f"Non-deterministic ZIP build hashes: {h1} != {h2}")

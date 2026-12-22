@@ -3,6 +3,7 @@
 > **使用说明**：专供使用网页版工具（可灵、即梦、Runway、Midjourney、Suno、ElevenLabs、剪映等）的创作者。按 **Phase 1（静帧）→ 肉眼看图通过 → Phase 2（视频与音频）** 执行，按下方精确文件名保存即可接本地后期与 `postprod_kit.py probe`。
 
 - **视频编号**：`<video_id>` ｜ **画幅与时长**：`<9:16 / 1080×1920 / Xs>` ｜ **基准光源**：`<如 5600K 冷白吸顶光>`
+- **产前门禁与单模型锁**：已核真品参考图、同平台高热对标（`bench_norm.mp4` + `benchmark_template.json`）与预算审批（含网页积分消耗）；**本片锁定单一 AI 视频模型**：`<model_name>`（跨镜不混模，失败禁静默退化 Ken Burns）
 
 ---
 
@@ -31,21 +32,22 @@
 ## Phase 2：单镜视频与音频
 
 ### 1. `<V01_unfold_fl2v>`
-- **工具与开关**：`<可灵/海螺/Veo/Runway>` ｜ `首尾帧 (FL2V)` ｜ `4–5s` ｜ `720p+` ｜ **原生音频：关闭**
+- **工具与开关**：`<锁定支持 FL2V 的单一主力模型，如 Kling 4.0 Keyframe / MiniMax H3 / Seedance 2 Mini / Veo 3.1 Lite FL2V>` ｜ `首尾帧 (FL2V)` ｜ `<按型号合法档位，如 4s/5s>` ｜ `720p`（MiniMax H3 用 `768P`；无密字且型号支持可走 `480p/540p` + 终剪后单次超分 `1080P`；未批禁直出 `1080p+`）｜ **原生音频：关闭** ｜ **水印：关闭**
 - **首帧 / 尾帧**：`keyframes/K01_closed_hero.png` → `keyframes/K01_open_last.png`
 - **Prompt**：
   ```text
   <粘贴单镜微动作 + 物理锁句 Prompt>
   ```
-- **保存路径**：`production/<video_id>/clips/V01_unfold_fl2v.mp4`（单镜最多 3 抽，同位连翻 2 次换方案）
+- **保存路径**：`production/<video_id>/clips/V01_unfold_fl2v.mp4`（单镜最多 3 抽，同位连翻 2 次停抽改方案）
 
 ### 2. 配音、BGM 与 Foley（按需）
-- **配音**：保存 `production/<video_id>/audio/vo_main.mp3`
+- **配音**：原始导出保存 `production/<video_id>/audio/vo_main.mp3`，裁紧气口并转 48kHz WAV 为 `production/<video_id>/audio/vo_main_tight.wav`（与 `assembly_spec.json` 对齐，实核扣尾卡静默后语速）
 - **BGM（Suno 开 Instrumental / CC0）**：保存 `production/<video_id>/audio/bgm_lofi.mp3`
 - **实录/CC0 Foley**：保存 `assets/sfx/<name>.wav`
 
 ---
 
 ## Phase 3：回收核对
-- [ ] `keyframes/` 与 `clips/` 文件名对齐
-- [ ] `audio/`、`assets/web_recordings/` 与 `assets/benchmarks/<video_id>/`（如有）已就位
+- [ ] `keyframes/` 与 `clips/` 文件名对齐、逐镜核对第 0 帧与参考图一致（无错图/串图、无静态 Ken Burns 凑数）
+- [ ] 核实全片仅使用单一 AI 视频模型且生成档位合规；如启用 V2A 拟音或 `1080P` 超分，均在终剪锁帧后单次执行并做 `2×` 验字
+- [ ] `audio/`、`assets/web_recordings/` 与 `assets/benchmarks/<video_id>/` 已就位，成片跑通 `python -X utf8 scripts/postprod_kit.py probe deliverables/<video_id>/01_final.mp4 --spec production/<video_id>/assembly_spec.json`

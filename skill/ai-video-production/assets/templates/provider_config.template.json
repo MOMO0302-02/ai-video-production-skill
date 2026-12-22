@@ -4,6 +4,9 @@
   "active_profile": "auto_discover",
   "budget_guard": {
     "require_user_approval_before_paid_run": true,
+    "default_video_resolution_cap": "720p_or_h3_768P_or_480p_540p_postcut_1080P",
+    "require_explicit_approval_above_default_cap": true,
+    "single_model_lock": true,
     "default_cap_multiplier": 1.2,
     "max_generation_attempts_per_shot": 3,
     "stop_after_consecutive_same_spot_failures": 2
@@ -14,7 +17,7 @@
     "image.brand_commercial": ["comfyui:flux_local", "manual_webui"],
     "video.i2v_workhorse": ["manual_webui"],
     "video.fl2v_physics": ["manual_webui"],
-    "video.r2v_multiref": ["mcp_pool:omni_1_2", "manual_webui"],
+    "video.r2v_multiref": ["manual_webui"],
     "video.native_audio_cinema": ["manual_webui"],
     "video.sandbox_probe": ["custom_rest_example:default_model"],
     "audio.tts": ["manual_webui"],
@@ -40,7 +43,7 @@
         "upload_endpoint": "/v1/files/upload",
         "url_response_path": "data.file_url",
         "cache_ttl_hours": 20,
-        "isolate_path_template": "{project_id}/{video_id}"
+        "isolate_path_template": "{project_id}/{video_id}/{shot_id}_{media_sha256}"
       },
       "endpoints": {
         "models_list": "/v1/models",
@@ -51,7 +54,11 @@
         "prompt_field": "prompt",
         "first_frame_field": "first_frame_url",
         "last_frame_field": "last_frame_url",
-        "audio_flag_field": "generate_audio"
+        "resolution_or_quality_field": "resolution",
+        "aspect_or_ratio_field": "aspect_ratio",
+        "duration_field": "duration",
+        "audio_flag_field": "generate_audio",
+        "watermark_flag_field": "enable_watermark"
       },
       "error_classification_precedence": [
         "safety_policy",
@@ -98,7 +105,8 @@
     "provider": "custom_rest_example",
     "model": "default_model",
     "remote_task_id": null,
-    "status": "pending",
+    "status": "submitting",
+    "allowed_statuses": ["pending", "submitting", "submission_unknown", "queued", "running", "poll_paused", "succeeded", "failed", "canceled"],
     "attempts": 0,
     "error_class": null,
     "est_cost": 0.08,

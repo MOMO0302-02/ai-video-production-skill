@@ -6,11 +6,13 @@
 
 一个专注**电商与品牌短视频（含视频首帧 `K01..Kn`、封面与静音动态商详主图视频）**的独立 Skill 研发仓库。纯静态商品图套组（纯白底主图、静图商详、纯静图轮播、静态海报）不在本仓库范围内，应交给独立的静态商品图工作流。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
 
-> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.1-beta`），正式版再切 `v1.0.0`。
+> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.2-beta`），正式版再切 `v1.0.0`。
 
 ---
 
-## 核心特性（v0.10.1-beta）
+## 核心特性（v0.10.2-beta）
+
+- **双模型逐字审计、双档分辨率上限、单视频单模型锁与 Schema 先查防雷（v0.10.2-beta）**：经 `Gemini 4 Neon` × `codex/gpt-6.3-astra` 两轮对抗复审落盘 20 文件 / 47 条共识改写，清零悬空内部编号 `Rule 9`，统一所有回退严格限定在累计 3 抽上限内，在 `provider_config.template.json` 补齐 `poll_paused`，要求建单前查 `GET /api/v1/models/{model}/schema` 并仅在 Schema 支持时显式关闭水印，统一已知 `<10k` 播放全平台硬淘汰、`silent_pdp` 静音检测与“仅含 AI 视频镜头的成片核验单模型数”（纯实拍/录屏允许为 `0`），并完成 `postprod_kit.py` 两处外科修复（`SKILL.md` `67` 行 / `4,185` 字符，`153/153` 严格测试全过）。
 
 - **触发/排除边界硬化、动态主图视频消歧与 12 题路由盲测集（v0.10.1-beta）**：在 [SKILL.md](skill/ai-video-production/SKILL.md) `description` 与正文顶部显式声明排除纯静态商品图套组及公司私域后台/取码盒/内部仓库；在 [ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md)、[capability-routing.md](skill/ai-video-production/references/capability-routing.md) 与 [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) 统一将“商详主图”消歧为“静音动态主图视频（动态 MP4）”；新增通用脱敏必检 12 题 [evals/trigger_suite.json](evals/trigger_suite.json)（四类路由覆盖，反例误触率 `0%`），[validate_skill.py](tools/validate_skill.py) 对齐 `>80` 行 / `>4200` 字符告警与排除边界正则校验，[test_postprod.py](tools/test_postprod.py) `--strict` 扩充至 **153/153** 全过。
 
@@ -78,7 +80,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.1-beta
+python -B -X utf8 tools/build_release.py --version 0.10.2-beta
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

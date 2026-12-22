@@ -12,7 +12,7 @@
   <img alt="Version" src="https://img.shields.io/badge/version-v0.10.1--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta-yellow" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2012%20triggers-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-65%20lines-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-67%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
@@ -20,9 +20,11 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.1-beta`).
+> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.2-beta`).
 
-## Core Capabilities (v0.10.1-beta)
+## Core Capabilities (v0.10.2-beta)
+
+- **Dual-Model Word-by-Word Audit, Dual-Tier Cap, Single-Model Lock & Schema-First Billing Guards (v0.10.2-beta)**: Applied 47 consensus edits across 20 files through 2 adversarial review rounds (`Gemini 4 Neon` × `codex/gpt-6.3-astra`), closing all dangling internal refs (`Rule 9`), unifying the cumulative 3-attempt cap across fallback paths, adding `poll_paused` to `provider_config.template.json`, requiring per-model `GET /api/v1/models/{model}/schema` checks with conditional watermark disabling, tightening `<10k` view rejection (engagement fallback only when views are hidden), unifying `silent_pdp` audio checks & AI-shot-only single-model enforcement (`0` allowed for pure live-action/recordings), and applying 2 surgical `postprod_kit.py` fixes (`SKILL.md` `67` lines / `4,185` chars; `153/153` strict tests passing).
 
 - **Trigger/Exclusion Boundaries, Static-vs-Dynamic Disambiguation & 12-Case Routing Suite (v0.10.1-beta)**: Hardens [SKILL.md](skill/ai-video-production/SKILL.md) `description` and body callout to explicitly exclude standalone static product image suites and private ops portals/ad-code boxes/internal warehouses; disambiguates dynamic PDP videos (`静音动态主图视频` / dynamic MP4) across [ecom-verticals-and-conversion.md](skill/ai-video-production/references/ecom-verticals-and-conversion.md), [capability-routing.md](skill/ai-video-production/references/capability-routing.md), and [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md); adds required sanitized 12-case [evals/trigger_suite.json](evals/trigger_suite.json) (`positive`/`negative`/`cross_boundary`/`regression`, `0%` negative false-trigger rate), aligns [validate_skill.py](tools/validate_skill.py) lean warnings (`>80` lines / `>4200` chars) + exclusion-boundary regex check, and grows [test_postprod.py](tools/test_postprod.py) (`--strict`) to **153/153** passing assertions.
 
@@ -101,7 +103,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.1-beta
+python -B -X utf8 tools/build_release.py --version 0.10.2-beta
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 

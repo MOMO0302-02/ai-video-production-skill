@@ -4,6 +4,25 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.2-beta] - 2026-12-22
+### English
+- **Dual-Model Word-by-Word Audit (47 Consensus Edits Across 20 Files)**: Audited all 19 distributable files plus `evals/trigger_suite.json` via two independent models (`Gemini 4 Neon` × `codex/gpt-6.3-astra`) across 2 adversarial review rounds; eliminated dangling internal labels (`Rule 9`), aligned relative references (`75/75` reachable across the suite), and preserved `SKILL.md` within budget (`67` lines / `4,185` chars <= `80L / 4,200C`).
+- **Dual-Tier Resolution, Single-Model Lock & Schema-First Billing Guards** ([SKILL.md](skill/ai-video-production/SKILL.md) · [capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [api-adapters.md](skill/ai-video-production/references/api-adapters.md) · [provider_config.template.json](skill/ai-video-production/assets/templates/provider_config.template.json)):
+  - Locked default video generation to native `720p` (`768P` for MiniMax H3) or non-dense-text `480p/540p` + single post-cut `video/upscale` `1080P` (no unapproved native `1080p/1440p/2K/4K`), and locked single AI video model per video (pure live-action/screen-recording allows `0` AI models; approved exceptions strictly stay within the cumulative 3-attempt cap per shot).
+  - Updated gateway workflow to query `GET /api/v1/models` catalog first and then `GET /api/v1/models/{model}/schema` for field names, types, enums, defaults, and conditional watermark toggling (`enable_watermark=false` only when supported); added `poll_paused` to `allowed_statuses` in `provider_config.template.json`.
+- **Benchmark, `silent_pdp`, Compliance & `postprod_kit.py` Surgical Fixes** ([workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md) · [postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py)):
+  - Unified known `<10k` views rejection across all platforms (engagement fallback only when view counts are hidden) and unified `silent_pdp` delivery check (no audio track or verified platform-compliant silent track via `ffprobe`/silence check).
+  - Fixed `postprod_kit.py` `scaffold` stale path rewrite and explicit 3-line overflow `est_lines` handling; `validate_skill.py` `0 errors`, `test_postprod.py --strict` **153/153 passed**.
+
+### 简体中文
+- **双模型逐字对抗审计精修（20 文件 / 47 条共识改写）**：经 `Gemini 4 Neon` × `codex/gpt-6.3-astra` 两轮独立盲审、对抗互挑与 Diff 复审，全面清零悬空内部编号（`Rule 9`）与跨文档冲突，`SKILL.md` 保持在预算内（**67 行 / 4,185 字符** <= `80L / 4,200C`），相对链接全通。
+- **双档分辨率上限、单视频单模型锁与 Schema 先查防雷**（[SKILL.md](skill/ai-video-production/SKILL.md) · [capability-routing.md](skill/ai-video-production/references/capability-routing.md) · [api-adapters.md](skill/ai-video-production/references/api-adapters.md) · [provider_config.template.json](skill/ai-video-production/assets/templates/provider_config.template.json)）：
+  - 固化默认原生 `720p`（MiniMax H3 `768P`）或无密字 `480p/540p` + 终剪后单次 `video/upscale` `1080P`（未批禁直出 `1080p/1440p/2K/4K`）；固化含 AI 视频镜头的成片锁单一 AI 视频模型（纯实拍/纯真实录屏允许为 `0`），所有异常回退严格限定在累计 3 抽上限内。
+  - 明确先查 `GET /api/v1/models` 目录再查 `GET /api/v1/models/{model}/schema` 核对字段类型、枚举、默认值与水印开关（仅 Schema 支持时显式关闭，如 `enable_watermark=false`；不支持时省略）；在 `provider_config.template.json` 的 `allowed_statuses` 补齐 `poll_paused`。
+- **对标门禁、`silent_pdp` 与 `postprod_kit.py` 外科修复**（[workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) · [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) · [modes-and-schemas.md](skill/ai-video-production/references/modes-and-schemas.md) · [postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py)）：
+  - 统一已知播放量 `<10k` 全平台硬淘汰（仅在平台不公开播放量时才允许用等效互动门槛）；统一 `silent_pdp` 允许无音轨或经 `ffprobe`/静音检测符合目标平台静音要求。
+  - 定点修复 `postprod_kit.py` `scaffold` 旧路径与 3 行字幕溢出 `est_lines`；`validate_skill.py` `0 errors`，`test_postprod.py --strict` **`153/153` 全过**。
+
 ## [0.10.1-beta] - 2026-12-21
 ### English
 - **Trigger & Exclusion Boundaries** ([SKILL.md](skill/ai-video-production/SKILL.md)): Bumped to `0.10.1-beta`, tightened `description` and added a 1-line scope callout explicitly covering short-form selling videos, keyframes (`K01..Kn`), video covers, and silent dynamic PDP MP4 videos while excluding standalone static e-commerce product image suites and private ops portals/ad-code boxes/internal warehouses.

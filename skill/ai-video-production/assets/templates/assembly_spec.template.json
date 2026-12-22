@@ -34,6 +34,8 @@
     {
       "seg_id": "SEG_01",
       "source_type": "ai_clip",
+      "storyboard_video_id": "V01_unfold_fl2v",
+      "source_duration_s": 4.0,
       "path": "production/V01_product_demo_9x16/clips/V01_unfold_fl2v.mp4",
       "in_s": 0.1,
       "dur_s": 2.5,
@@ -71,6 +73,12 @@
     {
       "id": "CTA_END",
       "enabled": false,
+      "promo_requires_card": false,
+      "backdrop_scrim": {
+        "enabled": true,
+        "opacity": 0.65,
+        "verify_no_underlying_text_or_product_occlusion": false
+      },
       "t0": 3.8,
       "t1": 5.5,
       "style": "dual_layer_cta_card",

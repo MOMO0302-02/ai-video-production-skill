@@ -656,7 +656,8 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                             )
                             if est_fsize > 0:
                                 txt_val = str(ov.get("text") or "")
-                                est_lines = 2 if ov.get("style") == "dual_layer_cta_card" else min(2, max(1, txt_val.count("\n") + 1))
+                                explicit_lines = txt_val.count("\n") + 1
+                                est_lines = 2 if ov.get("style") == "dual_layer_cta_card" else max(1, explicit_lines)
                                 est_bottom = float(yp) + est_fsize * 1.2 * est_lines
                                 if est_bottom > y_max_916 + 1e-6:
                                     errors.append(
@@ -1898,11 +1899,26 @@ def cmd_scaffold(args: argparse.Namespace) -> int:
             continue
         obj = load_json_strict(src_fp.read_text(encoding="utf-8"))
         if isinstance(obj, dict):
+            old_vid = obj.get("video_id") if isinstance(obj.get("video_id"), str) else ""
             if "video_id" in obj:
                 obj["video_id"] = vid
-            if key_map == "assembly_spec.json" and isinstance(obj.get("output"), dict):
-                obj["output"]["final_mp4"] = f"deliverables/{vid}/01_final.mp4"
-                obj["output"]["qa_contact_sheet"] = f"deliverables/{vid}/02_qa_contact_sheet.jpg"
+            if key_map == "storyboard.json" and old_vid and old_vid != vid:
+                bt = obj.get("benchmark_template")
+                if isinstance(bt, dict) and isinstance(bt.get("normalized_video_path"), str):
+                    bt["normalized_video_path"] = bt["normalized_video_path"].replace(f"/{old_vid}/", f"/{vid}/")
+            if key_map == "assembly_spec.json":
+                if isinstance(obj.get("output"), dict):
+                    obj["output"]["final_mp4"] = f"deliverables/{vid}/01_final.mp4"
+                    obj["output"]["qa_contact_sheet"] = f"deliverables/{vid}/02_qa_contact_sheet.jpg"
+                if old_vid and old_vid != vid:
+                    for seg in obj.get("segments") or []:
+                        if isinstance(seg, dict) and isinstance(seg.get("path"), str):
+                            seg["path"] = seg["path"].replace(f"/{old_vid}/", f"/{vid}/")
+                    am = obj.get("audio_mix")
+                    if isinstance(am, dict):
+                        for ak in ("vo_path", "bgm_path"):
+                            if isinstance(am.get(ak), str):
+                                am[ak] = am[ak].replace(f"/{old_vid}/", f"/{vid}/")
         dst_fp = out_dir / key_map
         if dst_fp.exists() and not args.force:
             continue
@@ -1935,7 +1951,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_probe = sub.add_parser("probe", help="Run Layer 1 video/audio QA probes on a media file.")
     p_probe.add_argument("media", help="Path to MP4/MOV/MKV media file.")
     p_probe.add_argument("--spec", default=None, help="Optional assembly_spec.json to load audio_mode, static_exempt_ranges, and output parity.")
-    p_probe.add_argument("--exempt", action="append", default=[], help="Exempt static interval t0:t1 in seconds (repeatable).")
+    p_probe.add_argument("--exempt", action="append", default=[], help="Exempt single trailing static end-card interval t0:t1 in seconds (<=3.0s; multiple ranges rejected).")
     p_probe.add_argument("--silent-pdp", action="store_true", help="Skip audio loudness checks for silent PDP clips.")
     p_probe.add_argument("--screen-recording", action="store_true", help="Use stricter 1%% duplicate-frame threshold for real UI recordings.")
     p_probe.add_argument("--black-profile", choices=sorted(VALID_BLACK_PROFILES), default="normal", help="Black frame luminance threshold profile.")
