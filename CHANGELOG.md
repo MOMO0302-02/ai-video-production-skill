@@ -4,6 +4,15 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.5-beta] - 2026-12-23
+### English
+- **Delegated BGM Workflow to `ai-bgm-production` (Zero-Duplication Pointers)**: Replaced duplicated BGM sourcing, licensing, anti-repeat cooldown, chorus hook cut, ducking, and `mono_fold_loss_db` QA rules in [SKILL.md](skill/ai-video-production/SKILL.md), [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) §四.2, and [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) §四 with concise pointers to sibling skill `ai-bgm-production` while keeping video-only VO sync, Foley, Room Tone, and post-cut V2A/upscale intact.
+- **Verification**: `tools/validate_skill.py` `0 errors`, `tools/test_postprod.py --strict` **229/229 passed (0 failed, 0 skipped)**; zero `>=80`-char duplicate overlap with `ai-bgm-production`.
+
+### 简体中文
+- **配乐规范解耦移交 `ai-bgm-production`（零重复引用）**：将 [SKILL.md](skill/ai-video-production/SKILL.md)、[qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) §四.2 与 [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) §四 中的通用选曲、授权分流、冷却防重、副歌切点、闪避及 `mono_fold_loss_db` 音频质检细则精简收口为指向姊妹技能 `ai-bgm-production` 的精确引用，同时完整保留视频独有的口播同步、Foley、Room Tone 与终剪后单次 V2A/超分规范。
+- **验证结果**：`tools/validate_skill.py` **`0 errors`**，`tools/test_postprod.py --strict` **`229/229` 全过（0 失败 / 0 跳过）**；与 `ai-bgm-production` 零 `>=80` 字重复段落。
+
 ## [0.10.4-beta] - 2026-12-22
 ### English
 - **Positive-Only Storyboard Prompt Phrasing**: Replaced negative phrasing (`zero cuts, zero dissolves, zero transitions`, `ZERO extra upper hinge...`) in [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json) with purely positive continuity and rigid-geometry wording to align with `model-field-guide.md` and `AGENTS.md`.

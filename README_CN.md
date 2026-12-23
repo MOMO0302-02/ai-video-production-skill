@@ -6,11 +6,11 @@
 
 一个专注**电商与品牌短视频（含视频首帧 `K01..Kn`、封面与静音动态商详主图视频）**的独立 Skill 研发仓库。纯静态商品图套组（纯白底主图、静图商详、纯静图轮播、静态海报）不在本仓库范围内，应交给独立的静态商品图工作流。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
 
-> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.4-beta`），正式版再切 `v1.0.0`。
+> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.5-beta`），正式版再切 `v1.0.0`。
 
 ---
 
-## 核心特性（v0.10.4-beta）
+## 核心特性（v0.10.5-beta）
 
 - **校验器与 `postprod_kit.py` 质检引擎硬拦截升级（v0.10.3-beta）**：`validate_skill.py` 纳入顶层 `evals/*.json` 脱敏扫描、强制 `>=2` 正例触发路由并强化 `--mode project` 全套契约（市场/爆款/披露/语速/成本/单模型/高清/`ai_clip` 裁切边界）；`postprod_kit.py` 新增 `silent_pdp` 非静音硬拦、`audio_coverage_sync`、精确帧数、分段录屏重复比 `<=1%`、`390×844` 告警、无豁免 `still_card`、`source_type` 枚举与 CTA `backdrop_scrim` 校验（**`229/229`** 严格测试全过）。
 
@@ -82,7 +82,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.4-beta
+python -B -X utf8 tools/build_release.py --version 0.10.5-beta
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

@@ -59,18 +59,10 @@
 
 ## 四、BGM 文化情绪适配、批次防撞曲与季节隔离
 
-1. **按国家与品类匹配曲风（禁止文化错位）**：
-   - **FR 法国**：法式木吉他、极简钢琴、轻爵士或柔和 Lo-Fi（**严禁吵闹重低音 EDM**）。
-   - **BR / MX / ES**：拉丁打击乐、轻快木吉他、地中海/热带律动。
-   - **AU / PH**：阳光海滩吉他、尤克里里、清爽热带 Pop。
-   - **US / UK / CA（3C / 工具 / 快切）**：干净鼓点 Funk、利落节奏电子流行（匹配卡点剪辑）。
-   - **JP / KR**：洁净极简 Lo-Fi 或清透钢琴。
-   - **MENA 中东**：温润乌德琴（oud）或现代极简环境打击乐。
-   - **ASMR / 美妆 / 解压触感**：柔底 Lo-Fi + **前置真实 CC0 物理拟音（挤压/按压/开盖咔哒声）**。
-   - **喜剧 / 强反差梗**：俏皮轻快节拍 + 刻意保留 **喜剧静音留白 / 卡点停顿**。
-   - **错位黑名单**：严禁出现明显文化违和配乐（如给西班牙车载实拍配宝莱坞舞曲）。
-2. **季节性曲库隔离（Seasonal Quarantine）**：非节日档或已过截单日的视频，**严禁混入圣诞铃铛/节日 jingle**（`seasonal_safe=true` 必检）。
-3. **批次零撞曲与错峰切入**：中央去重台账（`batch_allocation_id`）、非零错峰切入偏移（`intro_skip_s` / `bgm_start_s`）及清单原子同步执行细则见 [qa-and-postprod.md](./qa-and-postprod.md) §四。
+> 已拆分至通用技能 **`ai-bgm-production`** 统一维护，本手册不重复拷贝细则：
+> - **目标国曲风匹配、文化禁忌、喜剧静音留白与情绪映射**：见 `ai-bgm-production` `references/genre-mood-and-localization.md`。
+> - **季节/节日曲库隔离（`seasonal_safe=true`）与中央冷却台账（同号永久不重、跨号冷却、非零切入偏移）**：见 `ai-bgm-production` `references/anti-repeat-and-cooldown.md`。
+> - **热曲授权分层（自然流直混 vs 付费广告硬拦）**：见 `ai-bgm-production` `references/trending-sourcing-and-licensing.md`；视频侧 V2A/Room Tone 与清单同步仍按 [qa-and-postprod.md](./qa-and-postprod.md) §四执行。
 
 ---
 
