@@ -9,10 +9,10 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.1--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.6--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta-yellow" />
-  <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2012%20triggers-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-67%20lines-informational" />
+  <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2014%20triggers-brightgreen" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-48%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
@@ -20,9 +20,13 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
 
-> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.5-beta`).
+> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.6-beta`).
 
-## Core Capabilities (v0.10.5-beta)
+## Core Capabilities (v0.10.6-beta)
+
+- **Seedance 2.6 Flash, Blind-Slimmed Docs (`-45.0%`), Voiceover/Source/Replica Gates & Clean Scripts (v0.10.6-beta)**: Documented `ByteDance Seedance 2.6 Flash` (`4–30s`, `720p`/`1080p`, 10-bit HEVC note on `1080p`, `omni_reference_task_type` boundary); trimmed core Markdown from `99,152 B` to `54,486 B` (`SKILL.md` `48L / 3,478C`) validated via 18-trial cross-model blind benchmark with zero regression; prioritized realistic neural TTS (e.g. ElevenLabs V4/V4 Turbo/V3 Dialogue, actual-char billing) while forbidding free robotic TTS on commercial voiceover; required real in-stock physical products with verifiable source links; restored full pre-prod social-media high-heat viral benchmark workflow and added a 6-point 1:1 replica pre-prod/geometry/frame-by-frame audit gate; cleaned all `7` non-exempt inline comments in `scripts/postprod_kit.py` (`docs/ADR_SCRIPTS.md`, **229/229** strict tests passing).
+
+- **BGM Workflow Delegated to `ai-bgm-production` (v0.10.5-beta)**: Replaced duplicated BGM sourcing, licensing, cooldown, hook cut, ducking, and `mono_fold_loss_db` QA rules with concise pointers to sibling skill `ai-bgm-production`, keeping video-only VO sync, Foley, Room Tone, and post-cut V2A/upscale intact.
 
 - **Hardened Validator & `postprod_kit.py` QA Engine (v0.10.3-beta)**: Extended `validate_skill.py` leak scanning to top-level `evals/*.json`, enforced `>=2` positive trigger routes, tightened `--mode project` gates (market/benchmark/disclosure/WPM/est_cost/single-model/native-HD/`ai_clip` trim bounds); upgraded `postprod_kit.py` with `silent_pdp` non-silent audio hard-fail, `audio_coverage_sync`, exact planned `frame_count`, per-segment `web_recording` dup `<=1%`, `390x844` warning, unconditional `still_card` rules, `source_type` enum, and CTA `backdrop_scrim` checks (**229/229** strict tests passing).
 
@@ -54,7 +58,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
   - `6` mechanical FL2V dual-frame physics locks, `5–8cm` hand-off alignment, `3`-roll / `2`-consecutive-fail stop-loss, Layer 1 deterministic technical probe, and Layer 2 spoiler-free blind QA.
 - **Three-Layer Declarative Contracts**: `hero_refs.json` (real asset lock) → `storyboard.json` (DAG generation + compliance/budget gates) → `assembly_spec.json` (zero-cost infinite local re-edits).
-- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `65` lines (`3,777` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
+- **Context-Efficient Modular Loading**: [SKILL.md](skill/ai-video-production/SKILL.md) is streamlined to `48` lines (`3,478` chars); agents mount only `1–3` of `10` reference manuals per task to prevent cross-model syntax bleed.
 
 ---
 
@@ -105,7 +109,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.5-beta
+python -B -X utf8 tools/build_release.py --version 0.10.6-beta
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 

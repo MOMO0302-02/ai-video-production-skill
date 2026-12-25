@@ -6,11 +6,15 @@
 
 一个专注**电商与品牌短视频（含视频首帧 `K01..Kn`、封面与静音动态商详主图视频）**的独立 Skill 研发仓库。纯静态商品图套组（纯白底主图、静图商详、纯静图轮播、静态海报）不在本仓库范围内，应交给独立的静态商品图工作流。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
 
-> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.5-beta`），正式版再切 `v1.0.0`。
+> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.6-beta`），正式版再切 `v1.0.0`。
 
 ---
 
-## 核心特性（v0.10.5-beta）
+## 核心特性（v0.10.6-beta）
+
+- **Seedance 2.6 Flash、盲测瘦身 45.0%、口播/真品/1:1 复刻门禁与脚本清注释（v0.10.6-beta）**：补齐 `ByteDance Seedance 2.6 Flash`（`4–30s`、仅 `720p`/`1080p`、10-bit HEVC、`omni_reference_task_type` 边界）；核心 Markdown 经 18 次隔离盲测与跨模型盲评验证从 `99,152 B` 瘦身至 `54,486 B`（`SKILL.md` `48` 行 / `3,478` 字符）且零质量退化；商业口播禁免费机械 TTS 并优先拟真神经语音（如 ElevenLabs V4/V4 Turbo/V3 Dialogue 按实际字数计费）；明确商品须真实在售且具可核实原始电商链接；完整强化产前社媒高热对标并新增「1:1 对标复刻逐帧骨架与零穿帮 6 条硬门禁」；清理 `scripts/postprod_kit.py` 全部 `7` 条非豁免注释（迁至 `docs/ADR_SCRIPTS.md`，**`229/229`** 严格测试全过）。
+
+- **配乐规范解耦移交 `ai-bgm-production`（v0.10.5-beta）**：通用选曲、授权分流、冷却防重、副歌切点、闪避及 `mono_fold_loss_db` 质检细则收口为指向姊妹技能 `ai-bgm-production` 的精确引用，保留视频独有的口播同步、Foley、Room Tone 与终剪后单次 V2A/超分规范。
 
 - **校验器与 `postprod_kit.py` 质检引擎硬拦截升级（v0.10.3-beta）**：`validate_skill.py` 纳入顶层 `evals/*.json` 脱敏扫描、强制 `>=2` 正例触发路由并强化 `--mode project` 全套契约（市场/爆款/披露/语速/成本/单模型/高清/`ai_clip` 裁切边界）；`postprod_kit.py` 新增 `silent_pdp` 非静音硬拦、`audio_coverage_sync`、精确帧数、分段录屏重复比 `<=1%`、`390×844` 告警、无豁免 `still_card`、`source_type` 枚举与 CTA `backdrop_scrim` 校验（**`229/229`** 严格测试全过）。
 
@@ -55,13 +59,13 @@ ai-video-production-skill/
 ├── AGENTS.md                          # 新开对话接棒总规与维护红线
 ├── CHANGELOG.md                       # 版本演进日志
 ├── skill/ai-video-production/         # ← 唯一纯净可分发真源
-│   ├── SKILL.md                       # 精简总控入口（65 行，按需加载导航）
+│   ├── SKILL.md                       # 精简总控入口（48 行，按需加载导航）
 │   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
 │   ├── assets/                        # 7 份标准 JSON / Markdown 模板
 │   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe/scaffold 后期确定性 CLI
 ├── evals/                             # 回归测试集与历次对照评估基准
 │   ├── evals.json                     # 8 场景 70 项加严回归断言
-│   ├── trigger_suite.json             # 12 题触发与排除边界盲测集
+│   ├── trigger_suite.json             # 14 题触发与排除边界盲测集
 │   └── runs/                          # iteration-1 ~ 6 基准与审阅页
 ├── tools/
 │   ├── validate_skill.py              # 零第三方依赖全自动校验器
@@ -82,7 +86,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.5-beta
+python -B -X utf8 tools/build_release.py --version 0.10.6-beta
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；
