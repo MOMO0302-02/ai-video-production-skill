@@ -595,7 +595,6 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                     continue
                 valid_exempt_tuples.append((et0, et1))
 
-                # Static card / exempt start MUST NOT use a blend transition onto the static range.
                 for sr in seg_records:
                     if sr["idx"] == 0:
                         continue
@@ -1030,7 +1029,6 @@ class _FrameDiffAccumulator:
             if is_dup:
                 self.raw_dup_count += 1
             if is_freeze:
-                # Include display interval of starting frozen frame so 36 identical 24fps frames = 1.5000s.
                 self.raw_freeze_cur = (self.prev_dt + dt) if self.raw_freeze_cur == 0.0 else (self.raw_freeze_cur + dt)
                 self.raw_freeze_max = max(self.raw_freeze_max, self.raw_freeze_cur)
             else:
@@ -1284,7 +1282,6 @@ def _probe_with_pyav(
                     if af_tb > 0:
                         audio_first_pts_s = float(aframe.pts) * af_tb
 
-                # Measure sample_peak on native channel layout BEFORE stereo downmix!
                 if aframe.format.name in ("flt", "fltp", "dbl", "dblp", "s16", "s16p", "s32", "s32p"):
                     if np_mod is not None:
                         arr_nat = aframe.to_ndarray()
@@ -1314,14 +1311,12 @@ def _probe_with_pyav(
                 for rframe in resampler.resample(aframe):
                     _push_ebur(rframe, update_i=True)
 
-            # Flush resampler tail before locking integrated_lufs.
             try:
                 for rframe in resampler.resample(None):
                     _push_ebur(rframe, update_i=True)
             except Exception:
                 pass
 
-            # Flush true-peak oversampled FIR tail with 100ms digital silence without altering integrated_lufs.
             if graph is not None and abuf is not None and asink is not None and filter_error is None:
                 try:
                     pad_samples = 4800
@@ -1442,7 +1437,6 @@ def _probe_with_ffmpeg_cli(
     fps = _parse_fps_candidates(vs.get("avg_frame_rate"), vs.get("r_frame_rate")) or 0.0
     duration_meta = _safe_float(meta.get("format", {}).get("duration") or vs.get("duration")) or 0.0
 
-    # Extract per-frame PTS in decoded display order so non-monotonic or missing PTS are caught faithfully.
     frame_pts: list[float] = []
     try:
         pts_res = subprocess.run(
@@ -1613,7 +1607,6 @@ def _probe_with_ffmpeg_cli(
         true_peak_dbtp = _safe_float(m_tp.group(1)) if m_tp else None
         tp_is_neginf = bool(m_tp and m_tp.group(1) == "-inf")
 
-        # Exact native-channel sample_peak via streamed f32le PCM (avoids coarse 0.1 dB volumedetect rounding).
         sample_peak = 0.0
         total_f32_samples = 0
         pcm_proc = subprocess.Popen(

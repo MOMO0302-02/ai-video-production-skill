@@ -4,6 +4,27 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.6-beta] - 2026-12-24
+### English
+- **Added ByteDance Seedance 2.6 Flash**: Documented `4–30s`, `720p`/`1080p` only (no `480p`/`4K`; 10-bit HEVC note on tested `1080p` output), non-forced FL2V `aspect_ratio`, and `omni_reference_task_type` multimodal restriction in [model-field-guide.md](skill/ai-video-production/references/model-field-guide.md) and [capability-routing.md](skill/ai-video-production/references/capability-routing.md) (`last_verified: 2026-12-23`).
+- **Empirical Blind-Benchmarked Slimming (`-45.0%` core Markdown)**: Trimmed Class 1/2 code-restating prose across `SKILL.md` and `references/` (down from `99,152 B` to `54,486 B`, `SKILL.md` `48L / 3,478C`) validated via 18-trial cross-model blind benchmark with zero quality regression.
+- **Voiceover, Source Authenticity, Viral Benchmarking & 1:1 Replica Gates**:
+  - Prioritized flagship realistic neural TTS (e.g. ElevenLabs V4 / V4 Turbo / V3 Dialogue with actual-character billing and no 1,000-char minimum) while forbidding free robotic TTS on commercial/selling voiceover.
+  - Required real in-stock physical products with verifiable original e-commerce source links (banning AI-fabricated products).
+  - Restored full pre-prod social-media high-heat viral benchmark workflow (`>=10k` floor, `>=50k`/1k likes target, same-platform first, login-wall pause, comment pain-point extraction) and added a provider-agnostic 6-point 1:1 replica pre-prod/geometry/frame-by-frame audit gate.
+- **Comment Pruning**: Removed `7` non-exempt inline comments from `scripts/postprod_kit.py` (`7 -> 0`, `-7` lines, AST-identical) and extracted design decisions to [docs/ADR_SCRIPTS.md](docs/ADR_SCRIPTS.md).
+- **Verification**: `tools/validate_skill.py` `0 errors`, `tools/test_postprod.py --strict` **229/229 passed (0 failed, 0 skipped)**.
+
+### 简体中文
+- **新增 ByteDance Seedance 2.6 Flash**：在 [model-field-guide.md](skill/ai-video-production/references/model-field-guide.md) 与 [capability-routing.md](skill/ai-video-production/references/capability-routing.md) 补齐 `4–30s`、仅 `720p`/`1080p`（无 `480p`/`4K`，`1080p` 实测 10-bit HEVC）、FL2V 不强锁 `adaptive` 与 `omni_reference_task_type` 适用边界（`last_verified: 2026-12-23`）。
+- **盲测实证瘦身（核心 Markdown `-45.0%`）**：移除 `SKILL.md` 与 `references/` 中复述代码/可机检的赘述（`99,152 B → 54,486 B`，`SKILL.md` `48L / 3,478C`），经 18 次隔离盲测与跨模型盲评验证无质量退化。
+- **口播、真品源链、社媒高热对标与 1:1 复刻门禁加固**：
+  - 商业/带货口播禁免费机械 TTS，优先拟真神经语音（如 ElevenLabs V4 / V4 Turbo / V3 Dialogue，按实际字符计费无 1,000 字起算门槛）。
+  - 明确商品必须为真实在售实物且具可核实的原始电商链接，严禁虚构不存在的商品。
+  - 完整保留并强化产前社媒高热爆款对标流程（`>=10k` 底线、`>=50k`/1k 赞目标、同平台优先、登录墙暂停、痛点提取），并新增供应商无关的「1:1 对标复刻逐帧骨架与零穿帮 6 条硬门禁」。
+- **脚本注释清理**：清理 `scripts/postprod_kit.py` 中 `7` 条非豁免注释（`7 → 0`，`-7` 行，AST 完全一致），关键决策迁至 [docs/ADR_SCRIPTS.md](docs/ADR_SCRIPTS.md)。
+- **验证结果**：`tools/validate_skill.py` **`0 errors`**，`tools/test_postprod.py --strict` **`229/229` 全过（0 失败 / 0 跳过）**。
+
 ## [0.10.5-beta] - 2026-12-23
 ### English
 - **Delegated BGM Workflow to `ai-bgm-production` (Zero-Duplication Pointers)**: Replaced duplicated BGM sourcing, licensing, anti-repeat cooldown, chorus hook cut, ducking, and `mono_fold_loss_db` QA rules in [SKILL.md](skill/ai-video-production/SKILL.md), [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) §四.2, and [localization-cn-and-global.md](skill/ai-video-production/references/localization-cn-and-global.md) §四 with concise pointers to sibling skill `ai-bgm-production` while keeping video-only VO sync, Foley, Room Tone, and post-cut V2A/upscale intact.
