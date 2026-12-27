@@ -6,11 +6,13 @@
 
 一个专注**电商与品牌短视频（含视频首帧 `K01..Kn`、封面与静音动态商详主图视频）**的独立 Skill 研发仓库。纯静态商品图套组（纯白底主图、静图商详、纯静图轮播、静态海报）不在本仓库范围内，应交给独立的静态商品图工作流。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
 
-> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.6-beta`），正式版再切 `v1.0.0`。
+> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.7-beta`），正式版再切 `v1.0.0`。
 
 ---
 
-## 核心特性（v0.10.6-beta）
+## 核心特性（v0.10.7-beta）
+
+- **画幅垫边探针、音画复审加固与 40 能力脱敏校验器（v0.10.7-beta）**：在 `scripts/postprod_kit.py` 新增 `probe_framing_padding()`（v1.0.0，覆盖对称/偏心/单侧黑边与硬边/羽化模糊垫边、`42%` 扫描、四态裁决、白字遮罩与单侧浅标题条防误杀、`rotation`/`SAR` 归一化、10-bit YUV、真实时间连续性与截断流 `INCOMPLETE`）；收紧 `post_aac <= -2.0 dBTP`、升级流式双三次左右同屏 `review-sheet`、补齐逐 SKU `sourcing_verification`、40 项公开能力白名单与 16 题语义锚点及全仓打码脱敏扫描（**`767/767`** 严格测试全过）。
 
 - **Seedance 2.6 Flash、盲测瘦身 45.0%、口播/真品/1:1 复刻门禁与脚本清注释（v0.10.6-beta）**：补齐 `ByteDance Seedance 2.6 Flash`（`4–30s`、仅 `720p`/`1080p`、10-bit HEVC、`omni_reference_task_type` 边界）；核心 Markdown 经 18 次隔离盲测与跨模型盲评验证从 `99,152 B` 瘦身至 `54,486 B`（`SKILL.md` `48` 行 / `3,478` 字符）且零质量退化；商业口播禁免费机械 TTS 并优先拟真神经语音（如 ElevenLabs V4/V4 Turbo/V3 Dialogue 按实际字数计费）；明确商品须真实在售且具可核实原始电商链接；完整强化产前社媒高热对标并新增「1:1 对标复刻逐帧骨架与零穿帮 6 条硬门禁」；清理 `scripts/postprod_kit.py` 全部 `7` 条非豁免注释（迁至 `docs/ADR_SCRIPTS.md`，**`229/229`** 严格测试全过）。
 
@@ -45,7 +47,7 @@
   - 6 大高难垂直品类专项（服饰 VTON 版型面料防美化、食品食欲感暖光例外、美妆试色与四端联动审核红线、家居大件尺度防微缩、**手办/潮玩/盲盒** 与 **POD 按需定制三类结构/预览明示/侵权防线**）；
   - 客单价分层脚本、商详 1:1 & 3:4 **静音动态主图视频**规范、投后核心指标（3s 留存 / 完播 / CTR / CVR）反推 0 成本改片矩阵；
   - **全球所有主流市场本地化规范**：中国大陆（抖音/千川、小红书、淘宝/天猫、视频号、《广告法》）、欧美澳新（TikTok/Meta/Amazon、FTC/`#ad`）、东南亚（TikTok Shop SEA/Shopee/Lazada 六国字形、Halal 红线、多国插头与 COD 留白）、日韩（《景品表示法》/《药机法》）、中东（阿语 RTL 连字与文化红线）及拉美（pt-BR/拉美西语）；
-  - **12 大图像/视频模型家族避坑**（含 NB3 同价汰旧、FLUX 3 Klein、Kling 4.0 Flash 无尾帧红线、Runway Gen-4/4.5、HappyWan 2s 短镜/`edit`、PixVerse v6 / Vidu Q4 / Wan 3.0）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / Remotion），未实测项严守 `[待3镜沙盒自测]` 标注。
+  - **12 大图像/视频模型家族避坑**（含 NB3 同价汰旧、FLUX 3 Klein、Kling 4.0 Flash 无尾帧红线、Runway Gen-4/4.5、HappyWan 2s 短镜/`edit`、PixVerse v6 / Vidu Q4 / Wan 3.0）与本地开源栈（ComfyUI / Wan 2.2 / LTX-2 `8n+1` / Faster-Whisper / 零授权风险 HTML/CSS + 无头 Chromium + PyAV，兼容存量 Remotion 但 >3 人商用团队须留意其商业许可），未实测项严守 `[待3镜沙盒自测]` 标注。
 - **三层声明式数据契约**：`hero_refs.json`（真实资产锁定）→ `storyboard.json`（DAG 生成与合规/预算门禁）→ `assembly_spec.json`（0 成本本地无限次返修）。
 
 ---
@@ -59,13 +61,13 @@ ai-video-production-skill/
 ├── AGENTS.md                          # 新开对话接棒总规与维护红线
 ├── CHANGELOG.md                       # 版本演进日志
 ├── skill/ai-video-production/         # ← 唯一纯净可分发真源
-│   ├── SKILL.md                       # 精简总控入口（48 行，按需加载导航）
+│   ├── SKILL.md                       # 精简总控入口（67 行，按需加载导航）
 │   ├── references/                    # 10 份按需参考手册（单次仅挂 1–3 份防串味）
 │   ├── assets/                        # 7 份标准 JSON / Markdown 模板
-│   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe/scaffold 后期确定性 CLI
+│   └── scripts/postprod_kit.py        # 0 必装依赖 env/plan/probe/review-sheet/scaffold + 画幅垫边探针 CLI
 ├── evals/                             # 回归测试集与历次对照评估基准
 │   ├── evals.json                     # 8 场景 70 项加严回归断言
-│   ├── trigger_suite.json             # 14 题触发与排除边界盲测集
+│   ├── trigger_suite.json             # 16 题触发与排除边界盲测集
 │   └── runs/                          # iteration-1 ~ 6 基准与审阅页
 ├── tools/
 │   ├── validate_skill.py              # 零第三方依赖全自动校验器
@@ -86,7 +88,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.6-beta
+python -B -X utf8 tools/build_release.py --version 0.10.7-beta
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

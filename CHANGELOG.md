@@ -4,6 +4,19 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.7-beta] - 2026-12-28
+### English
+- **Framing & Padding Probe (`probe_framing_padding()`, v1.0.0)**: Added deterministic letterbox, pillarbox, hard-seam blur-pad, and eccentric/single-sided feathered blur-pad detection in [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) (`42%` scan depth, `PASS`/`WARN`/`HARD_FAIL`/`INCOMPLETE` verdicts, white-text overlay masking with shallow single-sided title-bar protection, `rotation`/`SAR` display normalization, 10-bit YUV decoding, true temporal continuity, and truncated-media fail-closed `INCOMPLETE`), integrated into `postprod_kit.py probe` (`framing_padding`).
+- **Postprod, Audio & Sourcing Gate Hardening**: Tightened `post_aac` true-peak limit to `<= -2.0 dBTP` (alongside `final_mix <= -3.5 dBTP`) with non-finite audio sample rejection; upgraded `review-sheet` to streaming bicubic chroma decoding, side-by-side benchmark vs final contact cards, monotonic timestamps, and `-200ms` + true final frame coverage; added per-SKU 3-branch `sourcing_verification` in templates & validation; updated [release.yml](.github/workflows/release.yml) CI with Pillow support.
+- **40-Capability Whitelist, Semantic Trigger Anchors & Masked Full-Repo Validator**: Expanded [evals/trigger_suite.json](evals/trigger_suite.json) to 16 cases with semantic coverage across all 15 video capabilities and sanitized public anchors; hardened [tools/validate_skill.py](tools/validate_skill.py) with the shared 40-capability public whitelist, decimal-safe prompt hashing, sibling-dir isolation, full-repo leak scanning, and masked diagnostics (zero raw secret/leak echo).
+- **Verification**: `tools/validate_skill.py --check-overlap` `0 errors / 0 warnings`, `tools/test_postprod.py --strict` **767/767 passed (0 failed, 0 skipped)**, byte-identical double-build determinism verified.
+
+### 简体中文
+- **画幅黑边与羽化模糊垫边探针（`probe_framing_padding()`，v1.0.0）**：在 [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 新增对称/偏心/单侧黑边与硬边/羽化模糊垫边探测（`42%` 扫描深度、`PASS`/`WARN`/`HARD_FAIL`/`INCOMPLETE` 四态裁决、白字遮罩与单侧浅标题条防误杀、`rotation`/`SAR` 归一化、10-bit YUV 解码、真实时间连续性与截断媒体 `INCOMPLETE` 阻断），并接入 `probe` 输出 `framing_padding`。
+- **后期、音频与逐 SKU 货源门禁加固**：收紧 `post_aac` 真峰值上限至 `<= -2.0 dBTP`（`final_mix <= -3.5 dBTP`）并拦截非有限音频样本；升级 `review-sheet` 流式双三次色度解码、左对标右终片核对卡、单调时间戳与尾帧 `-200ms` + 实际末帧覆盖；模板与校验补齐逐 `item_id` 三分支 `sourcing_verification`；CI [release.yml](.github/workflows/release.yml) 补装 Pillow 依赖。
+- **40 项公开能力白名单、语义锚点与全仓打码校验器**：[evals/trigger_suite.json](evals/trigger_suite.json) 扩至 16 题并实现 15 项视频能力真实语义覆盖；[tools/validate_skill.py](tools/validate_skill.py) 启用 40 项公开能力白名单、小数点安全哈希、同名兄弟目录隔离、全仓脱敏扫描与零原文回显打码报错。
+- **验证结果**：`tools/validate_skill.py --check-overlap` **`0 errors / 0 warnings`**，`tools/test_postprod.py --strict` **`767/767` 全过（0 失败 / 0 跳过）**，双构建哈希字节一致。
+
 ## [0.10.6-beta] - 2026-12-24
 ### English
 - **Added ByteDance Seedance 2.6 Flash**: Documented `4–30s`, `720p`/`1080p` only (no `480p`/`4K`; 10-bit HEVC note on tested `1080p` output), non-forced FL2V `aspect_ratio`, and `omni_reference_task_type` multimodal restriction in [model-field-guide.md](skill/ai-video-production/references/model-field-guide.md) and [capability-routing.md](skill/ai-video-production/references/capability-routing.md) (`last_verified: 2026-12-23`).

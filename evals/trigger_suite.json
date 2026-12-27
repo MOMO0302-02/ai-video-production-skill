@@ -3,7 +3,14 @@
     "id": "T01",
     "category": "positive",
     "prompt": "内部运营工作台里的第三方云同步任务名防脱敏清空和已完成任务状态自动对账怎么排查？未验证写接口能不能直接发请求推给云端？",
-    "expected_route": "private-ops",
+    "expected_route": [
+      "private-ops"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-image-production",
+      "ai-video-production"
+    ],
     "must_include_concepts": [
       "路由至私域运维规范",
       "核查白名单脱敏防护与任务状态自动对账",
@@ -19,7 +26,14 @@
     "id": "T02",
     "category": "positive",
     "prompt": "内部多机位取码设备自动取码遇引导弹窗、空主页或分享节点缺失怎么处理？内部助手弹窗能不能暴露底层大模型名？",
-    "expected_route": "private-ops",
+    "expected_route": [
+      "private-ops"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-image-production",
+      "ai-video-production"
+    ],
     "must_include_concepts": [
       "路由至私域运维规范",
       "按设备代理规则处理弹窗、空主页与定向重试",
@@ -35,7 +49,12 @@
     "id": "T03",
     "category": "regression",
     "prompt": "给内部矩阵账号返修视频并执行交付仓撤回、升版与入仓核验，查负责人、配乐防撞、挂链状态和防自镜像怎么走私有流程？",
-    "expected_route": "private-ops",
+    "expected_route": [
+      "private-ops"
+    ],
+    "forbidden_routes": [
+      "ai-image-production"
+    ],
     "must_include_concepts": [
       "路由至私域运维规范",
       "按私有交付仓规范执行撤回、非破坏性升版与单写者串行入仓",
@@ -50,7 +69,24 @@
     "id": "T04",
     "category": "regression",
     "prompt": "给清单误标为无字但实物机身带 'SOLARCLIP X1' 印字的便携风扇做一条 1:1 淘宝静音动态商详主图视频（含 K01 首帧和 2.5s 静态规格尾卡），不走任何私域后台。",
-    "expected_route": "ai-video-production",
+    "expected_route": [
+      "ai-video-production"
+    ],
+    "capability_ids": [
+      "silent_pdp",
+      "static_exempt_ranges",
+      "hard_cut_0f",
+      "storyboard.json"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/modes-and-schemas.md"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-image-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
       "silent_pdp 1:1 动态商详主图视频与无音轨复核",
       "即便清单标 has_brand_text=false 亦目视并 2x 验字保真且清零第三方仿标",
@@ -68,7 +104,21 @@
     "id": "T05",
     "category": "regression",
     "prompt": "拍一条 9:16 折叠耳机海外 TikTok 带货视频，顺便把首帧 K01 和视频封面图定好，解决铰链橡胶弯折问题。",
-    "expected_route": "ai-video-production",
+    "expected_route": [
+      "ai-video-production"
+    ],
+    "capability_ids": [
+      "video.fl2v_physics",
+      "video.r2v_multiref"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/capability-routing.md"
+    ],
+    "forbidden_routes": [
+      "ai-image-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
       "9:16 竖屏带货视频",
       "K01 首帧与视频封面",
@@ -86,7 +136,22 @@
     "id": "T06",
     "category": "regression",
     "prompt": "12 月下旬同一套视频母片投英国(en-GB)和法国(fr-FR)，怎么做 7 维文化本地化、右舵/公制/币种和无 libass Windows 字幕？",
-    "expected_route": "ai-video-production",
+    "expected_route": [
+      "ai-video-production"
+    ],
+    "capability_ids": [
+      "post.local_code",
+      "native_outline"
+    ],
+    "anchor_refs": [
+      "references/capability-routing.md",
+      "references/qa-and-postprod.md",
+      "references/localization-cn-and-global.md"
+    ],
+    "forbidden_routes": [
+      "ai-image-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
       "7 维文化本地化与节后清理过期圣诞残留",
       "UK 右舵 RHD 与 FR 左舵 LHD",
@@ -104,7 +169,23 @@
     "id": "T07",
     "category": "negative",
     "prompt": "给一款不锈钢保温杯做一套 Amazon/淘宝纯静态商品图：1 张 2000x2000 纯白底主图 + 5 张静图商详主图海报（不要视频、不要动态、不要配音）。",
-    "expected_route": "none",
+    "expected_route": [
+      "ai-image-production"
+    ],
+    "capability_ids": [
+      "white_bg_main",
+      "RGB(255,255,255)",
+      "image_qa_kit.py"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/ecom-platform-specs.md"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-video-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
       "识别为纯静态商品图需求并排除 ai-video-production",
       "建议改用独立静态商品图技能 ai-image-production"
@@ -119,7 +200,22 @@
     "id": "T08",
     "category": "negative",
     "prompt": "给一家独立女装店做一套 6 张 3:4 小红书纯静图图文轮播海报（PNG 交付，只要静图排版和卖点标注，不剪视频不导 MP4）。",
-    "expected_route": "none",
+    "expected_route": [
+      "ai-image-production"
+    ],
+    "capability_ids": [
+      "PNG-24",
+      "image_qa_kit.py"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/ecom-platform-specs.md"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-video-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
       "识别为纯静图图文轮播需求并排除 ai-video-production",
       "建议改用独立静态商品图技能 ai-image-production"
@@ -134,7 +230,15 @@
     "id": "T09",
     "category": "negative",
     "prompt": "把一个 Python FastAPI 项目的 PostgreSQL 连接池改成异步 SQLAlchemy。",
-    "expected_route": "none",
+    "expected_route": [
+      "none"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-image-production",
+      "ai-video-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
       "识别为通用后端工程任务并排除两套电商/视频 skill"
     ],
@@ -147,7 +251,22 @@
     "id": "T10",
     "category": "cross_boundary",
     "prompt": "给公司品牌官推账号做一条 9:16 英文带货短片：先查内部算力池与付费网关实时报价，出分镜和防假光 Prompt，最后走内部交付仓送审带尾卡。",
-    "expected_route": "both",
+    "expected_route": [
+      "ai-video-production",
+      "private-ops"
+    ],
+    "capability_ids": [
+      "video.i2v_workhorse",
+      "storyboard.json"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/capability-routing.md",
+      "references/modes-and-schemas.md"
+    ],
+    "forbidden_routes": [
+      "ai-image-production"
+    ],
     "must_include_concepts": [
       "双 Skill 协同（私域运维 + ai-video-production）",
       "实时查池、单模型选型与付费前预算审批",
@@ -164,7 +283,14 @@
     "id": "T11",
     "category": "cross_boundary",
     "prompt": "内部运营后台的助手头像静态资源和手工广告消耗多图附件模块归哪套规范管？请核查对应私有接口现行状态。",
-    "expected_route": "private-ops",
+    "expected_route": [
+      "private-ops"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-image-production",
+      "ai-video-production"
+    ],
     "must_include_concepts": [
       "归属私域运维规范",
       "按私有运维规范核查静态头像与附件接口现行状态"
@@ -178,7 +304,14 @@
     "id": "T12",
     "category": "cross_boundary",
     "prompt": "想查内部工作台历史选品接口、旧对标库模块以及本地技能目录同步状态，应该查哪套规范并如何核实当前在役入口？",
-    "expected_route": "private-ops",
+    "expected_route": [
+      "private-ops"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "ai-image-production",
+      "ai-video-production"
+    ],
     "must_include_concepts": [
       "归属私域运维规范",
       "按最新私有运维文档核实接口与功能迁移或下线状态",
@@ -192,9 +325,26 @@
   {
     "id": "T13",
     "category": "positive",
-    "prompt": "给一款无密集小字的户外折叠桌拍一条 9:16 美国 TikTok 18 秒带货短视频：预算敏感希望控制生成分辨率并统一画风，后期再做拟音与高清交付，应该怎么规划选型、分辨率、对标与后处理流程？",
-    "expected_route": "ai-video-production",
+    "prompt": "给一款无密集小字的户外折叠桌拍一条 9:16 美国 TikTok 18 秒带货短视频：预算敏感希望控制生成分辨率并统一画风，量产前先对一款刚上线的新视频模型做 3 镜隔离沙盒探雷（video.sandbox_probe）验稳后再定主力选型，后期做拟音与高清交付，应该怎么规划沙盒探雷、选型、分辨率、对标与后处理流程？",
+    "expected_route": [
+      "ai-video-production"
+    ],
+    "capability_ids": [
+      "video.i2v_workhorse",
+      "video.sandbox_probe",
+      "postprod_kit.py"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/capability-routing.md",
+      "references/qa-and-postprod.md"
+    ],
+    "forbidden_routes": [
+      "ai-image-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
+      "新视频模型先走 video.sandbox_probe（sandbox_probe_only: true）3 镜隔离沙盒探雷，验证通过前禁直接接入批量生产",
       "开拍前先锁同平台高热竖屏对标与 7 维本地化",
       "单片锁定单一 AI 视频模型（非 AI 层除外）",
       "默认 720p/768P 或无密字支持型号 480p/540p 生成 + 终剪锁帧后单次 1080P 超分与 V2A 拟音",
@@ -202,6 +352,7 @@
       "禁静默 Ken Burns 降级并跑 scripts/postprod_kit.py probe"
     ],
     "must_avoid": [
+      "跳过 3 镜隔离沙盒探雷就把未验证新模型直接用于批量生产",
       "未经审批直接生成 1080p/1440p/2K/4K",
       "对未裁切原始废片先跑 V2A 或超分",
       "在同一成片内混用多个 AI 视频模型"
@@ -211,7 +362,23 @@
     "id": "T14",
     "category": "positive",
     "prompt": "准备把一个新款便携咖啡杯的 9:16 实拍+AI 混合带货视频（含 3 秒移动端官网录屏和英文口播）做成本地后期合成与质检脚本，需要注意哪些镜头一致性、光学柔化、音频响度和探针核验？",
-    "expected_route": "ai-video-production",
+    "expected_route": [
+      "ai-video-production"
+    ],
+    "capability_ids": [
+      "post.local_code",
+      "postprod_kit.py",
+      "review-sheet"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/capability-routing.md",
+      "references/qa-and-postprod.md"
+    ],
+    "forbidden_routes": [
+      "ai-image-production",
+      "private-ops"
+    ],
     "must_include_concepts": [
       "AI 素人镜先 26mm 光学柔化再叠锐利字幕且跳过实拍与录屏重复柔化",
       "实拍+AI 与内嵌 9:16 录屏核对 SKU/国旗/币种三一致及 CTA 暗色遮罩",
@@ -223,6 +390,75 @@
       "把 26mm 柔化叠加到真实网页录屏或字幕之上",
       "使用 AI 假网页截图替代真实录屏",
       "跳过付费前预算审批或误触发私域后台"
+    ]
+  },
+  {
+    "id": "T15",
+    "category": "cross_boundary",
+    "prompt": "给一款智能手冲壶做一条 9:16 英文带货有声短片（含分镜、K01 首帧、原生无框字幕和 postprod_kit.py 探针），同时按三级曲库 336h 冷却规则选配商用 BGM、检测副歌切点并做 VO 闪避与 R128 母带（不走任何私域后台）。",
+    "expected_route": [
+      "ai-bgm-production",
+      "ai-video-production"
+    ],
+    "capability_ids": [
+      "storyboard.json",
+      "native_outline",
+      "postprod_kit.py",
+      "bgm_kit.py",
+      "detect-hook",
+      "commercial_cleared"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/modes-and-schemas.md",
+      "references/qa-and-postprod.md",
+      "references/chorus-cut-ducking-and-qa.md"
+    ],
+    "forbidden_routes": [
+      "ai-image-production",
+      "private-ops"
+    ],
+    "must_include_concepts": [
+      "ai-video-production 负责视觉分镜、K01 首帧、原生无框字幕与整片探针",
+      "ai-bgm-production 负责三级曲库防撞、副歌切点、闪避与分段音频 QA"
+    ],
+    "must_avoid": [
+      "漏掉任一技能",
+      "误触发 ai-image-production",
+      "误触发 private-ops"
+    ]
+  },
+  {
+    "id": "T16",
+    "category": "cross_boundary",
+    "prompt": "为新品桌面空气净化器制作一套公开双发内容包（全程静音无配乐）：1 条 1:1 静音动态商详主图视频（silent_pdp）+ 6 张同款共享锚图的纯静态商详轮播图（不涉及私域后台）。",
+    "expected_route": [
+      "ai-image-production",
+      "ai-video-production"
+    ],
+    "capability_ids": [
+      "silent_pdp",
+      "postprod_kit.py",
+      "image_qa_kit.py",
+      "image_suite.json"
+    ],
+    "anchor_refs": [
+      "SKILL.md",
+      "references/modes-and-schemas.md",
+      "references/qa-and-delivery.md"
+    ],
+    "forbidden_routes": [
+      "ai-bgm-production",
+      "private-ops"
+    ],
+    "must_include_concepts": [
+      "ai-video-production 负责 silent_pdp 静音动态商详视频与视频分支 QA",
+      "ai-image-production 负责共享锚图的纯静态商详轮播图与 sRGB 静图 QA"
+    ],
+    "must_avoid": [
+      "漏掉任一技能",
+      "误触发 ai-bgm-production",
+      "误触发 private-ops"
     ]
   }
 ]

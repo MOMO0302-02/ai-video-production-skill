@@ -9,20 +9,22 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.6--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.7--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta-yellow" />
-  <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2014%20triggers-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-48%20lines-informational" />
+  <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2016%20triggers-brightgreen" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-67%20lines-informational" />
   <img alt="Stack" src="https://img.shields.io/badge/stack-API%20%7C%20MCP%20%7C%20ComfyUI%20%7C%20WebUI-orange" />
 </p>
 
 ---
 
-An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The sole distributable package lives cleanly under [skill/ai-video-production/](skill/ai-video-production/) and installs across Claude Code, Antigravity, Codex, Cursor, OpenCode, and Magpie.
+An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The distributable video skill source lives in [skill/ai-video-production/](skill/ai-video-production/) and supports standard agent runtimes (Antigravity, Codex, Cursor, OpenCode, Magpie).
 
-> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.6-beta`).
+> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.7-beta`).
 
-## Core Capabilities (v0.10.6-beta)
+## Core Capabilities (v0.10.7-beta)
+
+- **Framing & Padding Probe, Audio/Review-Sheet Hardening & 40-Capability Validator (v0.10.7-beta)**: Added deterministic `probe_framing_padding()` (v1.0.0) detecting letterbox, pillarbox, hard-seam blur-pad, and eccentric/single-sided feathered blur-pad (`42%` scan depth, `PASS`/`WARN`/`HARD_FAIL`/`INCOMPLETE`, white-text overlay masking with shallow title-bar protection, `rotation`/`SAR` normalization, 10-bit YUV, real temporal continuity, truncated-media `INCOMPLETE`); tightened `post_aac <= -2.0 dBTP`, streaming bicubic side-by-side `review-sheet`, per-SKU `sourcing_verification`, 40-capability public whitelist & 16-case semantic trigger anchors, and masked full-repo leak scanning (**767/767** strict tests passing).
 
 - **Seedance 2.6 Flash, Blind-Slimmed Docs (`-45.0%`), Voiceover/Source/Replica Gates & Clean Scripts (v0.10.6-beta)**: Documented `ByteDance Seedance 2.6 Flash` (`4–30s`, `720p`/`1080p`, 10-bit HEVC note on `1080p`, `omni_reference_task_type` boundary); trimmed core Markdown from `99,152 B` to `54,486 B` (`SKILL.md` `48L / 3,478C`) validated via 18-trial cross-model blind benchmark with zero regression; prioritized realistic neural TTS (e.g. ElevenLabs V4/V4 Turbo/V3 Dialogue, actual-char billing) while forbidding free robotic TTS on commercial voiceover; required real in-stock physical products with verifiable source links; restored full pre-prod social-media high-heat viral benchmark workflow and added a 6-point 1:1 replica pre-prod/geometry/frame-by-frame audit gate; cleaned all `7` non-exempt inline comments in `scripts/postprod_kit.py` (`docs/ADR_SCRIPTS.md`, **229/229** strict tests passing).
 
@@ -52,7 +54,7 @@ An end-to-end, provider-agnostic skill repository for **e-commerce and brand sho
   - Specialized playbooks for **Apparel/VTON (fit/fabric/sheer fidelity), Food, Beauty (4-surface ad/PDP compliance), Large Appliances, Collectibles/Blind Boxes, and POD Custom Gifts** (3 universal formats + mandatory Mockup/Preview & IP/likeness guards);
   - 6s conversion front-loading rule (`0–3s` pain hook + `3–6s` contrast/result before `6s+` tutorials) and 48–72h organic `80/20` conversion-pool screening (sample-size gated);
   - Market-specific compliance & typography for **US/EU/ANZ** (TikTok/Meta/Amazon, FTC `#ad`), **China** (Douyin/Qianchuan, Xiaohongshu, Taobao/Tmall, Ad Law), **Southeast Asia** (TikTok Shop SEA/Shopee/Lazada 6-market scripts, Halal rules, regional plugs, COD safe zones), **Japan/Korea**, **MENA** (Arabic RTL shaping), and **LATAM** (pt-BR/ES);
-  - **12 image/video model family field guides** + local open-source stack (`ComfyUI`, `Wan 2.2`, `LTX-2 8n+1`, `Faster-Whisper`, `Remotion`). Unverified items are strictly tagged for 3-shot sandbox testing.
+  - **12 image/video model family field guides** + local open-source stack (`ComfyUI`, `Wan 2.2`, `LTX-2 8n+1`, `Faster-Whisper`, license-free `HTML/CSS + Headless Chromium + PyAV`, plus optional legacy `Remotion` noting its >3-person commercial license). Unverified items are strictly tagged for 3-shot sandbox testing.
 - **Battle-Tested Anti-Failure Craft**:
   - `70%` first-frame lock + `2–5s` single-action micro-motion + local `0`-frame hard cuts;
   - Authentic smartphone optics (optical plate softening before crisp text overlays), flat star-topology master anchor (no multi-hop color drift), positive-only prompting (zero negative-word leakage), `2×` packaging text verification, and single-SKU cropping;
@@ -97,19 +99,19 @@ Evaluated against [evals/evals.json](evals/evals.json) (**8 scenarios, 70 harden
 2. Paste `https://github.com/MOMO0302-02/ai-video-production-skill` into the **Find Skills** search bar.
 3. Install `ai-video-production` to your target clients/projects and enable **Auto-update**.
 
-### Option 2: Claude Code / Antigravity / Codex / Cursor
+### Option 2: Antigravity / Codex / Cursor / OpenCode
 ```bash
 git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 # Copy skill/ai-video-production into your project's skills directory:
 # .agents/skills/ai-video-production  (Antigravity / Codex / OpenCode)
-# .claude/skills/ai-video-production  (Claude Code / Cursor)
+# .cursor/skills/ai-video-production  (Cursor)
 ```
 
 ### Option 3: Validate, Test & Build Release Locally (Python 3.10+, zero required third-party deps)
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.6-beta
+python -B -X utf8 tools/build_release.py --version 0.10.7-beta
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 
@@ -137,16 +139,16 @@ ai-video-production-skill/
 ├── AGENTS.md                          # Maintainer rules & single-source boundary
 ├── CHANGELOG.md                       # Release history
 ├── skill/ai-video-production/         # ← Pure, distributable skill source of truth (19 files)
-│   ├── SKILL.md                       # Master router (65 lines, progressive loading)
+│   ├── SKILL.md                       # Master router (67 lines, progressive loading)
 │   ├── references/                    # 10 on-demand domain & model manuals
 │   ├── assets/                        # 7 standard JSON & Markdown templates
-│   └── scripts/postprod_kit.py        # Zero-dep env/plan/probe/scaffold deterministic CLI
-├── evals/                             # 8 scenarios (70 assertions) + 12-case trigger_suite.json & benchmarks
+│   └── scripts/postprod_kit.py        # Zero-dep env/plan/probe/review-sheet/scaffold + framing/padding probe CLI
+├── evals/                             # 8 scenarios (70 assertions) + 16-case trigger_suite.json & benchmarks
 ├── tools/                             # Validator, zero-binary media tests & release packager
 └── .github/workflows/release.yml      # Automated GitHub Tag & Release packaging workflow
 ```
 
-> **Note on Reference Language**: `SKILL.md` metadata and README are in English, while the 10 deep-dive manuals in `skill/ai-video-production/references/` are currently authored in Simplified Chinese. Frontier coding agents (Claude, Gemini, GPT) read and apply them natively regardless of your prompt language; an English edition of the reference manuals is on the roadmap below.
+> **Note on Reference Language**: `SKILL.md` metadata and README are in English, while the 10 deep-dive manuals in `skill/ai-video-production/references/` are currently authored in Simplified Chinese. Frontier coding agents (Gemini, GPT, and other frontier models) read and apply them natively regardless of your prompt language; an English edition of the reference manuals is on the roadmap below.
 
 ---
 

@@ -16,6 +16,19 @@
   },
   "primary_goal": "Demonstrate one-hand unfolding mechanism and drive search/click to landing page",
   "featured_items": ["SKU_01"],
+  "sourcing_verification": {
+    "mode": "direct_brand_or_store",
+    "items": [
+      {
+        "item_id": "SKU_01",
+        "verified_product_source_url": "",
+        "overseas_hot_source_url": "",
+        "same_item_visual_match_verified": false,
+        "same_item_match_features": [],
+        "verified_at": ""
+      }
+    ]
+  },
   "market_context": {
     "target_country": "US",
     "target_platform": "tiktok_us",

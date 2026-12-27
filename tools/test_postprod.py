@@ -25,9 +25,12 @@ from __future__ import annotations
 import argparse
 import copy
 import importlib.util
+import io
 import json
 import math
+import os
 import shutil
+import struct
 import subprocess
 import sys
 sys.dont_write_bytecode = True
@@ -231,6 +234,15 @@ def run_suite_a(counters: dict[str, int]) -> None:
     xhs_3x4["overlays"][0]["max_width_px"] = 900
     _check(p_cnt, postprod_kit.analyze_assembly_spec(xhs_3x4)["valid"] is False, "Non-silent_pdp 3:4 900px must fail")
 
+    yt_16x9 = copy.deepcopy(tmpl)
+    yt_16x9["output"]["width"] = 1920
+    yt_16x9["output"]["height"] = 1080
+    yt_16x9["overlays"][0]["max_width_px"] = 1600
+    yt_16x9["overlays"][0]["y_px"] = 860
+    yt_16x9["overlays"][1]["max_width_px"] = 1600
+    yt_16x9["overlays"][1]["y_px"] = 780
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(yt_16x9)["valid"] is True, "16:9 1920x1080 YT spec should pass")
+
     post_ok = copy.deepcopy(tmpl)
     post_ok["audio_mix"]["whisper_phantom_speech_checked"] = True
     _check(
@@ -407,6 +419,35 @@ def run_suite_a(counters: dict[str, int]) -> None:
     validate_skill._validate_trigger_suite(ts_empty_avoid, ts_empty_avoid_errs)
     _check(p_cnt, any("must_avoid must be a non-empty list" in e for e in ts_empty_avoid_errs), f"Empty must_avoid not caught: {ts_empty_avoid_errs}")
 
+    pub_case_idx = next(i for i, x in enumerate(ts_data) if x.get("expected_route") == ["ai-video-production"])
+    priv_case_idx = next(i for i, x in enumerate(ts_data) if x.get("expected_route") == ["private-ops"])
+    none_case_idx = next(i for i, x in enumerate(ts_data) if x.get("expected_route") == ["none"])
+    for mut_lbl, mut_fn, exp_sub in [
+        ("unknown_field", lambda d: d[pub_case_idx].__setitem__("extra_bad_field", 1), "unexpected field"),
+        ("fake_cap", lambda d: d[pub_case_idx].__setitem__("capability_ids", ["nonexistent.fake_cap"]), "non-allowlisted or private capability"),
+        ("synth_private_cap", lambda d: d[pub_case_idx].__setitem__("capability_ids", ["internal_private_stub"]), "non-allowlisted or private capability"),
+        ("empty_caps", lambda d: d[pub_case_idx].__setitem__("capability_ids", []), "capability_ids must be a non-empty list"),
+        ("dup_caps", lambda d: d[pub_case_idx].__setitem__("capability_ids", ["postprod_kit.py", "postprod_kit.py"]), "duplicate entry"),
+        ("non_str_cap", lambda d: d[pub_case_idx].__setitem__("capability_ids", [123]), "invalid entry"),
+        ("wrong_owner_cap", lambda d: d[pub_case_idx].__setitem__("capability_ids", ["white_bg_main"]), "is not in expected_route"),
+        ("empty_anchors", lambda d: d[pub_case_idx].__setitem__("anchor_refs", []), "anchor_refs must be a non-empty list"),
+        ("traversal_anchor", lambda d: d[pub_case_idx].__setitem__("anchor_refs", ["../README.md"]), "invalid or unsafe path"),
+        ("abs_anchor", lambda d: d[pub_case_idx].__setitem__("anchor_refs", ["/etc/passwd"]), "invalid or unsafe path"),
+        ("script_anchor", lambda d: d[pub_case_idx].__setitem__("anchor_refs", ["scripts/postprod_kit.py"]), "invalid or unsafe path"),
+        ("private_ref_anchor", lambda d: d[pub_case_idx].__setitem__("anchor_refs", ["references/internal-private-stub.md"]), "not an allowlisted anchor"),
+        ("missing_cap_text_in_anchor", lambda d: (d[pub_case_idx].__setitem__("capability_ids", ["native_outline"]), d[pub_case_idx].__setitem__("anchor_refs", ["SKILL.md"])), "anchor text not found"),
+        ("priv_case_with_caps", lambda d: d[priv_case_idx].__setitem__("capability_ids", ["postprod_kit.py"]), "pure private-ops case must not declare capability_ids"),
+        ("priv_case_with_anc", lambda d: d[priv_case_idx].__setitem__("anchor_refs", ["SKILL.md"]), "pure private-ops case must not declare anchor_refs"),
+        ("none_with_caps", lambda d: d[none_case_idx].__setitem__("capability_ids", ["postprod_kit.py"]), "must not carry non-empty capability_ids"),
+        ("none_with_anc", lambda d: d[none_case_idx].__setitem__("anchor_refs", ["SKILL.md"]), "must not carry non-empty anchor_refs"),
+        ("none_missing_forb", lambda d: d[none_case_idx].__setitem__("forbidden_routes", ["ai-video-production"]), "forbidden_routes covering all 4"),
+    ]:
+        ts_mut = copy.deepcopy(ts_data)
+        mut_fn(ts_mut)
+        ts_mut_errs: list[str] = []
+        validate_skill._validate_trigger_suite(ts_mut, ts_mut_errs)
+        _check(p_cnt, any(exp_sub in e for e in ts_mut_errs), f"Trigger anchor mutation {mut_lbl} missed ({exp_sub!r}): {ts_mut_errs}")
+
     with tempfile.TemporaryDirectory() as vr_tmp_s:
         vr_tmp = Path(vr_tmp_s)
         shutil.copytree(REPO_ROOT / "skill", vr_tmp / "skill")
@@ -432,16 +473,64 @@ def run_suite_a(counters: dict[str, int]) -> None:
             "name: ai-video-production\n"
             "description: End-to-end e-commerce video skill. Do NOT use for static image suites.\n"
             "metadata:\n"
-            "  version: 0.10.3-beta\n"
+            "  version: 0.10.6-beta\n"
             "  stage: beta\n"
             "---\n\n"
-            + "\n".join(f"Line {i}" for i in range(1, 80))
+            + ("这是一段故意超长用于触发反文字墙单行字节上限测试的中文正文内容" * 5)
             + "\n"
         )
         vr_skill.write_text(padded_txt, encoding="utf-8")
-        _, pad_warns = validate_skill.validate_repo(vr_tmp)
-        _check(p_cnt, any("recommended <= 80" in w for w in pad_warns), f"SKILL.md >80 lines warning not emitted: {pad_warns}")
+        wall_errs, _ = validate_skill.validate_repo(vr_tmp)
+        _check(p_cnt, any("260-byte wall-of-text limit" in e for e in wall_errs), f"SKILL.md >260B line error not emitted: {wall_errs}")
+
+        tok_heavy_txt = (
+            "---\n"
+            "name: ai-video-production\n"
+            "description: End-to-end e-commerce video skill. Do NOT use for static image suites.\n"
+            "metadata:\n"
+            "  version: 0.10.6-beta\n"
+            "  stage: beta\n"
+            "---\n\n"
+            + "\n".join(f"Short line {i} with compact words for token budget test." for i in range(1, 220))
+            + "\n"
+        )
+        vr_skill.write_text(tok_heavy_txt, encoding="utf-8")
+        tok_errs, _ = validate_skill.validate_repo(vr_tmp)
+        _check(p_cnt, any("token budget" in e for e in tok_errs), f"SKILL.md token budget error not emitted: {tok_errs}")
+
+        brand_tok = "Cl" + "aude"
+        brand_dot = "." + "cl" + "aude"
+        vendor_tok = "Anthr" + "opic"
+        for label_b, snippet in [
+            ("plain_brand", f"\nInstall for {brand_tok} Code.\n"),
+            ("cjk_adjacent", f"\n使用{brand_tok}时遵守规范。\n"),
+            ("underscore_adjacent", f"\nConfigure {brand_tok}_API key.\n"),
+            ("vendor_name", f"\nPowered by {vendor_tok}.\n"),
+        ]:
+            vr_skill.write_text(orig_skill_txt + snippet, encoding="utf-8")
+            br_errs, _ = validate_skill.validate_repo(vr_tmp)
+            _check(p_cnt, any("Forbidden agent brand reference" in e for e in br_errs), f"Forbidden brand ({label_b}) in SKILL.md not caught: {br_errs}")
         vr_skill.write_text(orig_skill_txt, encoding="utf-8")
+
+        (vr_tmp / "README.md").write_text(f"Copy to {brand_dot}/skills/demo\n", encoding="utf-8")
+        rd_errs, _ = validate_skill.validate_repo(vr_tmp)
+        _check(p_cnt, any("Forbidden agent brand reference" in e and "README.md" in e for e in rd_errs), f"Forbidden dot-brand in README.md not caught: {rd_errs}")
+        (vr_tmp / "README.md").unlink()
+
+        (vr_tmp / "tools").mkdir(exist_ok=True)
+        (vr_tmp / "tools" / "probe_tmp.py").write_text(f"# helper {brand_tok}_CLI\n", encoding="utf-8")
+        tl_errs, _ = validate_skill.validate_repo(vr_tmp)
+        _check(p_cnt, any("Forbidden agent brand reference" in e and "probe_tmp.py" in e for e in tl_errs), f"Forbidden brand in tools/ not caught: {tl_errs}")
+        (vr_tmp / "tools" / "probe_tmp.py").unlink()
+
+        (vr_tmp / ".local-blocklist.txt").write_text("SECRET_RUN_LEAK\n", encoding="utf-8")
+        run_leak_dir = vr_tmp / "evals" / "runs" / "check_leak"
+        run_leak_dir.mkdir(parents=True, exist_ok=True)
+        (run_leak_dir / "benchmark.json").write_text('{"note": "SECRET_RUN_LEAK"}', encoding="utf-8")
+        rl_errs, _ = validate_skill.validate_repo(vr_tmp)
+        _check(p_cnt, any("Blocked private term" in e and "benchmark.json" in e for e in rl_errs), f"Blocklist leak in evals/runs/ not caught: {rl_errs}")
+        shutil.rmtree(run_leak_dir)
+        (vr_tmp / ".local-blocklist.txt").unlink()
 
     # 8. Deterministic ZIP build check in tempdir
     with tempfile.TemporaryDirectory() as tmp_repo_s:
@@ -491,6 +580,17 @@ def run_suite_a(counters: dict[str, int]) -> None:
         proj["benchmark_template"]["suitability_status"] = "PASS"
         proj["benchmark_template"]["source_url"] = "https://www.tiktok.com/@creator/video/7400000000000000001"
         proj["benchmark_template"]["engagement_metrics"]["views"] = 250000
+        proj["sourcing_verification"] = {
+            "mode": "cross_market_same_item",
+            "items": [{
+                "item_id": "SKU_01",
+                "verified_product_source_url": "https://detail.1688-demo-shop.cn/offer/77889900.html",
+                "overseas_hot_source_url": "https://www.amazon.com/dp/B0DEMOSTAND1",
+                "same_item_visual_match_verified": True,
+                "same_item_match_features": ["matte slate aluminum folding arms", "single circular pivot rivet"],
+                "verified_at": "2026-12-26",
+            }],
+        }
         proj["videos"][0]["preferred_model"] = "kling_4_0_keyframe"
         return proj
 
@@ -499,13 +599,107 @@ def run_suite_a(counters: dict[str, int]) -> None:
     validate_skill._validate_storyboard(proj_ok, pe_ok, [], mode="project")
     _check(p_cnt, not pe_ok, f"Valid project storyboard failed: {pe_ok}")
 
-    # Non-product exempt project storyboard (organic, empty ad_disclosure_tag)
-    proj_exempt = _make_valid_project_sb()
-    proj_exempt["benchmark_template"] = {"track": "non_product_exempt"}
-    proj_exempt["market_context"]["ad_disclosure_tag"] = ""
+    # True non-product exempt project storyboard (empty featured_items, persona refs only, no sales/PDP evidence)
+    def _make_clean_non_product_exempt_sb() -> dict:
+        ex = _make_valid_project_sb()
+        ex["featured_items"] = []
+        ex["benchmark_template"] = {"track": "non_product_exempt"}
+        ex["sourcing_verification"] = {"mode": "non_product_exempt", "items": []}
+        ex["market_context"]["ad_disclosure_tag"] = ""
+        ex["keyframes"][0]["refs"] = ["assets/refs/persona_host/01_desk.jpg"]
+        ex["keyframes"][1]["refs"] = ["@keyframe:K01_closed_hero"]
+        ex["web_clips"] = []
+        return ex
+
+    proj_exempt = _make_clean_non_product_exempt_sb()
     pe_ex: list[str] = []
     validate_skill._validate_storyboard(proj_exempt, pe_ex, [], mode="project")
-    _check(p_cnt, not pe_ex, f"non_product_exempt organic project storyboard failed: {pe_ex}")
+    _check(p_cnt, not pe_ex, f"True non_product_exempt organic project storyboard failed: {pe_ex}")
+
+    # Fake non-product exempt with featured_items, product ref images, commercial tags, or sales/PDP evidence MUST FAIL
+    for ex_bad_name, ex_mut in [
+        ("exempt_with_featured_items", lambda d: d.__setitem__("featured_items", ["SKU_01"])),
+        ("exempt_with_product_ref_image", lambda d: d["keyframes"][0].__setitem__("refs", ["assets/refs/SKU_01/03_folded_flat.jpg"])),
+        ("exempt_with_ad_disclosure", lambda d: d["market_context"].__setitem__("ad_disclosure_tag", "#ad")),
+        ("exempt_with_is_commercial", lambda d: d["market_context"].__setitem__("is_commercial", True)),
+        ("exempt_with_sales_evidence", lambda d: d.__setitem__("sales_evidence", ["1000+ sold"])),
+        ("exempt_with_pdp_web_clip", lambda d: d.__setitem__("web_clips", [{"id": "W01", "src": "assets/web/pdp.mp4", "three_way_parity_verified": True}])),
+    ]:
+        bad_ex = _make_clean_non_product_exempt_sb()
+        ex_mut(bad_ex)
+        pe_fex: list[str] = []
+        validate_skill._validate_storyboard(bad_ex, pe_fex, [], mode="project")
+        _check(p_cnt, len(pe_fex) > 0, f"Fake non_product_exempt ({ex_bad_name}) must fail")
+
+    # S1-1: Benchmark 9999 vs 10000 boundary, bogus/shortener/search URLs, views_hidden_by_platform, and sourcing_verification
+    proj_10k = _make_valid_project_sb()
+    proj_10k["benchmark_template"]["engagement_metrics"]["views"] = 10000
+    pe_10k: list[str] = []
+    validate_skill._validate_storyboard(proj_10k, pe_10k, [], mode="project")
+    _check(p_cnt, not pe_10k, f"Exact views=10000 should pass: {pe_10k}")
+
+    proj_hidden = _make_valid_project_sb()
+    proj_hidden["benchmark_template"]["engagement_metrics"] = {
+        "views": None,
+        "views_hidden_by_platform": True,
+        "views_hidden_reason": "Platform hides view counter on static-feed carousel post; likes verified.",
+        "likes": 1200,
+    }
+    pe_hid: list[str] = []
+    validate_skill._validate_storyboard(proj_hidden, pe_hid, [], mode="project")
+    _check(p_cnt, not pe_hid, f"Valid views_hidden_by_platform with >=500 likes should pass: {pe_hid}")
+
+    proj_direct = _make_valid_project_sb()
+    proj_direct["benchmark_template"]["source_platform"] = "amazon"
+    proj_direct["benchmark_template"]["source_url"] = "https://www.amazon.co.uk/dp/B0DEMOSTAND1"
+    proj_direct["sourcing_verification"] = {
+        "mode": "direct_brand_or_store",
+        "items": [{
+            "item_id": "SKU_01",
+            "verified_product_source_url": "https://shop.brand-demo.com/en-gb/products/folding-stand",
+            "overseas_hot_source_url": "",
+            "same_item_visual_match_verified": False,
+            "same_item_match_features": [],
+            "verified_at": "2026-12-26T08:00:00Z",
+        }],
+    }
+    pe_dir: list[str] = []
+    validate_skill._validate_storyboard(proj_direct, pe_dir, [], mode="project")
+    _check(p_cnt, not pe_dir, f"Valid direct_brand_or_store localized URL project storyboard failed: {pe_dir}")
+
+    # S1-3 & S18: native_outline constraints, safe_margin_pct width, wrapped-line overflow, multi-aspect vertical safe zones, strict types
+    for bad_ov_name, ov_mut in [
+        ("non_cta_dark_box", lambda d: d["overlays"][0].__setitem__("style", "dark_box")),
+        ("non_cta_full_line_backing", lambda d: d["overlays"][0].__setitem__("full_line_backing", True)),
+        ("native_outline_no_wrap", lambda d: d["overlays"][0].__setitem__("auto_wrap", False)),
+        ("native_outline_bad_margin_low", lambda d: d["overlays"][0].__setitem__("safe_margin_pct", 2)),
+        ("native_outline_bad_margin_high", lambda d: d["overlays"][0].__setitem__("safe_margin_pct", 45)),
+        ("safe_margin_exceeds_max_width", lambda d: (d["overlays"][0].__setitem__("safe_margin_pct", 20), d["overlays"][0].__setitem__("max_width_px", 800))),
+        ("wrapped_single_line_bottom_overflow_9x16", lambda d: (d["overlays"][0].__setitem__("y_px", 1380), d["overlays"][0].__setitem__("font_size_px", 64), d["overlays"][0].__setitem__("text", "This single line caption without explicit newline characters wraps across multiple visual lines and overflows the bottom safe ceiling"))),
+        ("wrapped_cjk_bottom_overflow_9x16", lambda d: (d["overlays"][0].__setitem__("y_px", 1380), d["overlays"][0].__setitem__("font_size_px", 64), d["overlays"][0].__setitem__("text", "这是一条没有任何换行符但是自动折行后必然超出竖屏底部安全区上限的超长中文测试字幕文案"))),
+        ("landscape_16x9_top_unsafe", lambda d: (d["output"].__setitem__("width", 1920), d["output"].__setitem__("height", 1080), d["overlays"][0].__setitem__("max_width_px", 1600), d["overlays"][0].__setitem__("y_px", 10))),
+        ("landscape_16x9_bottom_overflow", lambda d: (d["output"].__setitem__("width", 1920), d["output"].__setitem__("height", 1080), d["overlays"][0].__setitem__("max_width_px", 1600), d["overlays"][0].__setitem__("y_px", 940))),
+        ("landscape_16x9_wrapped_overflow", lambda d: (d["output"].__setitem__("width", 1920), d["output"].__setitem__("height", 1080), d["overlays"][0].__setitem__("max_width_px", 800), d["overlays"][0].__setitem__("y_px", 860), d["overlays"][0].__setitem__("text", "Long landscape caption text that wraps onto multiple lines and pushes past bottom safe zone"))),
+        ("square_1x1_bottom_overflow", lambda d: (d["output"].__setitem__("width", 1080), d["output"].__setitem__("height", 1080), d["overlays"][0].__setitem__("max_width_px", 900), d["overlays"][0].__setitem__("y_px", 920))),
+        ("portrait_3x4_bottom_overflow", lambda d: (d["output"].__setitem__("width", 1080), d["output"].__setitem__("height", 1440), d["overlays"][0].__setitem__("max_width_px", 800), d["overlays"][0].__setitem__("y_px", 1220))),
+        ("overlay_style_int", lambda d: d["overlays"][0].__setitem__("style", 123)),
+        ("overlay_style_empty", lambda d: d["overlays"][0].__setitem__("style", "  ")),
+        ("overlay_full_line_backing_str", lambda d: d["overlays"][0].__setitem__("full_line_backing", "false")),
+        ("overlay_auto_wrap_int", lambda d: d["overlays"][0].__setitem__("auto_wrap", 1)),
+        ("overlay_enabled_str", lambda d: d["overlays"][0].__setitem__("enabled", "true")),
+        ("overlay_font_size_neg", lambda d: d["overlays"][0].__setitem__("font_size_px", -10)),
+        ("pre_encode_tp_too_high", lambda d: d["audio_mix"].__setitem__("pre_encode_true_peak_ceiling_dbtp", -3.0)),
+        ("pre_encode_tp_nan", lambda d: d["audio_mix"].__setitem__("pre_encode_true_peak_ceiling_dbtp", float("nan"))),
+        ("pre_encode_tp_bool", lambda d: d["audio_mix"].__setitem__("pre_encode_true_peak_ceiling_dbtp", True)),
+    ]:
+        bad_a = copy.deepcopy(tmpl)
+        ov_mut(bad_a)
+        _check(p_cnt, postprod_kit.analyze_assembly_spec(bad_a)["valid"] is False, f"analyze_assembly_spec failed to catch '{bad_ov_name}'")
+
+    ok_margin_a = copy.deepcopy(tmpl)
+    ok_margin_a["overlays"][0]["safe_margin_pct"] = 20
+    ok_margin_a["overlays"][0]["max_width_px"] = 640
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(ok_margin_a)["valid"] is True, "safe_margin_pct=20 with max_width_px=640 should pass")
 
     # Project-mode negative mutations
     proj_muts: list[tuple[str, callable]] = [
@@ -515,7 +709,34 @@ def run_suite_a(counters: dict[str, int]) -> None:
         ("proj_model_exc_empty_reason", lambda d: (d["videos"][0].__setitem__("preferred_model", "veo_3_1_lite_fl2v"), d["videos"][0].__setitem__("single_model_exception_approved", True), d["videos"][0].__setitem__("single_model_exception_reason", "  "))),
         ("proj_bt_not_locked", lambda d: d["benchmark_template"].__setitem__("pre_shoot_locked", False)),
         ("proj_bt_example_url", lambda d: d["benchmark_template"].__setitem__("source_url", "https://example.com/video/1")),
+        ("proj_bt_bogus_url", lambda d: d["benchmark_template"].__setitem__("source_url", "bogus")),
+        ("proj_bt_shortener_url", lambda d: d["benchmark_template"].__setitem__("source_url", "https://vm.tiktok.com/ZMdemo123/")),
+        ("proj_bt_search_url", lambda d: d["benchmark_template"].__setitem__("source_url", "https://www.tiktok.com/search?q=desk+stand")),
         ("proj_bt_zero_views", lambda d: d["benchmark_template"]["engagement_metrics"].__setitem__("views", 0)),
+        ("proj_bt_views_9999", lambda d: d["benchmark_template"]["engagement_metrics"].__setitem__("views", 9999)),
+        ("proj_bt_views_str", lambda d: d["benchmark_template"]["engagement_metrics"].__setitem__("views", "10000")),
+        ("proj_bt_views_bool", lambda d: d["benchmark_template"]["engagement_metrics"].__setitem__("views", True)),
+        ("proj_bt_views_none", lambda d: d["benchmark_template"]["engagement_metrics"].__setitem__("views", None)),
+        ("proj_sv_missing", lambda d: d.pop("sourcing_verification", None)),
+        ("proj_sv_placeholder_url", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://example.com/offer/1")),
+        ("proj_sv_search_url", lambda d: d["sourcing_verification"]["items"][0].__setitem__("overseas_hot_source_url", "https://www.amazon.com/s?k=stand")),
+        ("proj_sv_shortener_url", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://bit.ly/stand")),
+        ("proj_sv_cred_url", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://u:p@shop.brand-demo.com/p/1")),
+        ("proj_sv_unverified", lambda d: d["sourcing_verification"]["items"][0].__setitem__("same_item_visual_match_verified", False)),
+        ("proj_sv_empty_features", lambda d: d["sourcing_verification"]["items"][0].__setitem__("same_item_match_features", [])),
+        ("proj_sv_missing_sku", lambda d: d["featured_items"].append("SKU_02")),
+        ("proj_sv_bad_date", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_at", "yesterday")),
+        ("proj_sv_bad_host_label_hyphen", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://-bad.brand-demo.com/p/1")),
+        ("proj_sv_bad_host_empty_label", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://bad..brand-demo.com/p/1")),
+        ("proj_sv_bad_port_high", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://shop.brand-demo.com:99999/p/1")),
+        ("proj_sv_bad_port_zero", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://shop.brand-demo.com:0/p/1")),
+        ("proj_sv_multilevel_search_locale", lambda d: d["sourcing_verification"]["items"][0].__setitem__("overseas_hot_source_url", "https://www.amazon.com/en/s?k=stand")),
+        ("proj_sv_multilevel_search_seg", lambda d: d["sourcing_verification"]["items"][0].__setitem__("overseas_hot_source_url", "https://www.etsy.com/uk/search?q=mug")),
+        ("proj_sv_multilevel_collections", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://shop.brand-demo.com/us/collections/all")),
+        ("proj_sv_same_url_fragment_only", lambda d: d["sourcing_verification"]["items"][0].__setitem__("verified_product_source_url", "https://WWW.AMAZON.COM:443/dp/B0DEMOSTAND1/#dup")),
+        ("proj_bt_platform_host_mismatch", lambda d: (d["benchmark_template"].__setitem__("source_platform", "tiktok"), d["benchmark_template"].__setitem__("source_url", "https://www.youtube.com/shorts/abc123def45"))),
+        ("proj_bt_missing_platform", lambda d: d["benchmark_template"].__setitem__("source_platform", "")),
+        ("proj_bt_multilevel_search", lambda d: d["benchmark_template"].__setitem__("source_url", "https://www.tiktok.com/en/search/video?q=stand")),
         ("proj_bt_missing", lambda d: d.pop("benchmark_template", None)),
         ("proj_mc_missing_cultural", lambda d: d["market_context"].pop("cultural_setting_details", None)),
         ("proj_mc_missing_bgm_fit", lambda d: d["market_context"].pop("bgm_cultural_fit", None)),
@@ -641,18 +862,33 @@ def run_suite_a(counters: dict[str, int]) -> None:
         rc_bdl = validate_skill._validate_project_bundle([("storyboard", sb_fp), ("spec", asm_fp)], "project")
         _check(p_cnt, rc_bdl == 1, "2-file bundle (storyboard+spec) must fail on ai_clip over-trim")
 
-    # trigger_suite: require >=2 positive ai-video-production & disallow negative -> ai-video-production
+    # trigger_suite: require >=2 positive ai-video-production & disallow negative -> ai-video-production (array & string compat)
     ts_bad_neg = copy.deepcopy(ts_data)
-    next(x for x in ts_bad_neg if x.get("category") == "negative")["expected_route"] = "ai-video-production"
+    next(x for x in ts_bad_neg if x.get("category") == "negative")["expected_route"] = ["ai-video-production"]
     e_ts_neg: list[str] = []
     validate_skill._validate_trigger_suite(ts_bad_neg, e_ts_neg)
     _check(p_cnt, any("negative case must not route" in e for e in e_ts_neg), f"negative->avp not caught: {e_ts_neg}")
 
     ts_one_pos = copy.deepcopy(ts_data)
-    next(x for x in ts_one_pos if x.get("category") == "positive" and x.get("expected_route") == "ai-video-production")["expected_route"] = "both"
+    pos_avp_items = [
+        x for x in ts_one_pos
+        if x.get("category") == "positive"
+        and validate_skill.normalize_expected_route(x.get("expected_route"))[0] == frozenset({"ai-video-production"})
+    ]
+    for item in pos_avp_items[:-1]:
+        item["expected_route"] = "both"
     e_ts_pos: list[str] = []
     validate_skill._validate_trigger_suite(ts_one_pos, e_ts_pos)
     _check(p_cnt, any("at least 2 positive" in e for e in e_ts_pos), f"<2 positive avp cases not caught: {e_ts_pos}")
+
+    # Unified frozenset normalization: legacy string compat + strict malformed route rejection
+    _check(p_cnt, validate_skill.normalize_expected_route("both")[0] == frozenset({"ai-video-production", "private-ops"}), "both alias failed")
+    _check(p_cnt, validate_skill.normalize_expected_route("both_private_video")[0] == frozenset({"ai-video-production", "private-ops"}), "both_private_video alias failed")
+    _check(p_cnt, validate_skill.normalize_expected_route("none")[0] == frozenset(), "none str failed")
+    _check(p_cnt, validate_skill.normalize_expected_route(["none"])[0] == frozenset(), "none array failed")
+    for bad_r in ([], "", ["ai-video-production", "ai-video-production"], ["unknown-skill"], ["none", "ai-video-production"], [["ai-video-production"]], [123], [True], 42, None, ["both"]):
+        nr, nerr = validate_skill.normalize_expected_route(bad_r)
+        _check(p_cnt, nr is None and nerr is not None, f"Malformed route {bad_r!r} was not rejected")
 
     # evals/ leakage scan covers top-level evals.json & trigger_suite.json while skipping evals/runs/**
     with tempfile.TemporaryDirectory() as lk_tmp_s:
@@ -662,15 +898,154 @@ def run_suite_a(counters: dict[str, int]) -> None:
         # Historical log in evals/runs/** must NOT be flagged
         runs_dir = lk_tmp / "evals" / "runs" / "legacy_run"
         runs_dir.mkdir(parents=True, exist_ok=True)
-        (runs_dir / "old_log.json").write_text('{"path": "C:/Users/old/host/file.txt"}', encoding="utf-8")
+        (runs_dir / "old_log.json").write_text('{"path": "' + 'C:' + '/' + 'Users' + '/old/host/file.txt"}', encoding="utf-8")
         lk_clean_e, _ = validate_skill.validate_repo(lk_tmp)
         _check(p_cnt, not lk_clean_e, f"evals/runs/** must NOT trigger leakage errors: {lk_clean_e}")
         # Secret in top-level trigger_suite.json MUST be flagged
         ts_lk = json.loads((lk_tmp / "evals" / "trigger_suite.json").read_text(encoding="utf-8"))
-        ts_lk[0]["prompt"] += " C:\\Users\\leakage_user\\secret.txt"
+        ts_lk[0]["prompt"] += " " + "C:" + "\\Users\\leakage_user\\secret.txt"
         (lk_tmp / "evals" / "trigger_suite.json").write_text(json.dumps(ts_lk, ensure_ascii=False), encoding="utf-8")
         lk_bad_e, _ = validate_skill.validate_repo(lk_tmp)
         _check(p_cnt, any("trigger_suite.json" in e for e in lk_bad_e), f"Leak in top-level trigger_suite.json not caught: {lk_bad_e}")
+        # Restore trigger_suite.json before subsequent tests
+        shutil.copyfile(REPO_ROOT / "evals" / "trigger_suite.json", lk_tmp / "evals" / "trigger_suite.json")
+
+        # S1-5 + R2 C09/P1-10: PROCESS_LEAK_RE / FORBIDDEN_BRAND_RE masking, expanded source scan, decimal-safe prompt norm, same-name sibling guard
+        (lk_tmp / "skill" / "ai-video-production" / "assets" / "templates" / "escaped_leak.json").write_text(
+            '{"\\u004e\\u0065\\u006f\\u006e_key": "SYNTH_PRIVATE_VID_TERM", "brand": "Anthr' + 'opic"}\n',
+            encoding="utf-8",
+        )
+        (lk_tmp / ".local-blocklist.txt").write_text("SYNTH_PRIVATE_VID_TERM\n", encoding="utf-8")
+        lk_deep_e, _ = validate_skill.validate_repo(lk_tmp)
+        proc_errs = [e for e in lk_deep_e if "Forbidden internal review term" in e and "escaped_leak.json" in e]
+        brand_errs = [e for e in lk_deep_e if "Forbidden agent brand reference" in e and "escaped_leak.json" in e]
+        _check(p_cnt, len(proc_errs) > 0, f"PROCESS_LEAK_RE JSON key escape missed: {lk_deep_e}")
+        _check(p_cnt, all(("Ne" + "on").lower() not in e.lower() for e in proc_errs), f"PROCESS_LEAK_RE error must mask matched term: {proc_errs}")
+        _check(p_cnt, len(brand_errs) > 0, f"FORBIDDEN_BRAND_RE JSON value missed: {lk_deep_e}")
+        _check(p_cnt, all(("Anthr" + "opic").lower() not in e.lower() for e in brand_errs), f"FORBIDDEN_BRAND_RE error must mask matched term: {brand_errs}")
+        _check(p_cnt, any("Blocked private term" in e and "escaped_leak.json" in e for e in lk_deep_e), f"Blocklist JSON value deep scan missed: {lk_deep_e}")
+        (lk_tmp / "skill" / "ai-video-production" / "assets" / "templates" / "escaped_leak.json").unlink()
+        (lk_tmp / ".local-blocklist.txt").unlink()
+
+        # Rejected illegal capability_ids & anchor_refs must mask raw input (zero raw echo)
+        ts_mask_case = copy.deepcopy(ts_data)
+        ts_mask_case[pub_case_idx]["capability_ids"] = ["secret_private_cap_999"]
+        ts_mask_case[pub_case_idx]["anchor_refs"] = ["references/secret-internal-runbook.md"]
+        mask_ts_errs: list[str] = []
+        validate_skill._validate_trigger_suite(ts_mask_case, mask_ts_errs)
+        _check(p_cnt, len(mask_ts_errs) >= 2, f"Illegal cap/anchor not rejected: {mask_ts_errs}")
+        _check(
+            p_cnt,
+            all("secret_private_cap_999" not in e and "secret-internal-runbook" not in e for e in mask_ts_errs),
+            f"Rejected capability_ids/anchor_refs must be masked without raw echo: {mask_ts_errs}",
+        )
+
+        # Decimal-safe prompt normalization: 168h vs 16.8h must NOT collide
+        _check(
+            p_cnt,
+            validate_skill.normalize_trigger_prompt("检查 168h 保鲜窗。") != validate_skill.normalize_trigger_prompt("检查 16.8h 保鲜窗。"),
+            "normalize_trigger_prompt must preserve decimal points (168h != 16.8h)",
+        )
+        _check(
+            p_cnt,
+            validate_skill.trigger_prompt_sha256("168h") != validate_skill.trigger_prompt_sha256("16.8h"),
+            "trigger_prompt_sha256 must not collide on 168h vs 16.8h",
+        )
+        ts_dup_prompt = copy.deepcopy(ts_data)
+        ts_dup_prompt[1]["prompt"] = ts_dup_prompt[0]["prompt"] + "  "
+        dup_p_errs: list[str] = []
+        validate_skill._validate_trigger_suite(ts_dup_prompt, dup_p_errs)
+        _check(p_cnt, any("duplicate normalized prompt" in e for e in dup_p_errs), f"Duplicate normalized prompt not caught: {dup_p_errs}")
+
+        # Same-name sibling dir must NOT override self skill_dir mapping
+        fake_self_sib = lk_tmp / "fake_sib" / "ai-video-production"
+        fake_self_sib.mkdir(parents=True, exist_ok=True)
+        (fake_self_sib / "SKILL.md").write_text("# empty stub without anchors\n", encoding="utf-8")
+        same_sib_errs: list[str] = []
+        validate_skill._validate_trigger_suite(
+            ts_data,
+            same_sib_errs,
+            skill_dir=lk_tmp / "skill" / "ai-video-production",
+            sibling_skill_dirs=[fake_self_sib],
+        )
+        _check(p_cnt, not same_sib_errs, f"Same-name sibling dir overwrote self skill mapping: {same_sib_errs}")
+        shutil.rmtree(lk_tmp / "fake_sib")
+
+        # Expanded publishable source scan catches leaks in arbitrary root/subdir files while preserving evals/runs/**
+        extra_pub_f = lk_tmp / "extra_public_note.md"
+        extra_pub_f.write_text("Leaked token: " + "sk-" + "live_0123456789abcdef0123456789\n", encoding="utf-8")
+        ext_sc_e, _ = validate_skill.validate_repo(lk_tmp)
+        _check(p_cnt, any("Potential plaintext secret" in e and "extra_public_note.md" in e for e in ext_sc_e), f"Expanded scan missed root publishable file: {ext_sc_e}")
+        extra_pub_f.unlink()
+
+        # R2-BUG-P0-14: T13 explicitly covers video.sandbox_probe semantically
+        t13_case = next((x for x in ts_data if x.get("id") == "T13"), None)
+        _check(
+            p_cnt,
+            t13_case is not None
+            and "video.sandbox_probe" in (t13_case.get("capability_ids") or [])
+            and ("沙盒" in str(t13_case.get("prompt", "")) or "sandbox" in str(t13_case.get("prompt", "")).lower())
+            and any("video.sandbox_probe" in c for c in (t13_case.get("must_include_concepts") or [])),
+            f"T13 must semantically back video.sandbox_probe in prompt and must_include_concepts: {t13_case}",
+        )
+
+        sib_ov = lk_tmp / "sib_ov"
+        sib_ov.mkdir()
+        shared_clause = "This deliberately duplicated guidance paragraph exceeds eighty characters for video overlap verification."
+        (sib_ov / "doc.md").write_text("Header. " + shared_clause + " Tail.\n", encoding="utf-8")
+        (lk_tmp / "skill" / "ai-video-production" / "references" / "dup_ov.md").write_text("Start. " + shared_clause + " End.\n", encoding="utf-8")
+        ov_errs, _ = validate_skill.validate_repo(lk_tmp, check_overlap_dirs=[sib_ov])
+        _check(p_cnt, any("Overlap" in e and "dup_ov.md" in e for e in ov_errs), f"Body prose overlap not blocked: {ov_errs}")
+        ov_empty_e, _ = validate_skill.validate_repo(lk_tmp, check_overlap_dirs=[])
+        _check(p_cnt, any("--check-overlap" in e for e in ov_empty_e), f"Empty --check-overlap must error: {ov_empty_e}")
+        ov_miss_e, _ = validate_skill.validate_repo(lk_tmp, check_overlap_dirs=[lk_tmp / "no_such_dir"])
+        _check(p_cnt, any("does not exist" in e for e in ov_miss_e), f"Missing --check-overlap target must error: {ov_miss_e}")
+        (lk_tmp / "skill" / "ai-video-production" / "references" / "dup_ov.md").unlink()
+
+        # S14 + S20: relative-path JSON cache key prevents same-basename overwrite/skip
+        sub_json_dir = lk_tmp / "skill" / "ai-video-production" / "assets" / "nested_dup"
+        sub_json_dir.mkdir(parents=True, exist_ok=True)
+        (sub_json_dir / "evals.json").write_text('{"note": "\\u004e\\u0065\\u006f\\u006e_hidden_dup"}\n', encoding="utf-8")
+        dup_json_e, _ = validate_skill.validate_repo(lk_tmp)
+        _check(p_cnt, any("nested_dup/evals.json" in e for e in dup_json_e), f"Same-basename JSON in subdir must not collide with evals/evals.json: {dup_json_e}")
+        shutil.rmtree(sub_json_dir)
+
+        # S14 + S20: overlap advisory-first must NOT suppress later blocking hit; no raw snippet echo; strict UTF-8
+        sib_prio = lk_tmp / "sib_prio"
+        sib_prio.mkdir()
+        generic_safety_line = "Never store any plaintext secret or API key in source files; zero-dependency runtime enforced across all scripts."
+        sensitive_body_copy = "UNIQUE_BODY_PROSE_SECRET_MARKER_99123 duplicated across two manuals exceeding eighty characters for strict blocking test."
+        (sib_prio / "guide.md").write_text(f"{generic_safety_line}\n\n{sensitive_body_copy}\n", encoding="utf-8")
+        prio_target = lk_tmp / "skill" / "ai-video-production" / "references" / "prio_ov.md"
+        prio_target.write_text(f"{generic_safety_line}\n\n{sensitive_body_copy}\n", encoding="utf-8")
+        pr_blk, pr_adv = validate_skill.classify_text_overlap(lk_tmp / "skill" / "ai-video-production", [sib_prio])
+        _check(p_cnt, len(pr_blk) == 1 and len(pr_adv) == 0, f"Blocking overlap must override earlier advisory hit on same pair: blk={pr_blk} adv={pr_adv}")
+        _check(p_cnt, "UNIQUE_BODY_PROSE_SECRET_MARKER_99123" not in pr_blk[0] and str(sib_prio.resolve()) not in pr_blk[0], f"Overlap message must not echo raw snippet or host path: {pr_blk[0]}")
+        prio_target.unlink()
+
+        (sib_prio / "bad_utf8.md").write_bytes(b"\xff\xfeinvalid utf8 bytes")
+        utf_blk, _ = validate_skill.classify_text_overlap(lk_tmp / "skill" / "ai-video-production", [sib_prio])
+        _check(p_cnt, any("UTF-8 decode error" in e for e in utf_blk), f"Invalid UTF-8 in sibling file must fail instead of errors='ignore': {utf_blk}")
+
+        # S20: local blocklist preserves #hashtag entries while skipping '# ' comments
+        (lk_tmp / ".local-blocklist.txt").write_text("# header comment\n## section\n#SecretTag999\n", encoding="utf-8")
+        bl_pat = validate_skill.load_local_blocklist(lk_tmp)
+        _check(p_cnt, bl_pat is not None and bool(bl_pat.search("found #SecretTag999 here")) and not bool(bl_pat.search("header comment")), "Blocklist must keep #tag terms and skip '# ' comments")
+        (lk_tmp / ".local-blocklist.txt").unlink()
+
+        # S20: target repo must load its own postprod_kit.py (no silent fallback when missing or broken)
+        target_kit_fp = lk_tmp / "skill" / "ai-video-production" / "scripts" / "postprod_kit.py"
+        orig_kit_bytes = target_kit_fp.read_bytes()
+        target_kit_fp.unlink()
+        miss_kit_e, _ = validate_skill.validate_repo(lk_tmp)
+        _check(p_cnt, any("Missing required target script" in e for e in miss_kit_e), f"Missing target postprod_kit.py must fail validate_repo: {miss_kit_e}")
+        target_kit_fp.write_text("def broken(:\n", encoding="utf-8")
+        bad_kit_e, _ = validate_skill.validate_repo(lk_tmp)
+        _check(p_cnt, any("Failed to load target" in e for e in bad_kit_e), f"Broken target postprod_kit.py must fail validate_repo: {bad_kit_e}")
+        target_kit_fp.write_bytes(orig_kit_bytes)
+
+        # S20: dead unused constants removed
+        _check(p_cnt, not hasattr(validate_skill, "REQUIRED_COMPLIANCE_KEYS") and not hasattr(validate_skill, "VALID_TRIGGER_ROUTES"), "Dead constants REQUIRED_COMPLIANCE_KEYS / VALID_TRIGGER_ROUTES should be removed")
 
     # CODE-08 Suite A checks: unconditional still_card, source_type enum, CTA backdrop_scrim, 390x844 vs 780x1688
     sc_no_ex_11 = copy.deepcopy(pdp)
@@ -1290,6 +1665,1532 @@ def run_suite_b(counters: dict[str, int]) -> None:
             res_780["pass"] is True and not any("780x1688" in w for w in res_780["warnings"]),
             f"780x1688 19.5:9 screen_recording should pass without warning: {res_780}",
         )
+
+        # 21. motion_profile: stop_motion_replica permits beat-synced pop-ins while STILL rejecting static PPTs
+        p_ppt = td / "static_ppt.mkv"
+        _write_synth_mp4(p_ppt, width=160, height=120, fps=24, total_frames=72, motion_mode="smooth", static_after_frame=0, video_codec="ffv1")
+        res_ppt_std = postprod_kit._probe_with_pyav(p_ppt, [], True, False, "normal", motion_profile="standard")
+        res_ppt_sm = postprod_kit._probe_with_pyav(p_ppt, [], True, False, "normal", motion_profile="stop_motion_replica")
+        _check(p_cnt, res_ppt_std["pass"] is False and res_ppt_sm["pass"] is False, f"Static PPT must fail BOTH profiles: std={res_ppt_std} sm={res_ppt_sm}")
+
+        p_sm = td / "stop_motion_beats.mkv"
+        with av.open(str(p_sm), mode="w") as c_sm:
+            vsm = c_sm.add_stream("ffv1", rate=24)
+            vsm.width, vsm.height, vsm.pix_fmt = 160, 120, "yuv420p"
+            beat_colors = [(200, 40, 40), (40, 190, 60), (50, 90, 220), (220, 200, 40), (190, 60, 210), (40, 200, 200)]
+            for idx in range(72):
+                beat = idx // 12
+                c = beat_colors[beat % len(beat_colors)]
+                arr_sm = np.full((120, 160, 3), 24, dtype=np.uint8)
+                x0 = 10 + (beat * 20) % 90
+                arr_sm[20:100, x0 : x0 + 50, :] = c
+                vf_sm = av.VideoFrame.from_ndarray(arr_sm, format="rgb24").reformat(format="yuv420p")
+                vf_sm.pts = idx
+                vf_sm.time_base = Fraction(1, 24)
+                for pkt in vsm.encode(vf_sm):
+                    c_sm.mux(pkt)
+            for pkt in vsm.encode():
+                c_sm.mux(pkt)
+        res_sm_std = postprod_kit._probe_with_pyav(p_sm, [], True, False, "normal", motion_profile="standard")
+        res_sm_ok = postprod_kit._probe_with_pyav(p_sm, [], True, False, "normal", motion_profile="stop_motion_replica")
+        _check(
+            p_cnt,
+            res_sm_std["pass"] is False and res_sm_ok["pass"] is True and res_sm_ok["video"]["active_jump_count"] >= 4,
+            f"Beat-synced stop-motion should fail standard but pass stop_motion_replica: std={res_sm_std} sm={res_sm_ok}",
+        )
+
+        p_onecut = td / "one_cut_slideshow.mkv"
+        with av.open(str(p_onecut), mode="w") as c_oc:
+            voc = c_oc.add_stream("ffv1", rate=24)
+            voc.width, voc.height, voc.pix_fmt = 160, 120, "yuv420p"
+            for idx in range(72):
+                arr_oc = np.full((120, 160, 3), 24 if idx < 36 else 180, dtype=np.uint8)
+                vf_oc = av.VideoFrame.from_ndarray(arr_oc, format="rgb24").reformat(format="yuv420p")
+                vf_oc.pts = idx
+                vf_oc.time_base = Fraction(1, 24)
+                for pkt in voc.encode(vf_oc):
+                    c_oc.mux(pkt)
+            for pkt in voc.encode():
+                c_oc.mux(pkt)
+        res_oc_sm = postprod_kit._probe_with_pyav(p_onecut, [], True, False, "normal", motion_profile="stop_motion_replica")
+        _check(p_cnt, res_oc_sm["pass"] is False, f"1-cut 2-slide slideshow must fail stop_motion_replica: {res_oc_sm}")
+
+        # 22. PI-B1 adversarial spoofs (real PyAV media + scalar in-memory):
+        # (a) Single 10-frame crossfade between 2 static images -> MUST FAIL
+        img_a = np.full((120, 160, 3), 24, dtype=np.uint8)
+        img_a[15:95, 15:65, :] = (220, 60, 60)
+        img_b = np.full((120, 160, 3), 24, dtype=np.uint8)
+        img_b[25:105, 95:145, :] = (50, 180, 220)
+
+        p_xfade = td / "single_crossfade_10f.mkv"
+        with av.open(str(p_xfade), mode="w") as c_xf:
+            vxf = c_xf.add_stream("ffv1", rate=30)
+            vxf.width, vxf.height, vxf.pix_fmt = 160, 120, "yuv420p"
+            for idx in range(120):
+                if idx < 45:
+                    arr_xf = img_a
+                elif idx < 55:
+                    alpha = (idx - 44) / 10.0
+                    arr_xf = np.clip((1.0 - alpha) * img_a.astype(np.float32) + alpha * img_b.astype(np.float32), 0, 255).astype(np.uint8)
+                else:
+                    arr_xf = img_b
+                vf_xf = av.VideoFrame.from_ndarray(arr_xf, format="rgb24").reformat(format="yuv420p")
+                vf_xf.pts = idx
+                vf_xf.time_base = Fraction(1, 30)
+                for pkt in vxf.encode(vf_xf):
+                    c_xf.mux(pkt)
+            for pkt in vxf.encode():
+                c_xf.mux(pkt)
+        res_xf = postprod_kit._probe_with_pyav(p_xfade, [], True, False, "normal", motion_profile="stop_motion_replica")
+        _check(
+            p_cnt,
+            res_xf["pass"] is False and res_xf["video"]["active_jump_count"] <= 1,
+            f"Single 10-frame crossfade must coalesce to <=1 transition and FAIL stop_motion_replica: {res_xf}",
+        )
+
+        # (b) 2-image ping-pong alternating every 0.5s (with identical average luma!) -> MUST FAIL
+        p_pp = td / "ping_pong_2img.mkv"
+        with av.open(str(p_pp), mode="w") as c_pp:
+            vpp = c_pp.add_stream("ffv1", rate=30)
+            vpp.width, vpp.height, vpp.pix_fmt = 160, 120, "yuv420p"
+            for idx in range(120):
+                arr_pp = img_a if ((idx // 15) % 2 == 0) else img_b
+                vf_pp = av.VideoFrame.from_ndarray(arr_pp, format="rgb24").reformat(format="yuv420p")
+                vf_pp.pts = idx
+                vf_pp.time_base = Fraction(1, 30)
+                for pkt in vpp.encode(vf_pp):
+                    c_pp.mux(pkt)
+            for pkt in vpp.encode():
+                c_pp.mux(pkt)
+        res_pp = postprod_kit._probe_with_pyav(p_pp, [], True, False, "normal", motion_profile="stop_motion_replica")
+        _check(
+            p_cnt,
+            res_pp["pass"] is False and res_pp["video"]["unique_visual_states"] <= 2 and res_pp["video"]["ping_pong_detected"] is True,
+            f"2-image ping-pong loop must FAIL stop_motion_replica: {res_pp}",
+        )
+
+        # (c) Static image with periodic global brightness flicker -> MUST FAIL
+        p_flk = td / "brightness_flicker.mkv"
+        with av.open(str(p_flk), mode="w") as c_flk:
+            vflk = c_flk.add_stream("ffv1", rate=30)
+            vflk.width, vflk.height, vflk.pix_fmt = 160, 120, "yuv420p"
+            for idx in range(120):
+                shift = 12 if ((idx // 8) % 2 == 1) else 0
+                arr_flk = np.clip(img_a.astype(np.int16) + shift, 0, 255).astype(np.uint8)
+                vf_flk = av.VideoFrame.from_ndarray(arr_flk, format="rgb24").reformat(format="yuv420p")
+                vf_flk.pts = idx
+                vf_flk.time_base = Fraction(1, 30)
+                for pkt in vflk.encode(vf_flk):
+                    c_flk.mux(pkt)
+            for pkt in vflk.encode():
+                c_flk.mux(pkt)
+        res_flk = postprod_kit._probe_with_pyav(p_flk, [], True, False, "normal", motion_profile="stop_motion_replica")
+        _check(
+            p_cnt,
+            res_flk["pass"] is False and res_flk["video"]["active_jump_count"] == 0,
+            f"Global brightness flicker must FAIL stop_motion_replica with 0 structural jumps: {res_flk}",
+        )
+
+        # (d) Direct 4-arg in-memory scalar adversarial tests (crossfade, ping-pong, flicker -> ALL FAIL)
+        def _eval_scalar_acc(acc_obj: Any) -> dict[str, Any]:
+            return postprod_kit._evaluate_probe_metrics(
+                backend="pyav",
+                width=720,
+                height=1280,
+                fps=30.0,
+                pix_fmt="yuv420p",
+                stats=acc_obj.summary(),
+                exempt_ranges=[],
+                audio_info={"has_audio": False, "skipped_by_silent_pdp": True, "measurement_status": "SKIPPED"},
+                silent_pdp=True,
+                screen_recording=False,
+                black_profile="normal",
+                motion_profile="stop_motion_replica",
+            )
+
+        acc_xf = postprod_kit._FrameDiffAccumulator(fps=30.0, exempt_ranges=[], black_profile="normal")
+        for i in range(120):
+            in_xf = 45 <= i < 55
+            acc_xf.push_frame(i / 30.0, 100.0 + (i - 44) if in_xf else (100.0 if i < 45 else 110.0), 3.0 if in_xf else 0.0, 3.0 if in_xf else 0.0)
+        r_s_xf = _eval_scalar_acc(acc_xf)
+        _check(p_cnt, r_s_xf["pass"] is False and r_s_xf["video"]["active_jump_count"] <= 1, f"Scalar 10-frame crossfade must FAIL: {r_s_xf}")
+
+        acc_pp = postprod_kit._FrameDiffAccumulator(fps=30.0, exempt_ranges=[], black_profile="normal")
+        for i in range(120):
+            is_cut = (i > 0 and i % 15 == 0)
+            luma_v = 100.0 if ((i // 15) % 2 == 0) else 120.0
+            acc_pp.push_frame(i / 30.0, luma_v, 25.0 if is_cut else 0.0, 25.0 if is_cut else 0.0)
+        r_s_pp = _eval_scalar_acc(acc_pp)
+        _check(p_cnt, r_s_pp["pass"] is False, f"Scalar 2-image ping-pong must FAIL: {r_s_pp}")
+
+        acc_flk = postprod_kit._FrameDiffAccumulator(fps=30.0, exempt_ranges=[], black_profile="normal")
+        for i in range(120):
+            is_flk = (i > 0 and i % 8 == 0)
+            luma_v = 104.0 if ((i // 8) % 2 == 1) else 100.0
+            acc_flk.push_frame(i / 30.0, luma_v, 4.0 if is_flk else 0.0, 4.0 if is_flk else 0.0)
+        r_s_flk = _eval_scalar_acc(acc_flk)
+        _check(p_cnt, r_s_flk["pass"] is False and r_s_flk["video"]["active_jump_count"] == 0, f"Scalar luminance flicker must FAIL: {r_s_flk}")
+
+        # 23. S1-3: Measured true peak ceiling tightened from -1.0 to <= -2.0 dBTP (unrounded finite comparison)
+        p_tp_hot = td / "tp_minus_1_5.mp4"
+        _write_synth_mp4(p_tp_hot, width=160, height=120, fps=24, total_frames=48, motion_mode="smooth", audio_amp=0.86)
+        res_tp_hot = postprod_kit._probe_with_pyav(p_tp_hot, [], False, False, "normal")
+        _check(
+            p_cnt,
+            res_tp_hot["pass"] is False
+            and (res_tp_hot["audio"].get("true_peak_dbtp") or -99.0) > -2.0
+            and any("-2.0 dBTP hard ceiling" in e for e in res_tp_hot["hard_fails"]),
+            f"Audio > -2.0 dBTP must HARD FAIL probe: {res_tp_hot}",
+        )
+        # Unrounded raw -1.9994 dBTP (rounds to -1.999, or even -1.9999 rounding to -2.000) MUST still fail
+        r_unrounded = postprod_kit._evaluate_probe_metrics(
+            backend="pyav",
+            width=720,
+            height=1280,
+            fps=24.0,
+            pix_fmt="yuv420p",
+            stats={"frame_count": 48, "duration_s": 2.0, "black_hard": [], "black_warn": [], "total_pairs": 47, "active_pairs": 47, "raw_dup_ratio": 0.0, "active_dup_ratio": 0.0, "raw_freeze_max": 0.0, "active_freeze_max": 0.0},
+            exempt_ranges=[],
+            audio_info={"has_audio": True, "measurement_status": "OK", "sample_peak": 0.78, "integrated_lufs": -15.5, "true_peak_dbtp": -2.0, "true_peak_dbtp_raw": -1.9996},
+            silent_pdp=False,
+            screen_recording=False,
+            black_profile="normal",
+        )
+        _check(p_cnt, r_unrounded["pass"] is False and any("-2.0 dBTP hard ceiling" in e for e in r_unrounded["hard_fails"]), f"Unrounded -1.9996 dBTP must fail: {r_unrounded}")
+
+        # 23b. S10: NaN/Inf audio samples must hard-fail across PyAV (NumPy + pure-Python), FFmpeg CLI, and _evaluate_probe_metrics
+        r_nan_eval = postprod_kit._evaluate_probe_metrics(
+            backend="pyav",
+            width=720,
+            height=1280,
+            fps=24.0,
+            pix_fmt="yuv420p",
+            stats={"frame_count": 48, "duration_s": 2.0, "black_hard": [], "black_warn": [], "total_pairs": 47, "active_pairs": 47, "raw_dup_ratio": 0.0, "active_dup_ratio": 0.0, "raw_freeze_max": 0.0, "active_freeze_max": 0.0},
+            exempt_ranges=[],
+            audio_info={"has_audio": True, "measurement_status": "OK", "sample_peak": float("nan"), "integrated_lufs": -15.5, "true_peak_dbtp": -3.0, "true_peak_dbtp_raw": -3.0},
+            silent_pdp=False,
+            screen_recording=False,
+            black_profile="normal",
+        )
+        _check(p_cnt, r_nan_eval["pass"] is False, f"NaN sample_peak must hard-fail _evaluate_probe_metrics: {r_nan_eval}")
+
+        af_nan = av.AudioFrame.from_ndarray(np.array([[0.1, float("nan"), -0.1, 0.0]], dtype=np.float32), format="fltp", layout="mono")
+        _check(p_cnt, not math.isfinite(postprod_kit._sample_peak_from_pyav_frame(af_nan)), "_sample_peak_from_pyav_frame must return non-finite for NaN sample")
+        af_inf = av.AudioFrame.from_ndarray(np.array([[0.1, float("inf"), -0.1, 0.0]], dtype=np.float32), format="fltp", layout="mono")
+        _check(p_cnt, not math.isfinite(postprod_kit._sample_peak_from_pyav_frame(af_inf)), "_sample_peak_from_pyav_frame must return non-finite for Inf sample")
+
+        p_nan_mkv = td / "nan_audio.mkv"
+        with av.open(str(p_nan_mkv), mode="w") as c_nan:
+            v_n = c_nan.add_stream("ffv1", rate=24)
+            v_n.width, v_n.height, v_n.pix_fmt = 160, 120, "yuv420p"
+            a_n = c_nan.add_stream("pcm_f32le", rate=48000, layout="mono")
+            for idx in range(24):
+                arr_n = np.full((120, 160, 3), 30, dtype=np.uint8)
+                x = (idx * 7) % 120
+                arr_n[20:52, x : x + 32, 0] = 220
+                vf_n = av.VideoFrame.from_ndarray(arr_n, format="rgb24").reformat(format="yuv420p")
+                vf_n.pts = idx
+                vf_n.time_base = Fraction(1, 24)
+                for pkt in v_n.encode(vf_n):
+                    c_nan.mux(pkt)
+            for pkt in v_n.encode():
+                c_nan.mux(pkt)
+            f32_arr = np.zeros((1, 48000), dtype=np.float32)
+            f32_arr[0, 500] = np.float32("nan")
+            for st in range(0, 48000, 1024):
+                blk = np.ascontiguousarray(f32_arr[:, st : st + 1024])
+                af_blk = av.AudioFrame.from_ndarray(blk, format="flt", layout="mono")
+                af_blk.sample_rate = 48000
+                af_blk.pts = st
+                af_blk.time_base = Fraction(1, 48000)
+                for pkt in a_n.encode(af_blk):
+                    c_nan.mux(pkt)
+            for pkt in a_n.encode():
+                c_nan.mux(pkt)
+        res_nan_np = postprod_kit._probe_with_pyav(p_nan_mkv, [], False, False, "normal")
+        _check(p_cnt, res_nan_np["pass"] is False and "NON_FINITE_AUDIO_SAMPLES" in str(res_nan_np["audio"].get("measurement_status")), f"PyAV NumPy must reject NaN audio samples: {res_nan_np}")
+        with mock.patch.object(postprod_kit, "_has_mod", side_effect=lambda name: False if name == "numpy" else orig_has_mod(name)):
+            res_nan_py = postprod_kit._probe_with_pyav(p_nan_mkv, [], False, False, "normal")
+        _check(p_cnt, res_nan_py["pass"] is False and "NON_FINITE_AUDIO_SAMPLES" in str(res_nan_py["audio"].get("measurement_status")), f"PyAV pure-Python must reject NaN audio samples: {res_nan_py}")
+        res_nan_silpdp = postprod_kit._probe_with_pyav(p_nan_mkv, [], True, False, "normal")
+        _check(p_cnt, res_nan_silpdp["pass"] is False, f"silent_pdp with NaN audio stream must hard-fail: {res_nan_silpdp}")
+
+        # Mocked FFmpeg CLI path: verify unrounded lavfi.r128.true_peak (-1.996 dBTP even when Summary rounds to -2.0) AND NaN f32 PCM rejection
+        def _run_mocked_ffmpeg_cli(*, eb_stdout: str, pcm_bytes: bytes) -> dict[str, Any]:
+            fp_meta = {
+                "format": {"duration": "1.0"},
+                "streams": [
+                    {"codec_type": "video", "width": 160, "height": 120, "pix_fmt": "yuv420p", "avg_frame_rate": "24/1", "r_frame_rate": "24/1", "start_time": "0.0"},
+                    {"codec_type": "audio", "channels": 1, "sample_rate": "48000", "start_time": "0.0", "duration": "1.0"},
+                ],
+            }
+            pts_meta = {"frames": [{"pts_time": f"{i / 24.0:.6f}"} for i in range(24)]}
+            frame_sz4 = max(16, 160 // 4) * max(16, 120 // 4)
+            frame_sz8 = max(8, 160 // 8) * max(8, 120 // 8)
+            raw4 = b"".join(bytes([30 + ((i * 9) % 180)]) * frame_sz4 for i in range(24))
+            raw8 = b"".join(bytes([30 + ((i * 9) % 180)]) * frame_sz8 for i in range(24))
+
+            class _FakePopen:
+                def __init__(self, payload: bytes) -> None:
+                    self.stdout = io.BytesIO(payload)
+                    self.stderr = io.BytesIO(b"")
+
+                def wait(self, timeout: int = 60) -> int:
+                    return 0
+
+            def _fake_run(cmd: list[str], **kwargs: Any) -> Any:
+                if "-show_frames" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(pts_meta), stderr="")
+                if "-show_format" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(fp_meta), stderr="")
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=eb_stdout,
+                    stderr="Summary:\n  Integrated loudness:\n    I: -15.5 LUFS\n  True peak:\n    Peak: -2.0 dBFS\n",
+                )
+
+            popen_seq = iter([_FakePopen(raw4), _FakePopen(raw8), _FakePopen(pcm_bytes)])
+            with mock.patch.object(postprod_kit.subprocess, "run", side_effect=_fake_run), mock.patch.object(
+                postprod_kit.subprocess, "Popen", side_effect=lambda *a, **kw: next(popen_seq)
+            ):
+                return postprod_kit._probe_with_ffmpeg_cli(td / "fake.mp4", "ffmpeg", "ffprobe", [], False, False, "normal")
+
+        pcm_clean = struct.pack("<48000f", *([0.2] * 48000))
+        res_cli_unrounded = _run_mocked_ffmpeg_cli(eb_stdout="lavfi.r128.true_peak=0.794700\n", pcm_bytes=pcm_clean)
+        _check(
+            p_cnt,
+            res_cli_unrounded["pass"] is False and any("-2.0 dBTP hard ceiling" in e for e in res_cli_unrounded["hard_fails"]),
+            f"FFmpeg CLI unrounded true_peak (-1.9959 dBTP) must fail even if Summary prints -2.0: {res_cli_unrounded}",
+        )
+        pcm_with_nan = struct.pack("<4f", 0.1, float("nan"), 0.1, 0.1) + struct.pack("<47996f", *([0.1] * 47996))
+        res_cli_nan = _run_mocked_ffmpeg_cli(eb_stdout="lavfi.r128.true_peak=0.500000\n", pcm_bytes=pcm_with_nan)
+        _check(
+            p_cnt,
+            res_cli_nan["pass"] is False and "NON_FINITE_AUDIO_SAMPLES" in str(res_cli_nan["audio"].get("measurement_status")),
+            f"FFmpeg CLI must reject NaN PCM samples: {res_cli_nan}",
+        )
+
+        # 24. S1-4 & S12: review-sheet streaming dual-decode, left-bench/right-final, 25fps 26f monotonic timeline, bounded tail, safe commit, rotation, exit 2
+        if importlib.util.find_spec("PIL") is None:
+            print("  [Suite B] SKIPPED review-sheet tests (Pillow/PIL not installed).")
+            counters["skipped"] += 1
+        else:
+            from PIL import Image  # type: ignore
+
+            # (a) Normal 8s final + shorter 3s benchmark -> left=bench/right=final, multi-page (<=6 pairs/page), short bench missing slots, tail+last covered
+            p_rs_final = td / "rs_final_8s.mp4"
+            p_rs_bench = td / "rs_bench_3s.mp4"
+            _write_synth_mp4(p_rs_final, width=160, height=284, fps=24, total_frames=192, motion_mode="smooth", audio_amp=0.18)
+            _write_synth_mp4(p_rs_bench, width=160, height=120, fps=24, total_frames=72, motion_mode="smooth", audio_amp=0.18)
+            rs_out = td / "rs_out_main"
+            rs_proc = subprocess.run(
+                [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "review-sheet", str(p_rs_final), "--benchmark", str(p_rs_bench), "--out-dir", str(rs_out), "--interval", "1.0", "--json"],
+                capture_output=True,
+                text=True,
+            )
+            rs_res = json.loads(rs_proc.stdout)
+            _check(p_cnt, rs_proc.returncode == 0 and rs_res["coverage_complete"] is True and rs_res["max_sample_gap_s"] <= 1.0, f"review-sheet normal failed: {rs_res}")
+            rs_manifest = json.loads((rs_out / "review_sheet_manifest.json").read_text(encoding="utf-8"))
+            _check(p_cnt, rs_manifest["layout"] == "left_benchmark_right_final", f"Expected left_benchmark_right_final layout: {rs_manifest.get('layout')}")
+            _check(p_cnt, rs_manifest["manual_review_required"] is True and len(rs_manifest["pages"]) >= 2, f"Expected >=2 pages (<=6 pairs/page): {rs_manifest['pages']}")
+            _check(p_cnt, all(len(pg["sample_indices"]) <= 6 for pg in rs_manifest["pages"]), "Every review page must hold <=6 pairs")
+            _check(p_cnt, any(sm["is_last_decodable"] for sm in rs_manifest["samples"]) and any(sm["is_tail_anchor"] for sm in rs_manifest["samples"]), "Must cover both tail (dur-0.2) and actual last decodable frame")
+            _check(p_cnt, rs_manifest["benchmark_video"]["short_benchmark_missing_slots"] >= 4, f"Short benchmark must mark missing slots without looping: {rs_manifest['benchmark_video']}")
+            for pg in rs_manifest["pages"]:
+                pg_fp = rs_out / pg["filename"]
+                _check(p_cnt, pg_fp.exists() and postprod_kit._sha256_file(pg_fp) == pg["sha256"], f"Page SHA-256 mismatch: {pg}")
+
+            # (a2) S12: 25fps / 26-frame short clip + benchmark -> strictly monotonic timeline (no 0.00->1.00->0.80 inversion) + left=bench / right=final pixel proof
+            p_25_bench = td / "rs_25fps_26f_bench.mkv"
+            p_25_final = td / "rs_25fps_26f_final.mkv"
+            for out_fp, rgb_col in ((p_25_bench, (20, 50, 235)), (p_25_final, (30, 225, 50))):
+                with av.open(str(out_fp), mode="w") as c25:
+                    v25 = c25.add_stream("ffv1", rate=25)
+                    v25.width, v25.height, v25.pix_fmt = 120, 120, "yuv420p"
+                    for fi in range(26):
+                        arr25 = np.empty((120, 120, 3), dtype=np.uint8)
+                        arr25[:, :, 0] = rgb_col[0]
+                        arr25[:, :, 1] = rgb_col[1]
+                        arr25[:, :, 2] = rgb_col[2]
+                        vf25 = av.VideoFrame.from_ndarray(arr25, format="rgb24").reformat(format="yuv420p")
+                        vf25.pts = fi
+                        vf25.time_base = Fraction(1, 25)
+                        for pkt in v25.encode(vf25):
+                            c25.mux(pkt)
+                    for pkt in v25.encode():
+                        c25.mux(pkt)
+            rs_25_out = td / "rs_25fps_26f_out"
+            rs_25, rc_25 = postprod_kit.generate_review_sheets(p_25_final, rs_25_out, benchmark_path=p_25_bench, interval_s=1.0)
+            _check(p_cnt, rc_25 == 0 and rs_25["coverage_complete"] is True, f"25fps 26f review-sheet failed: {rs_25}")
+            man_25 = json.loads((rs_25_out / "review_sheet_manifest.json").read_text(encoding="utf-8"))
+            ts_25 = man_25["actual_sample_timestamps_s"]
+            _check(p_cnt, len(ts_25) == 3 and all(ts_25[i + 1] > ts_25[i] for i in range(len(ts_25) - 1)), f"25fps 26f timestamps must be strictly increasing (got {ts_25})")
+            _check(p_cnt, ts_25[0] == 0.0 and ts_25[-1] == 1.0 and 0.75 <= ts_25[1] < 1.0, f"25fps 26f expected 0.0 < tail < 1.0, got {ts_25}")
+            bts_25 = [sm["benchmark_t_s"] for sm in man_25["samples"]]
+            _check(p_cnt, all(b is not None for b in bts_25) and all(bts_25[i + 1] >= bts_25[i] for i in range(len(bts_25) - 1)) and bts_25[1] < 1.0, f"Benchmark timestamps must track sorted timeline monotonically: {bts_25}")
+            _check(p_cnt, man_25["final_video"]["duration_s"] > man_25["final_video"]["last_decodable_frame_t_s"], f"Full duration_s must be separated from last_decodable_frame_t_s: {man_25['final_video']}")
+            with Image.open(rs_25_out / man_25["pages"][0]["filename"]) as pg_im:
+                # Pair 0 starts at ox=8, oy=8+28=36; Left cell (Benchmark=BLUE) is [8..128], Right cell (Final=GREEN) is [134..254]
+                l_px = pg_im.getpixel((68, 96))
+                r_px = pg_im.getpixel((194, 96))
+            _check(p_cnt, l_px[2] > l_px[1] + 100 and r_px[1] > r_px[2] + 100, f"Left tile must be Benchmark (blue) and Right tile Final (green); got L={l_px}, R={r_px}")
+
+            # (a3) S12: Unrounded max_gap > 1.0 (e.g. 1.0005s) must fail strictly with exit 1 (no +1e-4 grace)
+            p_gap = td / "rs_gap_1_0005.mkv"
+            with av.open(str(p_gap), mode="w") as c_gap:
+                v_g = c_gap.add_stream("ffv1", rate=24)
+                v_g.width, v_g.height, v_g.pix_fmt = 120, 120, "yuv420p"
+                v_g.codec_context.time_base = Fraction(1, 10000)
+                for pts_v in (0, 10005, 15000):
+                    arr_g = np.full((120, 120, 3), 50, dtype=np.uint8)
+                    vf_g = av.VideoFrame.from_ndarray(arr_g, format="rgb24").reformat(format="yuv420p")
+                    vf_g.pts = pts_v
+                    vf_g.time_base = Fraction(1, 10000)
+                    for pkt in v_g.encode(vf_g):
+                        c_gap.mux(pkt)
+                for pkt in v_g.encode():
+                    c_gap.mux(pkt)
+            rs_gap, rc_gap = postprod_kit.generate_review_sheets(p_gap, td / "rs_gap_out", interval_s=1.0)
+            _check(p_cnt, rc_gap == 1 and rs_gap["coverage_complete"] is False and any("MAX_SAMPLE_GAP_EXCEEDED" in i for i in rs_gap["coverage_issues"]), f"Gap 1.0005s must strictly fail with exit 1: {rs_gap}")
+
+            # (a4) S12: Benchmark missing PTS must mark coverage_complete=False and BENCHMARK_PTS_INCOMPLETE (exit 1)
+            orig_bench_adv = postprod_kit._StreamingBenchmarkSampler._advance
+
+            def _missing_pts_bench_adv(self_s: Any) -> bool:
+                ok_a = orig_bench_adv(self_s)
+                if ok_a and self_s.frame_count == 1:
+                    self_s.pts_incomplete = True
+                return ok_a
+
+            with mock.patch.object(postprod_kit._StreamingBenchmarkSampler, "_advance", _missing_pts_bench_adv):
+                rs_bpts, rc_bpts = postprod_kit.generate_review_sheets(p_25_final, td / "rs_bpts_out", benchmark_path=p_25_bench, interval_s=1.0)
+            _check(p_cnt, rc_bpts == 1 and rs_bpts["coverage_complete"] is False and any("BENCHMARK_PTS_INCOMPLETE" in i for i in rs_bpts["coverage_issues"]), f"Benchmark missing PTS must fail coverage_complete: {rs_bpts}")
+
+            # (a5) S12: Duplicate-PTS tail cache stays bounded & flags NON_MONOTONIC_PTS
+            p_dup_pts = td / "rs_dup_pts.mkv"
+            with av.open(str(p_dup_pts), mode="w") as c_dp:
+                v_dp = c_dp.add_stream("ffv1", rate=24)
+                v_dp.width, v_dp.height, v_dp.pix_fmt = 80, 80, "yuv420p"
+                for fi in range(20):
+                    arr_dp = np.full((80, 80, 3), 40 + fi, dtype=np.uint8)
+                    vf_dp = av.VideoFrame.from_ndarray(arr_dp, format="rgb24").reformat(format="yuv420p")
+                    vf_dp.pts = fi
+                    vf_dp.time_base = Fraction(1, 24)
+                    for pkt in v_dp.encode(vf_dp):
+                        c_dp.mux(pkt)
+                for pkt in v_dp.encode():
+                    c_dp.mux(pkt)
+            orig_av_open = av.open
+
+            class _DupPtsContainerProxy:
+                def __init__(self, inner: Any) -> None:
+                    self._inner = inner
+                    self.streams = inner.streams
+                    self.duration = inner.duration
+
+                def decode(self, video: int = 0) -> Any:
+                    for fr in self._inner.decode(video=video):
+                        fr.pts = 0
+                        yield fr
+
+                def close(self) -> None:
+                    self._inner.close()
+
+            with mock.patch.object(av, "open", side_effect=lambda p, *a, **kw: _DupPtsContainerProxy(orig_av_open(p, *a, **kw))):
+                rs_dp, rc_dp = postprod_kit.generate_review_sheets(p_dup_pts, td / "rs_dup_pts_out", interval_s=1.0)
+            _check(p_cnt, rc_dp == 1 and rs_dp["coverage_complete"] is False and any("NON_MONOTONIC_PTS" in i for i in rs_dp["coverage_issues"]), f"Duplicate PTS must fail coverage_complete cleanly: {rs_dp}")
+
+            # (a6) S12: Output commit failure preserves previous complete review sheet set untouched (pure & mixed dirs)
+            rs_pres_dir = td / "rs_preserve_test"
+            rs_init, rc_init = postprod_kit.generate_review_sheets(p_25_final, rs_pres_dir, benchmark_path=p_25_bench, interval_s=1.0)
+            _check(p_cnt, rc_init == 0, f"Initial preserve fixture failed: {rs_init}")
+            snap_before = {p.name: postprod_kit._sha256_file(p) for p in sorted(rs_pres_dir.iterdir()) if p.is_file()}
+            with mock.patch.object(postprod_kit.os, "rename", side_effect=PermissionError("simulated Windows file lock")):
+                rs_lk_fail, rc_lk_fail = postprod_kit.generate_review_sheets(p_rs_final, rs_pres_dir, interval_s=1.0)
+            snap_after = {p.name: postprod_kit._sha256_file(p) for p in sorted(rs_pres_dir.iterdir()) if p.is_file()}
+            _check(p_cnt, rc_lk_fail == 2 and rs_lk_fail.get("error_code") == "OUTPUT_DIR_ERROR" and snap_before == snap_after, f"Failed commit must preserve previous review sheets: rc={rc_lk_fail} before={snap_before} after={snap_after}")
+
+            # Mixed dir rollback test: unrelated file + previous review sheets both preserved on replace PermissionError
+            (rs_pres_dir / "keep_notes.txt").write_text("unrelated user artifact", encoding="utf-8")
+            snap_mixed_before = {p.name: postprod_kit._sha256_file(p) for p in sorted(rs_pres_dir.iterdir()) if p.is_file()}
+            real_os_replace = os.replace
+            replace_calls = [0]
+
+            def _flaky_replace(src: Any, dst: Any) -> None:
+                replace_calls[0] += 1
+                if replace_calls[0] == 2:
+                    raise PermissionError("simulated mid-commit lock")
+                real_os_replace(src, dst)
+
+            with mock.patch.object(postprod_kit.os, "replace", side_effect=_flaky_replace):
+                rs_mix_fail, rc_mix_fail = postprod_kit.generate_review_sheets(p_rs_final, rs_pres_dir, interval_s=1.0)
+            snap_mixed_after = {p.name: postprod_kit._sha256_file(p) for p in sorted(rs_pres_dir.iterdir()) if p.is_file()}
+            _check(p_cnt, rc_mix_fail == 2 and snap_mixed_before == snap_mixed_after, f"Mixed-dir mid-commit lock must roll back cleanly: before={snap_mixed_before} after={snap_mixed_after}")
+
+            # (a7) S12: Rotation metadata (DISPLAYMATRIX set_display_rotation(90)) rotates landscape 64x32 -> portrait 32x64
+            p_rot90 = td / "rs_rot90.mp4"
+            with av.open(str(p_rot90), mode="w") as c_r90:
+                v_r90 = c_r90.add_stream("mpeg4", rate=24)
+                v_r90.width, v_r90.height, v_r90.pix_fmt = 64, 32, "yuv420p"
+                v_r90.set_display_rotation(90)
+                for fi in range(6):
+                    arr_r = np.full((32, 64, 3), 20, dtype=np.uint8)
+                    arr_r[0:10, 0:10, :] = (230, 30, 30)
+                    vf_r = av.VideoFrame.from_ndarray(arr_r, format="rgb24").reformat(format="yuv420p")
+                    vf_r.pts = fi
+                    vf_r.time_base = Fraction(1, 24)
+                    for pkt in v_r90.encode(vf_r):
+                        c_r90.mux(pkt)
+                for pkt in v_r90.encode():
+                    c_r90.mux(pkt)
+            rs_rot_out = td / "rs_rot90_out"
+            rs_rot, rc_rot = postprod_kit.generate_review_sheets(p_rot90, rs_rot_out, interval_s=1.0)
+            _check(p_cnt, rc_rot == 0, f"Rotated MP4 review-sheet failed: {rs_rot}")
+            man_rot = json.loads((rs_rot_out / "review_sheet_manifest.json").read_text(encoding="utf-8"))
+            _check(p_cnt, man_rot["pages"][0]["height"] > man_rot["pages"][0]["width"], f"Rotated 90deg 64x32 tile must be portrait: {man_rot['pages'][0]}")
+
+            # (a8) S12: Exit code 2 boundaries (out_dir is existing file, mkdtemp OSError, 0-frame stream, runtime ImportError)
+            not_a_dir = td / "existing_file.txt"
+            not_a_dir.write_text("file", encoding="utf-8")
+            rs_fdir, rc_fdir = postprod_kit.generate_review_sheets(p_25_final, not_a_dir, interval_s=1.0)
+            _check(p_cnt, rc_fdir == 2 and rs_fdir.get("error_code") == "OUTPUT_DIR_ERROR", f"out_dir as file must exit 2: {rs_fdir}")
+            with mock.patch.object(postprod_kit.tempfile, "mkdtemp", side_effect=PermissionError("no staging write")):
+                rs_mkt, rc_mkt = postprod_kit.generate_review_sheets(p_25_final, td / "rs_mkdtemp_fail", interval_s=1.0)
+            _check(p_cnt, rc_mkt == 2 and rs_mkt.get("error_code") == "OUTPUT_DIR_ERROR", f"mkdtemp OSError must exit 2: {rs_mkt}")
+
+            class _ZeroFrameProxy:
+                def __init__(self, inner: Any) -> None:
+                    self._inner = inner
+                    self.streams = inner.streams
+                    self.duration = inner.duration
+
+                def decode(self, video: int = 0) -> Any:
+                    return iter(())
+
+                def close(self) -> None:
+                    self._inner.close()
+
+            with mock.patch.object(av, "open", side_effect=lambda p, *a, **kw: _ZeroFrameProxy(orig_av_open(p, *a, **kw))):
+                rs_0f, rc_0f = postprod_kit.generate_review_sheets(p_25_final, td / "rs_0f_out", interval_s=1.0)
+            _check(p_cnt, rc_0f == 2 and rs_0f.get("error_code") == "ZERO_FRAMES", f"0-frame video must exit 2: {rs_0f}")
+
+            real_import = __import__
+
+            def _fail_pil_import(name: str, *a: Any, **kw: Any) -> Any:
+                if name == "PIL":
+                    raise ImportError("simulated PIL runtime import failure")
+                return real_import(name, *a, **kw)
+
+            with mock.patch("builtins.__import__", side_effect=_fail_pil_import):
+                rs_imp, rc_imp = postprod_kit.generate_review_sheets(p_25_final, td / "rs_imp_fail", interval_s=1.0)
+            _check(p_cnt, rc_imp == 2 and rs_imp.get("error_code") == "MISSING_DEPENDENCY", f"Runtime ImportError must exit 2: {rs_imp}")
+
+            # (b) VFR video -> still renders review sheets cleanly with vfr_detected=True
+            rs_vfr_out = td / "rs_vfr_out"
+            rs_vfr, rc_vfr = postprod_kit.generate_review_sheets(p_vfr, rs_vfr_out, interval_s=0.5)
+            _check(p_cnt, rc_vfr == 0 and rs_vfr["vfr_detected"] is True and rs_vfr["coverage_complete"] is True, f"VFR review-sheet failed: {rs_vfr}")
+
+            # (c) Very short 1-frame clip -> passes cleanly with 1 sample covering last decodable frame
+            rs_1f_out = td / "rs_1f_out"
+            rs_1f, rc_1f = postprod_kit.generate_review_sheets(p_1f, rs_1f_out, interval_s=1.0)
+            _check(p_cnt, rc_1f == 0 and rs_1f["sample_count"] == 1 and rs_1f["coverage_complete"] is True, f"1-frame review-sheet failed: {rs_1f}")
+
+            # (d) Odd dimensions (163x123 yuv420p ffv1) + >540x960 capping + landscape/portrait swap
+            p_odd = td / "rs_odd_163x123.mkv"
+            with av.open(str(p_odd), mode="w") as c_odd:
+                v_odd = c_odd.add_stream("ffv1", rate=24)
+                v_odd.width, v_odd.height, v_odd.pix_fmt = 163, 123, "yuv420p"
+                for idx in range(24):
+                    arr_o = np.full((123, 163, 3), 40, dtype=np.uint8)
+                    arr_o[10:60, 10:80, :] = (210, 90, 40)
+                    vf_o = av.VideoFrame.from_ndarray(arr_o, format="rgb24").reformat(format="yuv420p")
+                    vf_o.pts = idx
+                    vf_o.time_base = Fraction(1, 24)
+                    for pkt in v_odd.encode(vf_o):
+                        c_odd.mux(pkt)
+                for pkt in v_odd.encode():
+                    c_odd.mux(pkt)
+            rs_odd_out = td / "rs_odd_out"
+            rs_odd, rc_odd = postprod_kit.generate_review_sheets(p_odd, rs_odd_out, interval_s=0.5)
+            _check(p_cnt, rc_odd == 0 and rs_odd["coverage_complete"] is True, f"Odd-dim yuv420p bicubic chroma review-sheet failed: {rs_odd}")
+
+            # (e) >600 sample cap MUST error exit 2 (never coarsen interval)
+            rs_cap_out = td / "rs_cap_out"
+            rs_cap, rc_cap = postprod_kit.generate_review_sheets(p_rs_final, rs_cap_out, interval_s=0.01)
+            _check(p_cnt, rc_cap == 2 and rs_cap.get("error_code") == "SAMPLE_LIMIT_EXCEEDED", f">600 sample cap must fail with exit 2: {rs_cap}")
+
+            # (f) Invalid interval (>1.0 or <=0), corrupt file, HDR video, and missing PIL -> exit 2
+            _, rc_int_hi = postprod_kit.generate_review_sheets(p_rs_final, td / "rs_bad_int", interval_s=1.5)
+            _, rc_int_lo = postprod_kit.generate_review_sheets(p_rs_final, td / "rs_bad_int2", interval_s=0.0)
+            _check(p_cnt, rc_int_hi == 2 and rc_int_lo == 2, f"Invalid intervals must exit 2: {rc_int_hi}, {rc_int_lo}")
+
+            p_corrupt = td / "corrupt.mp4"
+            p_corrupt.write_bytes(b"not a valid mp4 stream")
+            _, rc_corrupt = postprod_kit.generate_review_sheets(p_corrupt, td / "rs_corrupt", interval_s=1.0)
+            _check(p_cnt, rc_corrupt == 2, f"Corrupt video must exit 2, got {rc_corrupt}")
+
+            rs_hdr, rc_hdr = postprod_kit.generate_review_sheets(p_hdr, td / "rs_hdr", interval_s=1.0)
+            _check(p_cnt, rc_hdr == 2 and rs_hdr.get("error_code") == "UNSUPPORTED_HDR_COLORSPACE", f"HDR review-sheet must reject with exit 2: {rs_hdr}")
+
+            with mock.patch.object(postprod_kit, "_has_mod", side_effect=lambda name: False if name == "PIL" else orig_has_mod(name)):
+                rs_nopil, rc_nopil = postprod_kit.generate_review_sheets(p_rs_final, td / "rs_nopil", interval_s=1.0)
+            _check(p_cnt, rc_nopil == 2 and rs_nopil.get("error_code") == "MISSING_DEPENDENCY", f"Missing PIL must exit 2: {rs_nopil}")
+
+        # 25. R2-P0-13 / A15: probe_framing_padding() public API, black bars, 16px/20px feather blur-pad, negatives & INCOMPLETE boundaries
+        _check(
+            p_cnt,
+            getattr(postprod_kit, "FRAMING_PROBE_ALGORITHM_VERSION", None) == "1.0.0",
+            "FRAMING_PROBE_ALGORITHM_VERSION must be '1.0.0'",
+        )
+
+        def _write_fp_mp4(
+            out_fp: Path,
+            frames_rgb: list[Any],
+            *,
+            fps: int = 24,
+            rotation: int = 0,
+            sar: Fraction | None = None,
+            codec: str = "libx264",
+        ) -> None:
+            fh, fw = int(frames_rgb[0].shape[0]), int(frames_rgb[0].shape[1])
+            with av.open(str(out_fp), mode="w") as cf:
+                vsf = cf.add_stream(codec, rate=fps)
+                vsf.width, vsf.height, vsf.pix_fmt = fw, fh, "yuv420p"
+                if rotation:
+                    vsf.set_display_rotation(rotation)
+                if sar is not None:
+                    vsf.sample_aspect_ratio = sar
+                    vsf.codec_context.sample_aspect_ratio = sar
+                for fi, arr_f in enumerate(frames_rgb):
+                    vff = av.VideoFrame.from_ndarray(arr_f, format="rgb24").reformat(format="yuv420p")
+                    vff.pts = fi
+                    vff.time_base = Fraction(1, fps)
+                    for pkt in vsf.encode(vff):
+                        cf.mux(pkt)
+                for pkt in vsf.encode():
+                    cf.mux(pkt)
+
+        def _make_rich_scene(h: int, w: int, t_idx: int, seed: int = 42, gray_only: bool = False) -> Any:
+            rng_s = np.random.default_rng(seed)
+            yy_s, xx_s = np.mgrid[0:h, 0:w].astype(np.float32)
+            dx_s, dy_s = t_idx * 4.0, t_idx * 2.5
+            img_s = np.zeros((h, w, 3), dtype=np.float32)
+            for ch_i, (f1, f2, ph) in enumerate([(0.06, 0.05, 0.3), (0.09, 0.07, 1.7), (0.05, 0.11, 2.9)]):
+                img_s[:, :, ch_i] = (
+                    115.0
+                    + 48.0 * np.sin((xx_s + dx_s) * f1 + ph) * np.cos((yy_s + dy_s) * f2 + ph)
+                    + 32.0 * np.sin(((xx_s - dx_s) + (yy_s + dy_s)) * 0.14 + ch_i)
+                )
+            for bk in range(6):
+                bx = int((bk * 37 + t_idx * (5 + bk)) % max(1, w - 24))
+                by = int((bk * 29 + t_idx * (3 + bk)) % max(1, h - 24))
+                img_s[by : min(h, by + max(10, h // 6)), bx : min(w, bx + max(10, w // 6)), :] = [
+                    ((bk * 73 + 60) % 210) + 25,
+                    ((bk * 131 + 40) % 210) + 25,
+                    ((bk * 197 + 80) % 210) + 25,
+                ]
+            noise_s = rng_s.normal(0.0, 14.0, size=(h, w, 3))
+            out_s = np.clip(np.roll(noise_s, shift=(t_idx * 2, t_idx * 3), axis=(0, 1)) + img_s, 12, 244).astype(np.uint8)
+            if gray_only:
+                gv = (0.2126 * out_s[:, :, 0] + 0.7152 * out_s[:, :, 1] + 0.0722 * out_s[:, :, 2]).astype(np.uint8)
+                out_s = np.stack([gv, gv, gv], axis=-1)
+            return out_s
+
+        def _fast_blur_rgb(arr_rgb: Any, sigma: float) -> Any:
+            bh, bw = int(arr_rgb.shape[0]), int(arr_rgb.shape[1])
+            if max(bh, bw) > 360:
+                sh, sw = max(32, bh // 4), max(32, bw // 4)
+                sm = postprod_kit._fp_resize_2d(arr_rgb, sh, sw, np)
+                bl = postprod_kit._fp_gaussian_blur_2d(sm, sigma / 4.0, np)
+                return postprod_kit._fp_resize_2d(bl, bh, bw, np)
+            return postprod_kit._fp_gaussian_blur_2d(arr_rgb, sigma, np)
+
+        def _make_blur_pad_frame(
+            h: int,
+            w: int,
+            d: int,
+            feather: int,
+            sigma: float,
+            t_idx: int,
+            *,
+            mode: str = "zoom_cover",
+            darken: float = 1.0,
+            axis: str = "tb",
+            feather_style: str = "inward",
+            gray_only: bool = False,
+            diff_bg: bool = False,
+        ) -> Any:
+            if axis == "lr":
+                return _make_blur_pad_frame(
+                    w,
+                    h,
+                    d,
+                    feather,
+                    sigma,
+                    t_idx,
+                    mode=mode,
+                    darken=darken,
+                    axis="tb",
+                    feather_style=feather_style,
+                    gray_only=gray_only,
+                    diff_bg=diff_bg,
+                ).transpose(1, 0, 2).copy()
+            fg_b = _make_rich_scene(h - 2 * d, w, t_idx, seed=101, gray_only=gray_only)
+            if diff_bg:
+                bg_b = _fast_blur_rgb(_make_rich_scene(h, w, 0, seed=999, gray_only=gray_only), sigma) * darken
+            elif mode == "stretch":
+                bg_b = _fast_blur_rgb(postprod_kit._fp_resize_2d(fg_b, h, w, np), sigma) * darken
+            else:
+                cw_b = max(8, int(round(w * (h - 2 * d) / float(h))))
+                x0_b = (w - cw_b) // 2
+                bg_b = _fast_blur_rgb(postprod_kit._fp_resize_2d(fg_b[:, x0_b : x0_b + cw_b, :], h, w, np), sigma) * darken
+            al_b = np.zeros((h, 1, 1), dtype=np.float32)
+            al_b[d : h - d, 0, 0] = 1.0
+            full_fg_b = np.zeros((h, w, 3), dtype=np.float32)
+            full_fg_b[d : h - d] = fg_b
+            if d > 0:
+                full_fg_b[:d] = fg_b[0:1]
+                full_fg_b[h - d :] = fg_b[-1:]
+            if feather > 0:
+                if feather_style == "inward":
+                    for fi_k in range(feather):
+                        tv = (fi_k + 0.5) / float(feather)
+                        if d + fi_k < h // 2:
+                            al_b[d + fi_k, 0, 0] = tv
+                        if (h - 1 - d - fi_k) >= h // 2:
+                            al_b[h - 1 - d - fi_k, 0, 0] = tv
+                else:
+                    half_f = feather // 2
+                    for fi_k in range(feather):
+                        tv = (fi_k + 0.5) / float(feather)
+                        yt_f, yb_f = d - half_f + fi_k, (h - d) + half_f - 1 - fi_k
+                        if 0 <= yt_f < h // 2:
+                            al_b[yt_f, 0, 0] = tv
+                        if h // 2 <= yb_f < h:
+                            al_b[yb_f, 0, 0] = tv
+            return np.clip(al_b * full_fg_b + (1.0 - al_b) * bg_b, 0, 255).astype(np.uint8)
+
+        def _assert_fp_schema(res_fp: dict[str, Any], label: str) -> None:
+            req_keys = {
+                "algorithm_version",
+                "status",
+                "verdict",
+                "backend",
+                "reason_codes",
+                "display_width",
+                "display_height",
+                "rotation_deg",
+                "sar",
+                "duration_s",
+                "sampled_timestamps_s",
+                "valid_frame_count",
+                "skipped_dark_frames",
+                "scores",
+                "detections",
+                "notes",
+            }
+            _check(p_cnt, req_keys.issubset(res_fp.keys()), f"{label}: missing schema keys: {req_keys - set(res_fp.keys())}")
+            _check(p_cnt, res_fp["algorithm_version"] == "1.0.0", f"{label}: wrong algorithm_version: {res_fp['algorithm_version']}")
+            _check(p_cnt, res_fp["status"] == res_fp["verdict"], f"{label}: status/verdict mismatch: {res_fp}")
+            _check(p_cnt, res_fp["backend"] in {"pyav", "ffmpeg", "none"}, f"{label}: invalid backend: {res_fp['backend']}")
+            ts_list = res_fp["sampled_timestamps_s"]
+            _check(
+                p_cnt,
+                all(ts_list[k + 1] > ts_list[k] for k in range(len(ts_list) - 1)),
+                f"{label}: sampled_timestamps_s not strictly increasing: {ts_list}",
+            )
+            sc_keys = {"letterbox_ratio", "pillarbox_ratio", "blur_pad_ratio", "blur_pad_feather_ratio", "max_border_depth_ratio"}
+            _check(p_cnt, sc_keys.issubset(res_fp["scores"].keys()), f"{label}: missing scores keys: {res_fp['scores']}")
+            json.dumps(res_fp, allow_nan=False)
+
+        # (25a) Positives: 720x1280 188px LB, 2.39:1 38.2% LB, 0.2% white-text LB, 1280x720 PB, rotated 90/270 PB->LB
+        f_lb188 = []
+        for fi in range(16):
+            fr_m = _make_rich_scene(1280, 720, fi)
+            fr_m[:188, :] = 0
+            fr_m[-188:, :] = 0
+            f_lb188.append(fr_m)
+        p_fp_lb188 = td / "fp_lb188.mp4"
+        _write_fp_mp4(p_fp_lb188, f_lb188)
+        r_lb188 = postprod_kit.probe_framing_padding(p_fp_lb188)
+        _assert_fp_schema(r_lb188, "lb188")
+        _check(
+            p_cnt,
+            r_lb188["status"] == "HARD_FAIL"
+            and "LETTERBOX_DETECTED" in r_lb188["reason_codes"]
+            and r_lb188["scores"]["letterbox_ratio"] >= 0.9
+            and r_lb188["detections"]
+            and r_lb188["detections"][0]["axis"] == "top_bottom",
+            f"720x1280 188px letterbox must HARD_FAIL: {r_lb188}",
+        )
+
+        # Probe integration check (both PyAV _probe_with_pyav and screen_recording=True non-exemption)
+        pr_lb = postprod_kit._probe_with_pyav(p_fp_lb188, [], True, True, "normal")
+        _check(
+            p_cnt,
+            pr_lb["pass"] is False
+            and "framing_padding" in pr_lb["checks_run"]
+            and pr_lb["framing_padding"]["status"] == "HARD_FAIL"
+            and pr_lb["framing_padding"].get("screen_recording_context") is True,
+            f"screen_recording=True must NOT exempt letterbox in probe: {pr_lb}",
+        )
+
+        f_lb239 = []
+        for fi in range(16):
+            fr_m = _make_rich_scene(1280, 720, fi)
+            fr_m[:489, :] = 0
+            fr_m[-489:, :] = 0
+            f_lb239.append(fr_m)
+        p_fp_lb239 = td / "fp_lb239.mp4"
+        _write_fp_mp4(p_fp_lb239, f_lb239)
+        r_lb239 = postprod_kit.probe_framing_padding(p_fp_lb239)
+        _assert_fp_schema(r_lb239, "lb239")
+        _check(
+            p_cnt,
+            r_lb239["status"] == "HARD_FAIL"
+            and "LETTERBOX_DETECTED" in r_lb239["reason_codes"]
+            and r_lb239["scores"]["max_border_depth_ratio"] >= 0.36,
+            f"2.39:1 38.2% letterbox must HARD_FAIL: {r_lb239}",
+        )
+
+        f_lbtxt = []
+        for fi in range(16):
+            fr_m = _make_rich_scene(1280, 720, fi)
+            fr_m[:188, :] = 0
+            fr_m[-188:, :] = 0
+            fr_m[80:94, 180:540:6] = 255
+            fr_m[1280 - 100 : 1280 - 86, 180:540:6] = 255
+            f_lbtxt.append(fr_m)
+        p_fp_lbtxt = td / "fp_lbtxt.mp4"
+        _write_fp_mp4(p_fp_lbtxt, f_lbtxt)
+        r_lbtxt = postprod_kit.probe_framing_padding(p_fp_lbtxt)
+        _assert_fp_schema(r_lbtxt, "lbtxt")
+        _check(
+            p_cnt,
+            r_lbtxt["status"] == "HARD_FAIL" and "LETTERBOX_DETECTED" in r_lbtxt["reason_codes"],
+            f"Letterbox with 0.2% white text must HARD_FAIL: {r_lbtxt}",
+        )
+
+        f_pb188 = []
+        for fi in range(16):
+            fr_m = _make_rich_scene(720, 1280, fi)
+            fr_m[:, :188] = 0
+            fr_m[:, -188:] = 0
+            f_pb188.append(fr_m)
+        p_fp_pb = td / "fp_pb188.mp4"
+        _write_fp_mp4(p_fp_pb, f_pb188)
+        r_pb = postprod_kit.probe_framing_padding(p_fp_pb)
+        _assert_fp_schema(r_pb, "pb188")
+        _check(
+            p_cnt,
+            r_pb["status"] == "HARD_FAIL"
+            and "PILLARBOX_DETECTED" in r_pb["reason_codes"]
+            and r_pb["detections"][0]["axis"] == "left_right",
+            f"1280x720 pillarbox must HARD_FAIL: {r_pb}",
+        )
+
+        for rot_deg in (90, 270):
+            p_rot_pb = td / f"fp_pb_rot{rot_deg}.mp4"
+            _write_fp_mp4(p_rot_pb, f_pb188, rotation=rot_deg)
+            r_rpb = postprod_kit.probe_framing_padding(p_rot_pb)
+            _assert_fp_schema(r_rpb, f"pb_rot{rot_deg}")
+            _check(
+                p_cnt,
+                r_rpb["status"] == "HARD_FAIL"
+                and "LETTERBOX_DETECTED" in r_rpb["reason_codes"]
+                and r_rpb["display_width"] == 720
+                and r_rpb["display_height"] == 1280
+                and r_rpb["rotation_deg"] in (90, 270),
+                f"Rotated {rot_deg}deg pillarbox must normalize to portrait LETTERBOX: {r_rpb}",
+            )
+
+        # (25b) Positives: hard-seam blur-pad, 16px & 20px feathered blur-pad (17.5%, 34.1%, LR, HD 720x1280, grayscale), local shot
+        p_bp_hard = td / "fp_bp_hard.mp4"
+        _write_fp_mp4(p_bp_hard, [_make_blur_pad_frame(640, 360, 112, 0, 12.0, fi) for fi in range(16)])
+        r_bph = postprod_kit.probe_framing_padding(p_bp_hard)
+        _assert_fp_schema(r_bph, "bp_hard")
+        _check(
+            p_cnt,
+            r_bph["status"] == "HARD_FAIL"
+            and "BLUR_PAD_DETECTED" in r_bph["reason_codes"]
+            and r_bph["scores"]["blur_pad_ratio"] >= 0.9
+            and r_bph["scores"]["blur_pad_feather_ratio"] == 0.0,
+            f"Hard-seam blur-pad must HARD_FAIL via Branch A: {r_bph}",
+        )
+
+        feather_specs = [
+            ("f16_center_17p", 320, 180, 56, 16, 10.0, "zoom_cover", 1.0, "tb", "centered", False),
+            ("f16_inward_17p", 320, 180, 56, 16, 10.0, "stretch", 1.0, "tb", "inward", False),
+            ("f16_34p_16x9in9x16", 320, 180, 109, 16, 10.0, "zoom_cover", 1.0, "tb", "inward", False),
+            ("f20_darkened_17p", 320, 180, 56, 20, 10.0, "zoom_cover", 0.65, "tb", "inward", False),
+            ("f20_34p_16x9in9x16", 320, 180, 109, 20, 10.0, "zoom_cover", 1.0, "tb", "inward", False),
+            ("f20_gray_180x320", 320, 180, 56, 20, 10.0, "zoom_cover", 1.0, "tb", "inward", True),
+            ("f20_hd_720x1280", 1280, 720, 224, 20, 20.0, "zoom_cover", 1.0, "tb", "inward", False),
+            ("f16_lr_320x180", 180, 320, 64, 16, 10.0, "zoom_cover", 1.0, "lr", "inward", False),
+        ]
+        for fname_f, fh_f, fw_f, fd_f, fth_f, fsig_f, fmode_f, fdk_f, fax_f, fsty_f, fgo_f in feather_specs:
+            p_fth = td / f"fp_{fname_f}.mp4"
+            _write_fp_mp4(
+                p_fth,
+                [
+                    _make_blur_pad_frame(
+                        fh_f,
+                        fw_f,
+                        fd_f,
+                        fth_f,
+                        fsig_f,
+                        fi,
+                        mode=fmode_f,
+                        darken=fdk_f,
+                        axis=fax_f,
+                        feather_style=fsty_f,
+                        gray_only=fgo_f,
+                    )
+                    for fi in range(16)
+                ],
+            )
+            r_fth = postprod_kit.probe_framing_padding(p_fth)
+            _assert_fp_schema(r_fth, fname_f)
+            _check(
+                p_cnt,
+                r_fth["status"] == "HARD_FAIL"
+                and "BLUR_PAD_FEATHERED_DETECTED" in r_fth["reason_codes"]
+                and r_fth["scores"]["blur_pad_feather_ratio"] >= 0.70,
+                f"Feathered blur-pad {fname_f} must HARD_FAIL with BLUR_PAD_FEATHERED_DETECTED: {r_fth}",
+            )
+
+        # Local 1.5s padded shot inside 5.0s clean clip (anti-dilution test)
+        f_local_pad = [_make_rich_scene(320, 180, fi) for fi in range(36)]
+        f_local_pad += [_make_blur_pad_frame(320, 180, 56, 16, 10.0, fi) for fi in range(36, 72)]
+        f_local_pad += [_make_rich_scene(320, 180, fi) for fi in range(72, 120)]
+        p_local_pad = td / "fp_local_1_5s.mp4"
+        _write_fp_mp4(p_local_pad, f_local_pad)
+        r_loc = postprod_kit.probe_framing_padding(p_local_pad)
+        _assert_fp_schema(r_loc, "local_pad")
+        _check(
+            p_cnt,
+            r_loc["status"] == "HARD_FAIL"
+            and "BLUR_PAD_FEATHERED_DETECTED" in r_loc["reason_codes"]
+            and 0.15 <= r_loc["scores"]["blur_pad_feather_ratio"] <= 0.55,
+            f"Local 1.5s/5s feathered blur-pad must HARD_FAIL without clip-wide dilution: {r_loc}",
+        )
+
+        # (25c) Negatives (ALL MUST PASS with 0 false positives)
+        yy_n, xx_n = np.mgrid[0:320, 0:180].astype(np.float32)
+        rng_n = np.random.default_rng(77)
+        f_night = []
+        for fi in range(16):
+            grad_n = 8.0 + 24.0 * np.exp(-((yy_n - 165.0) / 76.0) ** 2)
+            img_n = np.stack([grad_n, grad_n * 0.95, grad_n * 1.1], axis=-1) + rng_n.normal(0.0, 4.5, size=(320, 180, 3))
+            cx_n = 90.0 + 20.0 * math.sin(fi * 0.25)
+            for px_n, py_n, rad_n in ((cx_n, 160.0, 22.0), (45.0, 150.0, 12.0), (140.0, 175.0, 14.0)):
+                glow_n = np.exp(-((xx_n - px_n) ** 2 + (yy_n - py_n) ** 2) / (2.0 * rad_n ** 2))
+                img_n[:, :, 0] += 180.0 * glow_n
+                img_n[:, :, 1] += 145.0 * glow_n
+                img_n[:, :, 2] += 85.0 * glow_n
+            f_night.append(np.clip(img_n, 0, 255).astype(np.uint8))
+        p_neg_night = td / "fp_neg_night.mp4"
+        _write_fp_mp4(p_neg_night, f_night)
+        r_neg_night = postprod_kit.probe_framing_padding(p_neg_night)
+        _assert_fp_schema(r_neg_night, "neg_night")
+        _check(p_cnt, r_neg_night["status"] == "PASS", f"Dark night scene must PASS: {r_neg_night}")
+
+        f_white = []
+        for fi in range(16):
+            img_w = np.full((320, 180, 3), 248, dtype=np.uint8)
+            img_w[90:230, 40:140] = _make_rich_scene(140, 100, fi, seed=202)
+            f_white.append(img_w)
+        p_neg_white = td / "fp_neg_white.mp4"
+        _write_fp_mp4(p_neg_white, f_white)
+        r_neg_white = postprod_kit.probe_framing_padding(p_neg_white)
+        _assert_fp_schema(r_neg_white, "neg_white")
+        _check(p_cnt, r_neg_white["status"] == "PASS", f"Pure white studio must PASS: {r_neg_white}")
+
+        bg_bokeh = _fast_blur_rgb(_make_rich_scene(320, 180, 0, seed=999), 10.0)
+        f_dof_p = []
+        for fi in range(16):
+            fg_p = _make_rich_scene(320, 180, fi, seed=303)
+            cx_p = 90.0 + 10.0 * math.sin(fi * 0.3)
+            dist_p = ((xx_n - cx_p) / 50.0) ** 2 + ((yy_n - 160.0) / 96.0) ** 2
+            al_p = np.clip(1.0 - (dist_p - 0.85) / 0.35, 0.0, 1.0)[:, :, None]
+            f_dof_p.append(np.clip(al_p * fg_p + (1.0 - al_p) * bg_bokeh, 0, 255).astype(np.uint8))
+        p_neg_dof = td / "fp_neg_dof_portrait.mp4"
+        _write_fp_mp4(p_neg_dof, f_dof_p)
+        r_neg_dof = postprod_kit.probe_framing_padding(p_neg_dof)
+        _assert_fp_schema(r_neg_dof, "neg_dof_portrait")
+        _check(p_cnt, r_neg_dof["status"] == "PASS", f"Shallow DOF portrait must PASS: {r_neg_dof}")
+
+        p_neg_dof_band = td / "fp_neg_dof_band.mp4"
+        _write_fp_mp4(p_neg_dof_band, [_make_blur_pad_frame(320, 180, 56, 16, 10.0, fi, diff_bg=True) for fi in range(16)])
+        r_neg_dof_band = postprod_kit.probe_framing_padding(p_neg_dof_band)
+        _assert_fp_schema(r_neg_dof_band, "neg_dof_band")
+        _check(p_cnt, r_neg_dof_band["status"] == "PASS", f"Independent-background shallow DOF band must PASS: {r_neg_dof_band}")
+
+        f_table = []
+        dy_tb, dx_tb = np.mgrid[0:80, 0:180].astype(np.float32)
+        desk_surf = np.clip(
+            np.stack([140.0 + 15.0 * np.sin(dx_tb * 0.03), 120.0 + 10.0 * np.cos(dy_tb * 0.05), 100.0 + 8.0 * np.sin(dx_tb * 0.02)], axis=-1),
+            0,
+            255,
+        ).astype(np.uint8)
+        for fi in range(16):
+            img_tb = _make_rich_scene(320, 180, fi, seed=505)
+            img_tb[240:] = desk_surf
+            f_table.append(img_tb)
+        p_neg_table = td / "fp_neg_tabletop.mp4"
+        _write_fp_mp4(p_neg_table, f_table)
+        r_neg_table = postprod_kit.probe_framing_padding(p_neg_table)
+        _assert_fp_schema(r_neg_table, "neg_tabletop")
+        _check(p_cnt, r_neg_table["status"] == "PASS", f"Single-sided tabletop horizontal line must PASS: {r_neg_table}")
+
+        rng_cab = np.random.default_rng(606)
+        cab_t = np.clip(42.0 + rng_cab.normal(0.0, 12.0, size=(56, 180, 3)), 20, 90).astype(np.uint8)
+        cab_b = np.clip(42.0 + rng_cab.normal(0.0, 12.0, size=(56, 180, 3)), 20, 90).astype(np.uint8)
+        f_cab = []
+        for fi in range(16):
+            img_c = _make_rich_scene(320, 180, fi, seed=607)
+            img_c[:56] = cab_t
+            img_c[-56:] = cab_b
+            f_cab.append(img_c)
+        p_neg_cab = td / "fp_neg_cabinet.mp4"
+        _write_fp_mp4(p_neg_cab, f_cab)
+        r_neg_cab = postprod_kit.probe_framing_padding(p_neg_cab)
+        _assert_fp_schema(r_neg_cab, "neg_cabinet")
+        _check(p_cnt, r_neg_cab["status"] == "PASS", f"Symmetric sharp dark picture frame must PASS: {r_neg_cab}")
+
+        # Legacy 64x64@10fps 1.2s (12 frames < 16) fixtures must PASS cleanly (no false INCOMPLETE)
+        for pat_64 in ("solid", "distinct", "mirror"):
+            if pat_64 == "solid":
+                arr64 = np.full((64, 64, 3), 60, dtype=np.uint8)
+            elif pat_64 == "distinct":
+                r64 = np.random.default_rng(20261220)
+                arr64 = np.zeros((64, 64, 3), dtype=np.uint8)
+                arr64[:, :32, :] = r64.integers(20, 90, size=(64, 32, 3), dtype=np.uint8)
+                arr64[:, 32:, :] = r64.integers(160, 240, size=(64, 32, 3), dtype=np.uint8)
+            else:
+                r64 = np.random.default_rng(20261221)
+                h64 = r64.integers(30, 220, size=(64, 32, 3), dtype=np.uint8)
+                arr64 = np.concatenate([h64, h64], axis=1)
+            p_64 = td / f"fp_neg_64_{pat_64}.mp4"
+            _write_fp_mp4(p_64, [arr64 for _ in range(12)], fps=10, codec="mpeg4")
+            r_64 = postprod_kit.probe_framing_padding(p_64)
+            _assert_fp_schema(r_64, f"neg_64_{pat_64}")
+            _check(
+                p_cnt,
+                r_64["status"] == "PASS" and r_64["valid_frame_count"] == 12,
+                f"Short 64x64@10fps {pat_64} fixture must PASS with 12 valid frames: {r_64}",
+            )
+
+        # Non-1:1 SAR normalization check
+        p_sar = td / "fp_neg_sar43.mp4"
+        _write_fp_mp4(p_sar, [_make_rich_scene(120, 160, fi) for fi in range(12)], sar=Fraction(4, 3))
+        r_sar = postprod_kit.probe_framing_padding(p_sar)
+        _assert_fp_schema(r_sar, "neg_sar43")
+        _check(
+            p_cnt,
+            r_sar["status"] == "PASS"
+            and r_sar["display_width"] == 213
+            and r_sar["display_height"] == 120
+            and abs(r_sar["sar"] - (4.0 / 3.0)) < 0.01,
+            f"SAR 4:3 clean video must normalize display_width=213 and PASS: {r_sar}",
+        )
+
+        # (25d) Incomplete & error boundaries + dual-backend FFmpeg parity + VFR retention
+        with mock.patch.object(postprod_kit, "_has_mod", side_effect=lambda name: False if name == "numpy" else orig_has_mod(name)):
+            r_fp_nonp = postprod_kit.probe_framing_padding(p_fp_lb188)
+            _assert_fp_schema(r_fp_nonp, "no_numpy")
+            _check(
+                p_cnt,
+                r_fp_nonp["status"] == "INCOMPLETE"
+                and "NUMPY_UNAVAILABLE" in r_fp_nonp["reason_codes"]
+                and "FRAMING_PROBE_INCOMPLETE" in r_fp_nonp["reason_codes"],
+                f"Missing NumPy must return INCOMPLETE: {r_fp_nonp}",
+            )
+            pr_nonp_clean = postprod_kit._probe_with_pyav(p_24, [], False, False, "normal")
+            _check(
+                p_cnt,
+                pr_nonp_clean["status"] == "INCOMPLETE"
+                and pr_nonp_clean["pass"] is False
+                and "framing_padding" in pr_nonp_clean["checks_missing"],
+                f"probe without NumPy must return INCOMPLETE (never PASS): {pr_nonp_clean}",
+            )
+
+        p_allblack = td / "fp_inc_allblack.mp4"
+        _write_fp_mp4(p_allblack, [np.zeros((120, 160, 3), dtype=np.uint8) for _ in range(16)], codec="mpeg4")
+        r_allblack = postprod_kit.probe_framing_padding(p_allblack)
+        _assert_fp_schema(r_allblack, "allblack")
+        _check(
+            p_cnt,
+            r_allblack["status"] == "INCOMPLETE"
+            and "ALL_DARK_FRAMES" in r_allblack["reason_codes"]
+            and r_allblack["valid_frame_count"] == 0
+            and r_allblack["skipped_dark_frames"] >= 16,
+            f"All-black video must return INCOMPLETE: {r_allblack}",
+        )
+
+        p_fp_corrupt = td / "fp_inc_corrupt.mp4"
+        p_fp_corrupt.write_bytes(b"corrupt_non_video_payload")
+        r_fp_corrupt = postprod_kit.probe_framing_padding(p_fp_corrupt)
+        _assert_fp_schema(r_fp_corrupt, "corrupt")
+        _check(
+            p_cnt,
+            r_fp_corrupt["status"] == "INCOMPLETE" and "DECODE_FAILED" in r_fp_corrupt["reason_codes"],
+            f"Corrupt media must return INCOMPLETE: {r_fp_corrupt}",
+        )
+
+        class _ZeroFpProxy:
+            def __init__(self, inner: Any) -> None:
+                self._inner = inner
+                self.streams = inner.streams
+                self.duration = inner.duration
+
+            def decode(self, video: int = 0) -> Any:
+                return iter(())
+
+            def close(self) -> None:
+                self._inner.close()
+
+        orig_av_open_fp = av.open
+        with mock.patch.object(av, "open", side_effect=lambda p, *a, **kw: _ZeroFpProxy(orig_av_open_fp(p, *a, **kw))):
+            r_fp_0f = postprod_kit.probe_framing_padding(p_fp_lb188)
+        _assert_fp_schema(r_fp_0f, "zero_frames")
+        _check(
+            p_cnt,
+            r_fp_0f["status"] == "INCOMPLETE" and "NO_VALID_FRAMES" in r_fp_0f["reason_codes"],
+            f"0-frame stream must return INCOMPLETE: {r_fp_0f}",
+        )
+
+        # Mocked FFmpeg CLI backend parity (rotated 90deg pillarbox -> LETTERBOX_DETECTED, feathered blur-pad -> BLUR_PAD_FEATHERED_DETECTED)
+        ff_pb_frames = []
+        for fi in range(16):
+            fr_ff = _make_rich_scene(180, 320, fi)
+            fr_ff[:, :50] = 0
+            fr_ff[:, -50:] = 0
+            ff_pb_frames.append(fr_ff)
+        ff_pb_bytes = b"".join(fr_ff.tobytes() for fr_ff in ff_pb_frames)
+        ff_meta_rot = {
+            "format": {"duration": "0.6667"},
+            "streams": [
+                {
+                    "codec_type": "video",
+                    "width": 320,
+                    "height": 180,
+                    "avg_frame_rate": "24/1",
+                    "sample_aspect_ratio": "1:1",
+                    "side_data_list": [{"side_data_type": "Display Matrix", "rotation": 90}],
+                }
+            ],
+        }
+        ff_pts_meta = {"frames": [{"pts_time": f"{fi / 24.0:.6f}"} for fi in range(16)]}
+        p_ff_dummy = td / "fp_ff_mock.mp4"
+        p_ff_dummy.write_bytes(b"placeholder")
+
+        class _FpFakePopen:
+            def __init__(self, payload: bytes, rc: int = 0) -> None:
+                self.stdout = io.BytesIO(payload)
+                self.stderr = io.BytesIO(b"")
+                self._rc = rc
+
+            def wait(self, timeout: int = 60) -> int:
+                return self._rc
+
+        def _ff_fake_run(cmd: list[str], **kwargs: Any) -> Any:
+            if "-show_frames" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(ff_pts_meta), stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(ff_meta_rot), stderr="")
+
+        with mock.patch.object(postprod_kit, "_has_mod", side_effect=lambda name: False if name == "av" else orig_has_mod(name)), mock.patch.object(
+            postprod_kit.shutil, "which", side_effect=lambda b: b if b in ("ffmpeg", "ffprobe") else None
+        ), mock.patch.object(postprod_kit.subprocess, "run", side_effect=_ff_fake_run), mock.patch.object(
+            postprod_kit.subprocess, "Popen", return_value=_FpFakePopen(ff_pb_bytes, 0)
+        ):
+            r_ff_rot = postprod_kit.probe_framing_padding(p_ff_dummy)
+        _assert_fp_schema(r_ff_rot, "ffmpeg_rot90")
+        _check(
+            p_cnt,
+            r_ff_rot["backend"] == "ffmpeg"
+            and r_ff_rot["status"] == "HARD_FAIL"
+            and "LETTERBOX_DETECTED" in r_ff_rot["reason_codes"]
+            and r_ff_rot["display_width"] == 180
+            and r_ff_rot["display_height"] == 320
+            and r_ff_rot["rotation_deg"] == 270,
+            f"FFmpeg backend rotated pillarbox must match PyAV LETTERBOX_DETECTED: {r_ff_rot}",
+        )
+
+        # VFR video still hard-fails probe while reporting framing_padding cleanly
+        res_vfr_fp = postprod_kit._probe_with_pyav(p_vfr, [], True, False, "normal")
+        _check(
+            p_cnt,
+            res_vfr_fp["pass"] is False
+            and res_vfr_fp["video"]["vfr_detected"] is True
+            and res_vfr_fp["framing_padding"]["status"] == "PASS",
+            f"VFR clip must retain VFR hard fail while framing_padding reports PASS: {res_vfr_fp}",
+        )
+
+        # (25e) R2-BUG-P0-12 + P1-07 + P1-08 adversarial counterexamples
+        def _make_asym_blur_pad_frame(
+            h: int,
+            w: int,
+            d_top: int,
+            d_bot: int,
+            feather: int,
+            sigma: float,
+            t_idx: int,
+            *,
+            mode: str = "zoom_cover",
+        ) -> Any:
+            fg_h = h - d_top - d_bot
+            fg_a = _make_rich_scene(fg_h, w, t_idx, seed=101)
+            if mode == "stretch":
+                bg_a = _fast_blur_rgb(postprod_kit._fp_resize_2d(fg_a, h, w, np), sigma)
+            else:
+                cw_a = max(8, int(round(w * fg_h / float(h))))
+                x0_a = (w - cw_a) // 2
+                bg_a = _fast_blur_rgb(postprod_kit._fp_resize_2d(fg_a[:, x0_a : x0_a + cw_a, :], h, w, np), sigma)
+            al_a = np.zeros((h, 1, 1), dtype=np.float32)
+            al_a[d_top : h - d_bot, 0, 0] = 1.0
+            full_fg_a = np.zeros((h, w, 3), dtype=np.float32)
+            full_fg_a[d_top : h - d_bot] = fg_a
+            if d_top > 0:
+                full_fg_a[:d_top] = fg_a[0:1]
+            if d_bot > 0:
+                full_fg_a[h - d_bot :] = fg_a[-1:]
+            if feather > 0:
+                for fk in range(feather):
+                    tv = (fk + 0.5) / float(feather)
+                    if d_top > 0 and d_top + fk < h - d_bot:
+                        al_a[d_top + fk, 0, 0] = min(al_a[d_top + fk, 0, 0], tv)
+                    if d_bot > 0 and h - 1 - d_bot - fk >= d_top:
+                        al_a[h - 1 - d_bot - fk, 0, 0] = min(al_a[h - 1 - d_bot - fk, 0, 0], tv)
+            return np.clip(al_a * full_fg_a + (1.0 - al_a) * bg_a, 0, 255).astype(np.uint8)
+
+        # Eccentric 76/36px and single-sided 112/0px feathered blur-pad (16px & 20px)
+        for asym_lbl, dt_a, db_a, fth_a, mode_a in [
+            ("ecc_76_36_f16_zc", 76, 36, 16, "zoom_cover"),
+            ("ecc_76_36_f20_st", 76, 36, 20, "stretch"),
+            ("single_112_0_f16_zc", 112, 0, 16, "zoom_cover"),
+            ("single_112_0_f20_st", 112, 0, 20, "stretch"),
+        ]:
+            p_asym = td / f"fp_{asym_lbl}.mp4"
+            _write_fp_mp4(p_asym, [_make_asym_blur_pad_frame(320, 180, dt_a, db_a, fth_a, 10.0, fi, mode=mode_a) for fi in range(16)])
+            r_asym = postprod_kit.probe_framing_padding(p_asym)
+            _assert_fp_schema(r_asym, asym_lbl)
+            _check(
+                p_cnt,
+                r_asym["status"] == "HARD_FAIL"
+                and "BLUR_PAD_FEATHERED_DETECTED" in r_asym["reason_codes"]
+                and r_asym["scores"]["blur_pad_feather_ratio"] >= 0.80,
+                f"Asymmetric feathered blur-pad {asym_lbl} must HARD_FAIL: {r_asym}",
+            )
+
+        # Feathered blur-pad with 56px white text overlaid at bottom (HD 1280x720 bold glyphs + thin stripes, and SD 320x180)
+        f_fth_txt_hd = []
+        for fi in range(16):
+            fr_wt = _make_blur_pad_frame(1280, 720, 224, 20, 20.0, fi)
+            for gx in range(120, 600, 22):
+                fr_wt[1280 - 140 : 1280 - 84, gx : gx + 8] = 255
+            f_fth_txt_hd.append(fr_wt)
+        p_fth_txt_hd = td / "fp_fth_txt56_hd.mp4"
+        _write_fp_mp4(p_fth_txt_hd, f_fth_txt_hd)
+        r_fth_txt_hd = postprod_kit.probe_framing_padding(p_fth_txt_hd)
+        _assert_fp_schema(r_fth_txt_hd, "fth_txt56_hd")
+        _check(
+            p_cnt,
+            r_fth_txt_hd["status"] == "HARD_FAIL"
+            and "BLUR_PAD_FEATHERED_DETECTED" in r_fth_txt_hd["reason_codes"]
+            and r_fth_txt_hd["scores"]["blur_pad_feather_ratio"] >= 0.70,
+            f"Feathered blur-pad + 56px white text (HD) must HARD_FAIL: {r_fth_txt_hd}",
+        )
+
+        f_fth_txt_sd = []
+        for fi in range(16):
+            fr_wt2 = _make_blur_pad_frame(320, 180, 72, 16, 10.0, fi)
+            for gx2 in range(24, 156, 10):
+                fr_wt2[320 - 62 : 320 - 6, gx2 : gx2 + 4] = 255
+            f_fth_txt_sd.append(fr_wt2)
+        p_fth_txt_sd = td / "fp_fth_txt56_sd.mp4"
+        _write_fp_mp4(p_fth_txt_sd, f_fth_txt_sd)
+        r_fth_txt_sd = postprod_kit.probe_framing_padding(p_fth_txt_sd)
+        _assert_fp_schema(r_fth_txt_sd, "fth_txt56_sd")
+        _check(
+            p_cnt,
+            r_fth_txt_sd["status"] == "HARD_FAIL"
+            and "BLUR_PAD_FEATHERED_DETECTED" in r_fth_txt_sd["reason_codes"]
+            and r_fth_txt_sd["scores"]["blur_pad_feather_ratio"] >= 0.70,
+            f"Feathered blur-pad + 56px white text (SD) must HARD_FAIL: {r_fth_txt_sd}",
+        )
+
+        # 188px letterbox with high-density white text in black bars -> HARD_FAIL
+        f_lb_dense_txt = []
+        for fi in range(16):
+            fr_dt = _make_rich_scene(1280, 720, fi)
+            fr_dt[:188, :] = 0
+            fr_dt[-188:, :] = 0
+            fr_dt[50:130:4, 90:630:3] = 255
+            fr_dt[1280 - 130 : 1280 - 50 : 4, 90:630:3] = 255
+            f_lb_dense_txt.append(fr_dt)
+        p_lb_dense_txt = td / "fp_lb188_dense_txt.mp4"
+        _write_fp_mp4(p_lb_dense_txt, f_lb_dense_txt)
+        r_lb_dense_txt = postprod_kit.probe_framing_padding(p_lb_dense_txt)
+        _assert_fp_schema(r_lb_dense_txt, "lb188_dense_txt")
+        _check(
+            p_cnt,
+            r_lb_dense_txt["status"] == "HARD_FAIL" and "LETTERBOX_DETECTED" in r_lb_dense_txt["reason_codes"],
+            f"188px letterbox with dense white text must HARD_FAIL: {r_lb_dense_txt}",
+        )
+
+        # 20s video (480 frames @ 24fps) with opening 1.5s (36 frames) single-sided black bar -> HARD_FAIL
+        f_20s_single = []
+        for fi in range(480):
+            fr_20 = _make_rich_scene(180, 120, fi % 24, seed=404)
+            if fi < 36:
+                fr_20[:28, :] = 0
+            f_20s_single.append(fr_20)
+        p_20s_single = td / "fp_20s_open_single_lb.mp4"
+        _write_fp_mp4(p_20s_single, f_20s_single, fps=24, codec="mpeg4")
+        r_20s_single = postprod_kit.probe_framing_padding(p_20s_single)
+        _assert_fp_schema(r_20s_single, "20s_open_single_lb")
+        _check(
+            p_cnt,
+            r_20s_single["status"] == "HARD_FAIL" and "LETTERBOX_DETECTED" in r_20s_single["reason_codes"],
+            f"20s clip opening 1.5s single-sided black bar must HARD_FAIL: {r_20s_single}",
+        )
+
+        # 20s video (480 frames @ 24fps) with opening 1.5s (36 frames) narrow top+bottom black bars (~7.8% depth) -> HARD_FAIL
+        f_20s_narrow = []
+        for fi in range(480):
+            fr_20n = _make_rich_scene(180, 120, fi % 24, seed=405)
+            if fi < 36:
+                fr_20n[:14, :] = 0
+                fr_20n[-14:, :] = 0
+            f_20s_narrow.append(fr_20n)
+        p_20s_narrow = td / "fp_20s_open_narrow_lb.mp4"
+        _write_fp_mp4(p_20s_narrow, f_20s_narrow, fps=24, codec="mpeg4")
+        r_20s_narrow = postprod_kit.probe_framing_padding(p_20s_narrow)
+        _assert_fp_schema(r_20s_narrow, "20s_open_narrow_lb")
+        _check(
+            p_cnt,
+            r_20s_narrow["status"] == "HARD_FAIL" and "LETTERBOX_DETECTED" in r_20s_narrow["reason_codes"],
+            f"20s clip opening 1.5s narrow top+bottom black bars must HARD_FAIL: {r_20s_narrow}",
+        )
+
+        # 10-bit YUV (yuv420p10le) left-right pillarbox on 5s (120 frames, local 1.5s) exercising fast-scan -> HARD_FAIL
+        p_10bit_pb = td / "fp_10bit_pb.mp4"
+        with av.open(str(p_10bit_pb), mode="w") as c10:
+            s10 = c10.add_stream("libx264", rate=24)
+            s10.width, s10.height, s10.pix_fmt = 320, 180, "yuv420p10le"
+            for fi in range(120):
+                arr10 = _make_rich_scene(180, 320, fi % 24, seed=406)
+                if 20 <= fi < 56:
+                    arr10[:, :50] = 0
+                    arr10[:, -50:] = 0
+                vf10 = av.VideoFrame.from_ndarray(arr10, format="rgb24").reformat(format="yuv420p10le")
+                vf10.pts = fi
+                vf10.time_base = Fraction(1, 24)
+                for pkt in s10.encode(vf10):
+                    c10.mux(pkt)
+            for pkt in s10.encode():
+                c10.mux(pkt)
+        r_10bit = postprod_kit.probe_framing_padding(p_10bit_pb)
+        _assert_fp_schema(r_10bit, "10bit_yuv_pb")
+        _check(
+            p_cnt,
+            r_10bit["status"] == "HARD_FAIL" and "PILLARBOX_DETECTED" in r_10bit["reason_codes"],
+            f"10-bit YUV local pillarbox must HARD_FAIL identically to 8-bit: {r_10bit}",
+        )
+
+        # Truncated file declaring 720 frames / 30s but only decoding 2 frames -> INCOMPLETE in both standalone and probe
+        class _TruncStreamProxy:
+            def __init__(self, inner_vs: Any) -> None:
+                self._vs = inner_vs
+                self.type = "video"
+                self.width = inner_vs.width
+                self.height = inner_vs.height
+                self.average_rate = Fraction(24, 1)
+                self.guessed_rate = Fraction(24, 1)
+                self.time_base = Fraction(1, 24)
+                self.frames = 720
+                self.duration = 720
+                self.sample_aspect_ratio = Fraction(1, 1)
+                self.metadata = {}
+                self.side_data = ()
+                self.codec_context = inner_vs.codec_context
+
+        class _TruncContainerProxy:
+            def __init__(self, inner: Any) -> None:
+                self._inner = inner
+                self._v0 = _TruncStreamProxy(inner.streams.video[0])
+                self.streams = [self._v0]
+                self.duration = 30_000_000
+
+            def decode(self, video: int = 0) -> Any:
+                cnt_t = 0
+                for fr in self._inner.decode(video=0):
+                    yield fr
+                    cnt_t += 1
+                    if cnt_t >= 2:
+                        break
+
+            def close(self) -> None:
+                self._inner.close()
+
+        with mock.patch.object(av, "open", side_effect=lambda p, *a, **kw: _TruncContainerProxy(orig_av_open_fp(p, *a, **kw))):
+            r_trunc = postprod_kit.probe_framing_padding(p_24)
+        _assert_fp_schema(r_trunc, "truncated_720_2")
+        _check(
+            p_cnt,
+            r_trunc["status"] == "INCOMPLETE"
+            and "TRUNCATED_MEDIA" in r_trunc["reason_codes"]
+            and "FRAMING_PROBE_INCOMPLETE" in r_trunc["reason_codes"],
+            f"Declared 720 frames / 2 decoded must return INCOMPLETE: {r_trunc}",
+        )
+
+        with mock.patch.object(postprod_kit, "_probe_framing_padding_impl", return_value=r_trunc):
+            pr_trunc = postprod_kit._probe_with_pyav(p_24, [], False, False, "normal")
+        _check(
+            p_cnt,
+            pr_trunc["status"] == "INCOMPLETE" and pr_trunc["pass"] is False,
+            f"Comprehensive probe with truncated framing result must return INCOMPLETE (never PASS): {pr_trunc}",
+        )
+
+        # Alternating 1-frame black bar / 1-frame clean must NOT bridge into consecutive run -> PASS
+        f_alt_lb = []
+        for fi in range(36):
+            fr_al = _make_rich_scene(320, 180, fi, seed=407)
+            if fi % 2 == 0:
+                fr_al[:56, :] = 0
+                fr_al[-56:, :] = 0
+            f_alt_lb.append(fr_al)
+        p_alt_lb = td / "fp_alt_1f_lb.mp4"
+        _write_fp_mp4(p_alt_lb, f_alt_lb, fps=12, codec="mpeg4")
+        r_alt_lb = postprod_kit.probe_framing_padding(p_alt_lb)
+        _assert_fp_schema(r_alt_lb, "alt_1f_lb")
+        _check(
+            p_cnt,
+            r_alt_lb["status"] == "PASS" and not r_alt_lb["detections"],
+            f"Alternating 1-frame letterbox must NOT bridge into HARD_FAIL: {r_alt_lb}",
+        )
+
+        # Black frames between isolated black-bar flashes must break consecutive runs -> PASS
+        f_blk_break = []
+        for fi in range(48):
+            if fi in (4, 5, 16, 17, 28, 29):
+                fr_bb = _make_rich_scene(320, 180, fi, seed=408)
+                fr_bb[:56, :] = 0
+                fr_bb[-56:, :] = 0
+            elif fi in (6, 7, 18, 19, 30, 31):
+                fr_bb = np.zeros((320, 180, 3), dtype=np.uint8)
+            else:
+                fr_bb = _make_rich_scene(320, 180, fi, seed=408)
+            f_blk_break.append(fr_bb)
+        p_blk_break = td / "fp_black_breaks_runs.mp4"
+        _write_fp_mp4(p_blk_break, f_blk_break, fps=24, codec="mpeg4")
+        r_blk_break = postprod_kit.probe_framing_padding(p_blk_break)
+        _assert_fp_schema(r_blk_break, "black_breaks_runs")
+        _check(
+            p_cnt,
+            r_blk_break["status"] == "PASS",
+            f"Black frames must break isolated black-bar clips without bridging: {r_blk_break}",
+        )
+
+        # Single-sided 40px black title bar with white text (<10% on 480p and 40/320) must NOT false HARD_FAIL
+        for tb_lbl, tb_h, tb_w in [("title40_480", 480, 270), ("title40_320", 320, 180)]:
+            f_title40 = []
+            for fi in range(16):
+                fr_t4 = _make_rich_scene(tb_h, tb_w, fi, seed=409)
+                fr_t4[:40, :] = 0
+                fr_t4[12:28:3, tb_w // 6 : (5 * tb_w) // 6 : 4] = 255
+                f_title40.append(fr_t4)
+            p_title40 = td / f"fp_neg_{tb_lbl}.mp4"
+            _write_fp_mp4(p_title40, f_title40)
+            r_title40 = postprod_kit.probe_framing_padding(p_title40)
+            _assert_fp_schema(r_title40, tb_lbl)
+            _check(
+                p_cnt,
+                r_title40["status"] == "PASS",
+                f"Single-sided 40px black title bar with white text ({tb_lbl}) must PASS: {r_title40}",
+            )
+
+        # Natural continuous texture with gradual defocus (no copy/splice) must NOT false-positive -> PASS
+        f_nat_defocus = []
+        yy_gd, xx_gd = np.mgrid[0:320, 0:180].astype(np.float32)
+        dist_gd = np.abs(yy_gd - 160.0) / 160.0
+        for fi in range(16):
+            dx_gd = fi * 4.0
+            base_gd = np.zeros((320, 180, 3), dtype=np.float32)
+            for ch_g, (f1_g, ph_g) in enumerate([(0.08, 0.3), (0.11, 1.5), (0.06, 2.7)]):
+                base_gd[:, :, ch_g] = 120.0 + 55.0 * np.sin((xx_gd + dx_gd) * f1_g + ph_g) + 15.0 * np.cos(yy_gd * 0.01)
+            rng_gd = np.random.default_rng(770 + fi)
+            sharp_gd = np.clip(base_gd + rng_gd.normal(0.0, 14.0, size=(320, 180, 3)), 12, 244).astype(np.uint8)
+            blur_gd = _fast_blur_rgb(sharp_gd, 10.0)
+            al_gd = np.clip(1.0 - (dist_gd - 0.55) / 0.15, 0.0, 1.0)[:, :, None]
+            f_nat_defocus.append(np.clip(al_gd * sharp_gd + (1.0 - al_gd) * blur_gd, 0, 255).astype(np.uint8))
+        p_nat_defocus = td / "fp_neg_nat_gradual_defocus.mp4"
+        _write_fp_mp4(p_nat_defocus, f_nat_defocus)
+        r_nat_defocus = postprod_kit.probe_framing_padding(p_nat_defocus)
+        _assert_fp_schema(r_nat_defocus, "nat_gradual_defocus")
+        _check(
+            p_cnt,
+            r_nat_defocus["status"] == "PASS",
+            f"Natural continuous gradual-defocus texture must PASS without false positive: {r_nat_defocus}",
+        )
+
+        # P1-08: FFmpeg vs PyAV parity when 1 PTS is missing AND when stream duration (1.2s) < container duration (2.0s)
+        ff_meta_p108 = {
+            "format": {"duration": "2.0000"},
+            "streams": [
+                {
+                    "codec_type": "video",
+                    "width": 320,
+                    "height": 180,
+                    "avg_frame_rate": "10/1",
+                    "duration": "1.2000",
+                    "nb_frames": "12",
+                    "sample_aspect_ratio": "1:1",
+                }
+            ],
+        }
+        ff_pts_missing1 = {
+            "frames": [
+                ({} if fi == 4 else {"pts_time": f"{fi / 10.0:.6f}"})
+                for fi in range(12)
+            ]
+        }
+
+        def _ff_p108_run(cmd: list[str], **kwargs: Any) -> Any:
+            if "-show_frames" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(ff_pts_missing1), stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(ff_meta_p108), stderr="")
+
+        for p108_hits, p108_exp in ((7, "PASS"), (8, "HARD_FAIL")):
+            p12_frames = []
+            for fi in range(12):
+                fr12 = _make_rich_scene(180, 320, fi, seed=410)
+                if fi < p108_hits:
+                    fr12[:36, :] = 0
+                    fr12[-36:, :] = 0
+                p12_frames.append(fr12)
+            p12_bytes = b"".join(fr12.tobytes() for fr12 in p12_frames)
+            p12_mp4 = td / f"fp_p108_12f_{p108_hits}.mp4"
+            _write_fp_mp4(p12_mp4, p12_frames, fps=10, codec="mpeg4")
+            with mock.patch.object(postprod_kit, "_has_mod", side_effect=lambda name: False if name == "av" else orig_has_mod(name)), mock.patch.object(
+                postprod_kit.shutil, "which", side_effect=lambda b: b if b in ("ffmpeg", "ffprobe") else None
+            ), mock.patch.object(postprod_kit.subprocess, "run", side_effect=_ff_p108_run), mock.patch.object(
+                postprod_kit.subprocess, "Popen", return_value=_FpFakePopen(p12_bytes, 0)
+            ):
+                r_ff_p108 = postprod_kit.probe_framing_padding(p_ff_dummy)
+            r_av_p108 = postprod_kit.probe_framing_padding(p12_mp4)
+            _assert_fp_schema(r_ff_p108, f"ff_p108_{p108_hits}")
+            _assert_fp_schema(r_av_p108, f"av_p108_{p108_hits}")
+            _check(
+                p_cnt,
+                r_ff_p108["status"] == r_av_p108["status"] == p108_exp
+                and abs(r_ff_p108["duration_s"] - 1.2) < 0.05
+                and abs(r_av_p108["duration_s"] - 1.2) < 0.05
+                and r_ff_p108["sampled_timestamps_s"] == r_av_p108["sampled_timestamps_s"],
+                f"FFmpeg missing-PTS & stream-duration parity ({p108_hits}/12 -> {p108_exp}) failed: ff={r_ff_p108} vs av={r_av_p108}",
+            )
 
     # 8b. Scaffold CLI generates valid project JSON bundle
     with tempfile.TemporaryDirectory() as scaf_dir_s:

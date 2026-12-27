@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --upgrade pip
-          pip install --no-cache-dir av numpy
+          pip install --no-cache-dir av numpy Pillow
 
       - name: Verify target commit, validate, test, and build release archives
         run: |
