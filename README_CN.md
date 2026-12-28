@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.10--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.11--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta%20公测-yellow" />
-  <img alt="Tests" src="https://img.shields.io/badge/严格测试-781%2F781%20全过-brightgreen" />
+  <img alt="Tests" src="https://img.shields.io/badge/严格测试-794%2F794%20全过-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/评测集-8%20场景%20%7C%2070%20断言%20%2B%2016%20路由题-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-67%20行-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-69%20行-informational" />
 </p>
 
 ---
 
 让 AI 从写脚本、找爆款对标、锁商品首帧、选模型生成到剪辑质检，一条龙产出**真品不跑偏、不假光穿帮、可直接发片的电商短视频与动态商详主图**。兼容聚合网关 API、官方直连 API、MCP 工具池、本地 ComfyUI 开源栈及零 API 网页版工具。
 
-唯一可分发真源位于 [skill/ai-video-production/](skill/ai-video-production/)，开箱支持 Magpie、Antigravity、Codex、Cursor 与 OpenCode。
+唯一可分发真源位于 [skill/ai-video-production/](skill/ai-video-production/)，开箱支持 Magpie、Cursor、OpenCode 及各类兼容 Agent Skills 规范的客户端。
 
 ## 电商三件套分工边界
 
@@ -46,7 +46,7 @@
 ```bash
 git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 # 复制 skill/ai-video-production/ 到项目技能目录：
-# .agents/skills/ai-video-production   (Antigravity / Codex / OpenCode)
+# .agents/skills/ai-video-production   (通用 Agent Skills 客户端 / OpenCode)
 # .cursor/skills/ai-video-production   (Cursor)
 ```
 
@@ -81,7 +81,7 @@ Layer 1 探针 + 双盲审 ◀─ 本地确定性合成 (assembly_spec.json) ◀
 | `scaffold` | 一键生成三层声明式工程骨架（`hero_refs` / `storyboard` / `assembly_spec`） |
 | `plan` | 校验 `assembly_spec.json` 并精确核算帧边界与源素材裁切消耗 |
 | `probe` | 执行 Layer 1 全检：画幅黑边与模糊垫边、CFR 时序、黑/冻结/重复帧、响度与真峰值 |
-| `review-sheet` | 流式输出左对标右终片、带时间戳的高密度审片图供双模型独立核验 |
+| `review-sheet` | 流式输出左对标右终片、带时间戳的高密度审片图，支撑 L1/L2/L3 分级盲审 |
 
 **6 种触发模式**：`/create`（全流程生产）· `/probe`（3 镜新模型摸底）· `/fix`（Wave 1–3 定点修复）· `/digest`（爆款/错题提炼模板）· `/research`（联网核价与文档巡检）· `/init`（初始化工具配置）。
 
@@ -92,10 +92,10 @@ Layer 1 探针 + 双盲审 ◀─ 本地确定性合成 (assembly_spec.json) ◀
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.10-beta
+python -B -X utf8 tools/build_release.py --version 0.10.11-beta
 ```
 
-`v0.10.10-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` **`781/781` 全过（0 跳过）**，双构建 `.zip` / `.skill` 字节哈希一致。
+`v0.10.11-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` 全过（0 跳过），双构建 `.zip` / `.skill` 字节哈希一致。
 
 ## 仓库目录
 
@@ -115,5 +115,5 @@ ai-video-production-skill/
 
 ## 更新日志与演进路线
 
-- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.10-beta`。
+- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.11-beta`。
 - **迈向 `v1.0.0` 路线**：仅沉淀经 `/probe` 与 `/fix` 实测验证的新模型与垂类细则；补齐 10 份 `references/` 英文版手册；按需扩展 16:9 科普与实拍精剪插槽同时保持 `SKILL.md` 精简。

@@ -927,6 +927,24 @@ def run_suite_a(counters: dict[str, int]) -> None:
         (lk_tmp / "skill" / "ai-video-production" / "assets" / "templates" / "escaped_leak.json").unlink()
         (lk_tmp / ".local-blocklist.txt").unlink()
 
+        injected_terms = [
+            "As" + "tra",
+            "Co" + "dex CLI",
+            "Gem" + "ini 4",
+            "Antig" + "ravity",
+        ]
+        readme_lk_fp = lk_tmp / "README.md"
+        readme_lk_fp.write_text("# Demo\n" + " / ".join(injected_terms) + "\n", encoding="utf-8")
+        readme_lk_e, _ = validate_skill.validate_repo(lk_tmp)
+        readme_proc_e = [e for e in readme_lk_e if "Forbidden internal review term" in e and "README.md" in e]
+        _check(p_cnt, len(readme_proc_e) >= 4, f"README.md model/client leak injection missed: {readme_lk_e}")
+        _check(
+            p_cnt,
+            all(tok.lower() not in e.lower() for e in readme_proc_e for tok in injected_terms),
+            f"README.md leak errors must mask raw terms: {readme_proc_e}",
+        )
+        readme_lk_fp.unlink()
+
         # Rejected illegal capability_ids & anchor_refs must mask raw input (zero raw echo)
         ts_mask_case = copy.deepcopy(ts_data)
         ts_mask_case[pub_case_idx]["capability_ids"] = ["secret_private_cap_999"]
@@ -1149,6 +1167,95 @@ def run_suite_a(counters: dict[str, int]) -> None:
     wr_1170["overlays"][1]["max_width_px"] = 900
     wr_1170_res = postprod_kit.analyze_assembly_spec(wr_1170)
     _check(p_cnt, wr_1170_res["valid"] is True and not any("1170x2532" in w for w in wr_1170_res["warnings"]), f"1170x2532 19.5:9 should pass cleanly without resolution warning: {wr_1170_res}")
+
+    # Item 12 & 13: screen_rec profile, A/B/C UNDERPOWERED_MODEL_FOR_TASK, STALE_OR_MISSING_LIVE_MODEL_PROBE
+    sr_spec = copy.deepcopy(tmpl)
+    sr_spec["motion_profile"] = "screen_rec"
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(sr_spec)["valid"] is True, "motion_profile='screen_rec' must pass analyze_assembly_spec")
+
+    under_a = copy.deepcopy(tmpl)
+    under_a["primary_video_model"] = "minimax-h3/image-to-video"
+    under_a["complexity_flags"] = ["precision_latch", "magnetic_mount"]
+    res_under_a = postprod_kit.analyze_assembly_spec(under_a)
+    _check(
+        p_cnt,
+        res_under_a["valid"] is False and any("UNDERPOWERED_MODEL_FOR_TASK" in e for e in res_under_a["errors"]),
+        f"Tier A flags on low-capability model must fail UNDERPOWERED_MODEL_FOR_TASK: {res_under_a}",
+    )
+
+    ok_a = copy.deepcopy(under_a)
+    ok_a["primary_video_model"] = "kling-4.0/keyframe-to-video"
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(ok_a)["valid"] is True, "Tier A flags on flagship model must pass")
+
+    ok_nonai_c = copy.deepcopy(tmpl)
+    ok_nonai_c["primary_video_model"] = "screen_rec"
+    ok_nonai_c["task_tier"] = "C"
+    ok_nonai_c["complexity_flags"] = ["multi_step_disassembly"]
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(ok_nonai_c)["valid"] is True, "Tier C on non-AI screen_rec must pass")
+
+    bad_c_ai = copy.deepcopy(ok_nonai_c)
+    bad_c_ai["primary_video_model"] = "kling-4.0/keyframe-to-video"
+    res_bad_c = postprod_kit.analyze_assembly_spec(bad_c_ai)
+    _check(
+        p_cnt,
+        res_bad_c["valid"] is False and any("UNDERPOWERED_MODEL_FOR_TASK" in e for e in res_bad_c["errors"]),
+        f"task_tier='C' on AI video without allow_tier_c_ai_video must fail: {res_bad_c}",
+    )
+
+    miss_probe = copy.deepcopy(tmpl)
+    miss_probe["primary_video_model"] = "kling-4.0/keyframe-to-video"
+    miss_probe["require_live_model_probe"] = True
+    res_mp = postprod_kit.analyze_assembly_spec(miss_probe)
+    _check(
+        p_cnt,
+        res_mp["valid"] is False and any("STALE_OR_MISSING_LIVE_MODEL_PROBE" in e for e in res_mp["errors"]),
+        f"Missing required live_model_probe must fail STALE_OR_MISSING_LIVE_MODEL_PROBE: {res_mp}",
+    )
+
+    import datetime as _dt
+    stale_probe = copy.deepcopy(miss_probe)
+    stale_probe["live_model_probe"] = {
+        "probed_at": (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=30)).isoformat(),
+        "models": [{"id": "kling-4.0/keyframe-to-video", "available": True}],
+    }
+    res_sp = postprod_kit.analyze_assembly_spec(stale_probe)
+    _check(
+        p_cnt,
+        res_sp["valid"] is False and any("STALE_OR_MISSING_LIVE_MODEL_PROBE" in e for e in res_sp["errors"]),
+        f"Stale (>24h) live_model_probe must fail STALE_OR_MISSING_LIVE_MODEL_PROBE: {res_sp}",
+    )
+
+    unlisted_probe = copy.deepcopy(miss_probe)
+    unlisted_probe["live_model_probe"] = {
+        "probed_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+        "models": [{"id": "happywan/video-prime", "available": True}],
+    }
+    res_up = postprod_kit.analyze_assembly_spec(unlisted_probe)
+    _check(
+        p_cnt,
+        res_up["valid"] is False and any("STALE_OR_MISSING_LIVE_MODEL_PROBE" in e for e in res_up["errors"]),
+        f"Chosen model absent from live catalog must fail STALE_OR_MISSING_LIVE_MODEL_PROBE: {res_up}",
+    )
+
+    fresh_probe = copy.deepcopy(miss_probe)
+    fresh_probe["live_model_probe"] = {
+        "probed_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+        "models": [{"id": "kling-4.0/keyframe-to-video", "available": True}],
+    }
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(fresh_probe)["valid"] is True, "Fresh live_model_probe listing chosen model must pass")
+
+    manual_no_real = copy.deepcopy(tmpl)
+    manual_no_real["primary_video_model"] = "kling-4.0/keyframe-to-video"
+    manual_no_real["complexity_flags"] = ["manual_clip_threading"]
+    res_mnr = postprod_kit.analyze_assembly_spec(manual_no_real)
+    _check(
+        p_cnt,
+        res_mnr["valid"] is False and any("UNDERPOWERED_MODEL_FOR_TASK" in e for e in res_mnr["errors"]),
+        f"Strong manual physical demo without real human footage must fail even on flagship AI video: {res_mnr}",
+    )
+    manual_with_real = copy.deepcopy(manual_no_real)
+    manual_with_real["has_real_human_footage"] = True
+    _check(p_cnt, postprod_kit.analyze_assembly_spec(manual_with_real)["valid"] is True, "Strong manual demo with real human footage must pass")
 
     counters["passed"] += p_cnt[0]
     print(f"  PASS: Suite A ({p_cnt[0]} assertions verified).")

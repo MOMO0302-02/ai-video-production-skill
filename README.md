@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.10--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.11--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Public%20Beta-yellow" />
-  <img alt="Tests" src="https://img.shields.io/badge/strict%20tests-781%2F781%20passing-brightgreen" />
+  <img alt="Tests" src="https://img.shields.io/badge/strict%20tests-794%2F794%20passing-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2016%20triggers-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-67%20lines-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-69%20lines-informational" />
 </p>
 
 ---
 
-Teach your AI coding agent to plan, source, generate, edit, localize, and quality-check **commercial e-commerce short-form videos** — from pre-shoot viral benchmarking and 1:1 product fidelity to local assembly, framing/padding detection, and dual-model frame-by-frame QA. Works across aggregator APIs, direct vendor APIs, MCP tool pools, local ComfyUI/open-source stacks, and zero-API WebUIs.
+Teach your AI coding agent to plan, source, generate, edit, localize, and quality-check **commercial e-commerce short-form videos** — from pre-shoot viral benchmarking, 6-point pre-I2V first-frame gating, and 1:1 product fidelity to local assembly, framing/padding detection, and L1/L2/L3 graceful multi-tier blind QA. Works across aggregator APIs, direct vendor APIs, MCP tool pools, local ComfyUI/open-source stacks, and zero-API WebUIs.
 
-The standalone distributable Skill lives in [skill/ai-video-production/](skill/ai-video-production/) and runs natively in Magpie, Antigravity, Codex, Cursor, and OpenCode.
+The standalone distributable Skill lives in [skill/ai-video-production/](skill/ai-video-production/) and runs natively in Magpie, Cursor, OpenCode, and any Agent Skills-compatible client.
 
 ## E-Commerce Skill Suite & Scope
 
@@ -46,7 +46,7 @@ Download the latest `.skill` or `.zip` bundle from [Releases](https://github.com
 ```bash
 git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 # Copy skill/ai-video-production/ to your project:
-# .agents/skills/ai-video-production   (Antigravity / Codex / OpenCode)
+# .agents/skills/ai-video-production   (standard Agent Skills clients / OpenCode)
 # .cursor/skills/ai-video-production   (Cursor)
 ```
 
@@ -81,7 +81,7 @@ Layer 1 Probe + Dual Blind QA ◀─ Local Assembly (assembly_spec.json) ◀─ 
 | `scaffold` | Generate 3-layer project contract skeletons (`hero_refs`, `storyboard`, `assembly_spec`) |
 | `plan` | Validate `assembly_spec.json` and compute exact frame boundaries & source trim math |
 | `probe` | Run Layer 1 QA: framing/padding, CFR timing, black/freeze/dup frames, LUFS & true peak |
-| `review-sheet` | Render streaming side-by-side (benchmark vs final) timestamped sheets for dual-model QA |
+| `review-sheet` | Render streaming side-by-side (benchmark vs final) timestamped sheets for L1/L2/L3 blind QA |
 
 **6 Built-in Workflow Modes**: `/create` (full pipeline) · `/probe` (3-shot model sandbox) · `/fix` (localized Wave 1–3 repair) · `/digest` (template extraction) · `/research` (live vendor pricing/docs audit) · `/init` (provider setup).
 
@@ -92,10 +92,10 @@ Evaluated on [evals/evals.json](evals/evals.json) (**8 scenarios / 70 hardened a
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.10-beta
+python -B -X utf8 tools/build_release.py --version 0.10.11-beta
 ```
 
-Verified on `v0.10.10-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` **`781/781` passed (0 skipped)**, byte-identical deterministic `.zip` & `.skill` builds.
+Verified on `v0.10.11-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` passing (0 skipped), byte-identical deterministic `.zip` & `.skill` builds.
 
 ## Repository Structure
 
@@ -117,5 +117,5 @@ ai-video-production-skill/
 
 ## Release History & Roadmap
 
-- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.10-beta`).
+- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.11-beta`).
 - **Roadmap to `v1.0.0`**: Field-verified model/vertical expansions only after `/probe` tests; English translation of the 10 `references/` manuals; modular opt-in slots for 16:9 explainers and live-action precision editing while keeping `SKILL.md` compact.

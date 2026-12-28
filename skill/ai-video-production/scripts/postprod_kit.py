@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import array
 from collections import deque
+import datetime as dt
 import hashlib
 import importlib.util
 import json
@@ -55,7 +56,7 @@ VALID_CAPTION_RENDERERS = {
 }
 VALID_LOUDNESS_MODES = {"ebur128_2pass", "ebur128_1pass"}
 VALID_BLACK_PROFILES = {"normal", "strict"}
-VALID_MOTION_PROFILES = {"standard", "stop_motion_replica"}
+VALID_MOTION_PROFILES = {"standard", "stop_motion_replica", "screen_rec"}
 VALID_BACKENDS = {"auto", "pyav", "ffmpeg_cli"}
 VALID_STATIC_CARD_SOURCE_TYPES = {"still_card", "spec_card", "end_card", "title_card"}
 VALID_SEGMENT_SOURCE_TYPES = {
@@ -76,6 +77,319 @@ MAX_TAIL_RING_ITEMS = 128
 REVIEW_TAIL_HOLDBACK_S = 0.35
 FRAMING_PROBE_ALGORITHM_VERSION = "1.0.0"
 FRAMING_PROBE_WORK_MAX_DIM = 360
+DEFAULT_LIVE_MODEL_PROBE_MAX_AGE_HOURS = 24.0
+
+TIER_A_COMPLEXITY_FLAGS = frozenset({
+    "precision_latch",
+    "magnetic_mount",
+    "dense_text_embroidery",
+    "multi_button",
+    "complex_hand_interaction",
+    "hinge_rotation",
+    "rigid_geometry_lock",
+})
+TIER_C_COMPLEXITY_FLAGS = frozenset({
+    "multi_step_disassembly",
+    "transparent_refraction",
+    "micro_engraving",
+    "manual_clip_threading",
+    "manual_zipper_demo",
+    "strong_manual_physical_demo",
+    "precision_tool_assembly",
+})
+STRONG_MANUAL_INTERACTION_FLAGS = frozenset({
+    "manual_clip_threading",
+    "manual_zipper_demo",
+    "strong_manual_physical_demo",
+    "precision_tool_assembly",
+})
+LOW_CAPABILITY_VIDEO_MODEL_PREFIXES = (
+    "free_pool",
+    "free-",
+    "minimax-h3",
+    "h3-",
+    "grok-imagine-video",
+    "google/gemini-omni",
+    "omni-1.2",
+    "muse/",
+    "muse-video",
+    "kling-4.0/flash",
+    "bytedance/seedance-2-5-flash",
+    "bytedance/seedance-2-6-flash",
+    "bytedance/seedance-2-mini",
+    "seedance-2.5-flash",
+    "seedance-2.6-flash",
+    "seedance-2-mini",
+    "ltx/2-5-fast",
+    "wan/",
+    "wan-",
+)
+FLAGSHIP_VIDEO_MODEL_PREFIXES = (
+    "kling-4.0/keyframe",
+    "kling-4.0/reference",
+    "kling-4.5",
+    "happywan",
+    "bytedance/seedance-2-6",
+    "seedance-2.6-official",
+    "ltx/2-5-pro",
+    "vidu-q4",
+    "pixverse-v7",
+    "veo-3-1",
+)
+NON_AI_VIDEO_SOURCES = frozenset({
+    "local",
+    "screen_rec",
+    "screen_recording",
+    "web_recording",
+    "real_shoot",
+    "live_action",
+    "real_footage",
+    "photo_carousel",
+    "still_card",
+    "spec_card",
+    "end_card",
+    "title_card",
+    "video/upscale",
+    "none",
+})
+
+
+def _matches_model_prefix(model_norm: str, prefixes: tuple[str, ...]) -> bool:
+    for pref in prefixes:
+        if pref.endswith("/") or pref.endswith("-"):
+            if model_norm.startswith(pref):
+                return True
+        elif (
+            model_norm == pref
+            or model_norm.startswith(pref + "-")
+            or model_norm.startswith(pref + "/")
+            or model_norm.startswith(pref + "_")
+        ):
+            return True
+    return False
+
+
+def classify_video_model_tier(
+    model: str,
+    *,
+    explicit_tier: str | None = None,
+    free_pool: bool = False,
+) -> str:
+    if explicit_tier is not None and str(explicit_tier).strip():
+        et = str(explicit_tier).strip().lower()
+        if et in ("a", "tier_a", "flagship", "high"):
+            return "A"
+        if et in ("b", "tier_b", "workhorse", "low", "low_cost", "free", "free_pool"):
+            return "B"
+        if et in ("non_ai", "real_shoot", "screen_rec", "screen_recording", "photo_carousel", "c", "tier_c"):
+            return "NON_AI"
+    m = str(model or "").strip().lower()
+    if not m or m in NON_AI_VIDEO_SOURCES:
+        return "NON_AI"
+    if free_pool:
+        return "B"
+    if _matches_model_prefix(m, LOW_CAPABILITY_VIDEO_MODEL_PREFIXES) or "-flash" in m or "/flash-" in m:
+        return "B"
+    if _matches_model_prefix(m, FLAGSHIP_VIDEO_MODEL_PREFIXES):
+        return "A"
+    return "UNKNOWN"
+
+
+def check_model_capability_match(
+    model: str,
+    *,
+    complexity_flags: object = None,
+    task_tier: object = None,
+    model_tier: object = None,
+    free_pool: bool = False,
+    allow_tier_c_ai_video: bool = False,
+    has_real_human_footage: bool = False,
+) -> tuple[bool, list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    norm_flags: set[str] = set()
+    if complexity_flags is not None:
+        if isinstance(complexity_flags, (list, tuple, set)):
+            for item in complexity_flags:
+                s = str(item or "").strip().lower()
+                if s:
+                    norm_flags.add(s)
+        elif isinstance(complexity_flags, dict):
+            for k, v in complexity_flags.items():
+                if v is True:
+                    s = str(k or "").strip().lower()
+                    if s:
+                        norm_flags.add(s)
+        else:
+            return False, [f"UNDERPOWERED_MODEL_FOR_TASK: invalid complexity_flags type {type(complexity_flags).__name__}."], warnings
+
+    eff_tier = ""
+    if task_tier is not None and str(task_tier).strip():
+        rt = str(task_tier).strip().upper()
+        if rt in ("A", "TIER_A"):
+            eff_tier = "A"
+        elif rt in ("B", "TIER_B"):
+            eff_tier = "B"
+        elif rt in ("C", "TIER_C"):
+            eff_tier = "C"
+        else:
+            return False, [f"UNDERPOWERED_MODEL_FOR_TASK: invalid task_tier {task_tier!r} (expected A/B/C)."], warnings
+
+    m_tier = classify_video_model_tier(
+        model,
+        explicit_tier=(str(model_tier) if model_tier is not None else None),
+        free_pool=free_pool,
+    )
+    matched_a = sorted(norm_flags & TIER_A_COMPLEXITY_FLAGS)
+    matched_c = sorted(norm_flags & TIER_C_COMPLEXITY_FLAGS)
+    matched_manual = sorted(norm_flags & STRONG_MANUAL_INTERACTION_FLAGS)
+
+    if matched_manual and m_tier != "NON_AI" and not has_real_human_footage and not allow_tier_c_ai_video:
+        errors.append(
+            f"UNDERPOWERED_MODEL_FOR_TASK: strong manual physical interaction ({matched_manual}) without real human footage is forbidden on pure AI video ({model!r}); route directly to real-shot photo carousel or real-shoot + local motion."
+        )
+        return False, errors, warnings
+
+    if eff_tier == "C" or matched_c:
+        if m_tier == "NON_AI":
+            return True, errors, warnings
+        if m_tier == "B":
+            errors.append(
+                f"UNDERPOWERED_MODEL_FOR_TASK: Tier C complexity ({matched_c or ['task_tier=C']}) is forbidden on low-capability model {model!r}; route directly to real-shot carousel or real screen recording."
+            )
+            return False, errors, warnings
+        if eff_tier == "C" and not allow_tier_c_ai_video:
+            errors.append(
+                f"UNDERPOWERED_MODEL_FOR_TASK: task_tier='C' mandates real-shot carousel or real screen recording; AI video model {model!r} blocked without allow_tier_c_ai_video=true."
+            )
+            return False, errors, warnings
+        if matched_c and not allow_tier_c_ai_video:
+            warnings.append(
+                f"Tier C complexity flags {matched_c} on {model!r} carry high retry risk; prefer direct real-shot carousel or screen recording."
+            )
+
+    if eff_tier == "A" or matched_a:
+        if m_tier == "NON_AI":
+            return True, errors, warnings
+        if m_tier == "B":
+            errors.append(
+                f"UNDERPOWERED_MODEL_FOR_TASK: Tier A complexity ({matched_a or ['task_tier=A']}) requires a flagship engine or direct fallback to real-shot/screen-rec; low-capability model {model!r} is blocked."
+            )
+            return False, errors, warnings
+
+    return (len(errors) == 0), errors, warnings
+
+
+def validate_live_model_probe(
+    probe_source: object,
+    *,
+    required_models: list[str] | set[str] | None = None,
+    max_age_hours: float = DEFAULT_LIVE_MODEL_PROBE_MAX_AGE_HOURS,
+    now: dt.datetime | None = None,
+    require_present: bool = False,
+) -> tuple[bool, list[str]]:
+    if probe_source is None or (isinstance(probe_source, str) and not probe_source.strip()):
+        if require_present:
+            return False, ["STALE_OR_MISSING_LIVE_MODEL_PROBE: missing live_model_probe snapshot."]
+        return True, []
+    probe_doc: dict[str, Any] | None = None
+    if isinstance(probe_source, dict):
+        probe_doc = probe_source
+    elif isinstance(probe_source, (str, Path)):
+        p = Path(probe_source)
+        if not p.is_file():
+            return False, [f"STALE_OR_MISSING_LIVE_MODEL_PROBE: file not found ({p})."]
+        try:
+            loaded = load_json_strict(p)
+        except Exception as exc:
+            return False, [f"STALE_OR_MISSING_LIVE_MODEL_PROBE: invalid JSON ({exc})."]
+        if not isinstance(loaded, dict):
+            return False, ["STALE_OR_MISSING_LIVE_MODEL_PROBE: probe must be a JSON object."]
+        probe_doc = loaded
+    else:
+        return False, [f"STALE_OR_MISSING_LIVE_MODEL_PROBE: invalid probe type {type(probe_source).__name__}."]
+
+    errors: list[str] = []
+    ts_raw = (
+        probe_doc.get("probed_at")
+        or probe_doc.get("checked_at")
+        or probe_doc.get("generated_at")
+        or probe_doc.get("timestamp")
+    )
+    probed_dt: dt.datetime | None = None
+    if isinstance(ts_raw, str) and ts_raw.strip():
+        ts_s = ts_raw.strip()
+        if ts_s.endswith("Z") or ts_s.endswith("z"):
+            ts_s = ts_s[:-1] + "+00:00"
+        try:
+            probed_dt = dt.datetime.fromisoformat(ts_s)
+            if probed_dt.tzinfo is None:
+                probed_dt = probed_dt.replace(tzinfo=dt.timezone.utc)
+            probed_dt = probed_dt.astimezone(dt.timezone.utc)
+        except ValueError:
+            probed_dt = None
+    if probed_dt is None:
+        errors.append("STALE_OR_MISSING_LIVE_MODEL_PROBE: missing or invalid probed_at ISO timestamp.")
+    else:
+        ref_now = (
+            now.astimezone(dt.timezone.utc)
+            if isinstance(now, dt.datetime) and now.tzinfo is not None
+            else (now.replace(tzinfo=dt.timezone.utc) if isinstance(now, dt.datetime) else dt.datetime.now(dt.timezone.utc))
+        )
+        age_hours = (ref_now - probed_dt).total_seconds() / 3600.0
+        if age_hours < -1.0:
+            errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: probed_at is in the future ({age_hours:.2f}h).")
+        elif age_hours > float(max_age_hours):
+            errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: snapshot age {age_hours:.2f}h exceeds {max_age_hours}h limit.")
+
+    raw_models = (
+        probe_doc.get("models")
+        if probe_doc.get("models") is not None
+        else (
+            probe_doc.get("available_models")
+            if probe_doc.get("available_models") is not None
+            else probe_doc.get("catalog")
+        )
+    )
+    available: set[str] = set()
+    if isinstance(raw_models, list):
+        for item in raw_models:
+            if isinstance(item, str) and item.strip():
+                available.add(item.strip().lower())
+            elif isinstance(item, dict):
+                if item.get("available") is False or item.get("enabled") is False:
+                    continue
+                st = str(item.get("status") or "").strip().lower()
+                if st in ("retired", "offline", "disabled", "deprecated", "unavailable"):
+                    continue
+                mid = str(item.get("id") or item.get("model") or item.get("slug") or item.get("name") or "").strip().lower()
+                if mid:
+                    available.add(mid)
+    elif isinstance(raw_models, dict):
+        for mk, mv in raw_models.items():
+            tok = str(mk or "").strip().lower()
+            if not tok:
+                continue
+            if isinstance(mv, dict):
+                if mv.get("available") is False or mv.get("enabled") is False:
+                    continue
+                st = str(mv.get("status") or "").strip().lower()
+                if st in ("retired", "offline", "disabled", "deprecated", "unavailable"):
+                    continue
+            elif mv is False:
+                continue
+            available.add(tok)
+
+    if not available:
+        errors.append("STALE_OR_MISSING_LIVE_MODEL_PROBE: models catalog is empty.")
+    else:
+        for req_m in required_models or []:
+            nm = str(req_m or "").strip().lower()
+            if not nm or classify_video_model_tier(nm) == "NON_AI":
+                continue
+            if nm not in available:
+                errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: chosen model {nm!r} not in live catalog.")
+    return (len(errors) == 0), errors
 
 
 def _char_advance_px(ch: str, font_size_px: float) -> float:
@@ -1036,6 +1350,71 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                             errors.append(
                                 f"qa_contact_sheet.sample_action_timestamps_s[{idx}] ({ts!r}) out of timeline bounds [0, {total_dur_s}]."
                             )
+
+    spec_model = str(spec.get("primary_video_model") or spec.get("model") or "").strip()
+    spec_flags = spec.get("complexity_flags")
+    spec_tier = spec.get("task_tier") or spec.get("complexity_tier")
+    spec_model_tier = spec.get("model_tier")
+    spec_free = bool(spec.get("free_pool") is True)
+    spec_allow_c = bool(spec.get("allow_tier_c_ai_video") is True)
+    spec_real_human = bool(spec.get("has_real_human_footage") is True)
+    used_ai_models: set[str] = set()
+    if spec_model and classify_video_model_tier(spec_model) != "NON_AI":
+        used_ai_models.add(spec_model.lower())
+    if (spec_flags is not None or spec_tier is not None) and spec_model:
+        cap_ok, cap_errs, cap_warns = check_model_capability_match(
+            spec_model,
+            complexity_flags=spec_flags,
+            task_tier=spec_tier,
+            model_tier=spec_model_tier,
+            free_pool=spec_free,
+            allow_tier_c_ai_video=spec_allow_c,
+            has_real_human_footage=spec_real_human,
+        )
+        errors.extend(cap_errs)
+        warnings.extend(cap_warns)
+
+    segs_for_cap = spec.get("segments")
+    if isinstance(segs_for_cap, list):
+        for s_idx, seg in enumerate(segs_for_cap):
+            if not isinstance(seg, dict):
+                continue
+            st_seg = str(seg.get("source_type") or "").strip().lower()
+            seg_model = str(seg.get("model") or (spec_model if st_seg == "ai_clip" else "")).strip()
+            if st_seg in NON_AI_VIDEO_SOURCES and not seg.get("model"):
+                continue
+            if seg_model and classify_video_model_tier(seg_model) != "NON_AI":
+                used_ai_models.add(seg_model.lower())
+            seg_flags = seg.get("complexity_flags") if seg.get("complexity_flags") is not None else spec_flags
+            seg_tier = seg.get("task_tier") or seg.get("complexity_tier") or spec_tier
+            if seg_model and (seg_flags is not None or seg_tier is not None):
+                c_ok, c_errs, c_warns = check_model_capability_match(
+                    seg_model,
+                    complexity_flags=seg_flags,
+                    task_tier=seg_tier,
+                    model_tier=seg.get("model_tier") or spec_model_tier,
+                    free_pool=bool(seg.get("free_pool") is True or spec_free),
+                    allow_tier_c_ai_video=bool(seg.get("allow_tier_c_ai_video") is True or spec_allow_c),
+                    has_real_human_footage=bool(seg.get("has_real_human_footage") is True or spec_real_human),
+                )
+                for ce in c_errs:
+                    if ce not in errors:
+                        errors.append(f"segments[{s_idx}]: {ce}")
+                for cw in c_warns:
+                    if cw not in warnings:
+                        warnings.append(f"segments[{s_idx}]: {cw}")
+
+    probe_src_spec = spec.get("live_model_probe")
+    if probe_src_spec is None and spec.get("live_model_probe_path"):
+        probe_src_spec = spec.get("live_model_probe_path")
+    req_probe_spec = bool(spec.get("require_live_model_probe") is True or probe_src_spec is not None)
+    if req_probe_spec:
+        lp_ok, lp_errs = validate_live_model_probe(
+            probe_src_spec,
+            required_models=sorted(used_ai_models),
+            require_present=True,
+        )
+        errors.extend(lp_errs)
 
     return {
         "valid": len(errors) == 0,
@@ -2268,9 +2647,14 @@ def _evaluate_probe_metrics(
                 hard_fails.append(
                     f"Stop-motion beat freeze streak {active_freeze_max:.4f}s >= 3.0s limit (raw={raw_freeze_max:.4f}s)"
                 )
+        elif motion_profile == "screen_rec":
+            if active_freeze_max >= 3.5 - 1e-6:
+                hard_fails.append(
+                    f"Screen-recording static pause {active_freeze_max:.4f}s >= 3.5s limit (raw={raw_freeze_max:.4f}s)"
+                )
         else:
             hard_fails.append(f"Active freeze streak {active_freeze_max:.4f}s >= 1.5s hard limit (raw={raw_freeze_max:.4f}s)")
-    elif active_freeze_max >= 0.6 - 1e-6 and motion_profile != "stop_motion_replica":
+    elif active_freeze_max >= 0.6 - 1e-6 and motion_profile not in ("stop_motion_replica", "screen_rec"):
         warnings.append(f"Active freeze streak {active_freeze_max:.4f}s >= 0.6s warning")
 
     web_rec_pairs = int(stats.get("web_rec_pairs", 0))
@@ -2314,6 +2698,11 @@ def _evaluate_probe_metrics(
         elif not hard_fails:
             warnings.append(
                 "stop_motion_replica passed automated structural beat checks; confirm authentic subject motion via beat-by-beat human review."
+            )
+    elif motion_profile == "screen_rec":
+        if active_dup_ratio > 0.985 or (structural_evidence_available and unique_visual_states < 2):
+            hard_fails.append(
+                f"screen_rec appears static without real UI transitions (dup_ratio={active_dup_ratio:.2%}, unique_visual_states={unique_visual_states})."
             )
     else:
         dup_hard_limit = 0.01 if screen_recording else 0.10

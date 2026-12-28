@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+## [0.10.11-beta] - 2026-12-28
+
+### 新增（Added）
+- **外部用户 L1/L2/L3 三级优雅降级验收与抽象审查角色**：全面去模型/客户端硬绑定，统一采用 `Builder 制作方` / `Independent Critic A 独立盲审员` / `Optional Cross-Model Critic B 跨模复核员`，在 [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) 与 [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) 明确 L1（双多模态视觉模型独立盲审）、L2（单多模态模型新开零上下文独立盲审 + 机械探针）与 L3（纯文本/无视觉能力输出审片图、对比片、6 项清单并显式标 `visual_qa_status: "HUMAN_REVIEW_REQUIRED"`）分级兜底。
+- **I2V 前首帧 6 项洁净门禁、Error-to-Fix 归因路由与第 2 轮整片换模升级**：区分“终片片内 `model_count == 1`”与“首轮遇物理/冻结/密字硬伤后第 2 轮整片升级更强模型”，禁止完全相同输入盲重试，固化 6 项首帧洁净硬门禁与 4 类报错归因改法。
+- **官网/网页录屏 7 条硬规、`screen_rec` 档位与编码后 AAC 压峰复测指南**：补全 `screen_rec` 动态门档位、网页录屏 7 条版式硬规、编码后 4× 真峰值复测与原母带无损重封装指引、`<= 2.5s` 口播补时尾卡守卫、字幕防空闪/防孤字、`.bak` 备份片过滤及图文转视频标题清洗与承诺数自洽核对。
+- **产前 A/B/C 能力硬定级 + 强手工交互品直定实拍图文 + 实时目录比选门禁**：在 [capability-routing.md](skill/ai-video-production/references/capability-routing.md)、[workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) 与 [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 新增产前 A/B/C 三档分流（按期望过审总成本选型、高难特征禁塞低配模型、强手工卡扣/拉链/拆装缺真人实拍禁纯 AI 推镜硬凑，机械报 `UNDERPOWERED_MODEL_FOR_TASK`），以及开工前 `<=24h` 实时目录/报价/成功率快照（`live_model_probe.json`）与同档 Top 3 比选（报 `STALE_OR_MISSING_LIVE_MODEL_PROBE`）。
+- **审片缺陷三层分级（`p0_issues` / `p1_issues` / `minor_notes`）**：在 [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) 明确区分硬穿帮（`p0_issues`）、须返工明显缺陷（`p1_issues`）与非阻塞润色建议（`minor_notes`，不拦 `APPROVE >= 90` 放行），避免轻微润色建议误杀高分合格片。
+
+### 变更（Changed）
+- **全仓脱敏校验加固**：升级 [tools/validate_skill.py](tools/validate_skill.py)，将客户端与内部协作模型绑定词扫描覆盖至 `README*`、`CHANGELOG*`、`skill/` 与 `evals/*.json`（全程打码输出）。
+
 ## [0.10.10-beta] - 2026-12-28
 
 ### 变更（Changed）
@@ -142,7 +154,8 @@
 ### 新增（Added）
 - 首个供应商无关的电商短视频生产 Skill（`SKILL.md` + 8 份按需手册 + 7 份标准模板 + 5 原语适配规范；`21/21` 断言通过 vs 基线 `2/21`）。
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...HEAD
+[0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta
 [0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta
 [0.10.9-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.6-beta...v0.10.9-beta
 [0.10.6-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.5-beta...v0.10.6-beta

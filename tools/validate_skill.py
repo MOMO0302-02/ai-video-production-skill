@@ -301,7 +301,13 @@ FLASH_NO_LAST_FRAME_MODELS = (
 )
 PLACEHOLDER_COPY_RE = re.compile(r"\$X\.XX\b|\{\{[^}]*\}\}", re.IGNORECASE)
 CJK_OR_THAI_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0e00-\u0e7f]")
-_REVIEW_CODENAMES = ("ne" + "on", "as" + "tra")
+_REVIEW_CODENAMES = (
+    "ne" + "on",
+    "as" + "tra",
+    "co" + "dex(?:[-_\\s]?cli)?",
+    "gem" + "ini[-_\\s]?4",
+    "antig" + "ravity",
+)
 PROCESS_LEAK_RE = re.compile(
     r"(?<![A-Za-z0-9])(?:" + "|".join(_REVIEW_CODENAMES) + r"|dual[-_\s]?model\s+review)(?![A-Za-z0-9])",
     re.IGNORECASE,
@@ -2318,7 +2324,7 @@ def validate_repo(repo_root: Path, *, check_overlap_dirs: list[Path] | None = No
             rel_d,
             local_bl,
             errors,
-            check_secrets_paths_process=False,
+            check_secrets_paths_process=check_sp_extra,
             check_secrets_and_paths=check_sp_extra,
         )
         if doc_f.suffix.lower() == ".json":
@@ -2332,7 +2338,7 @@ def validate_repo(repo_root: Path, *, check_overlap_dirs: list[Path] | None = No
                     rel_d,
                     local_bl,
                     errors,
-                    check_secrets_paths_process=False,
+                    check_secrets_paths_process=check_sp_extra,
                     check_secrets_and_paths=check_sp_extra,
                 )
 

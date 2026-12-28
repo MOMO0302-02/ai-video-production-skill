@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.10.11-beta] - 2026-12-28
+
+### Added
+- **L1/L2/L3 Graceful Multi-Tier Blind QA & Model-Agnostic Roles**: Replaced hardcoded review-model/client references with abstract roles (`Builder`, `Independent Critic A`, `Optional Cross-Model Critic B`) and explicit L1 (2 distinct vision models) / L2 (single vision model in a fresh zero-context blind-audit session + mechanical probes) / L3 (text-only/no-vision agent outputting `review-sheet`, compare video, 6-item checklist, and explicit `visual_qa_status: "HUMAN_REVIEW_REQUIRED"`) degradation tiers in [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) and [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md).
+- **Pre-I2V 6-Point First-Frame Cleanliness Gate, Error-to-Fix Routing & Round-2 Full-Video Escalation**: Distinguished single-model-per-final-video (`model_count == 1`) from Round-2 full-video model escalation on physics/freeze/dense-text failure (barring blind identical retries); codified the 6-item pre-I2V first-frame gate and 4-way Error-to-Fix table across [capability-routing.md](skill/ai-video-production/references/capability-routing.md), [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md), and [craft-realism-and-physics.md](skill/ai-video-production/references/craft-realism-and-physics.md).
+- **Website Screen-Recording 7 Hard Rules, `screen_rec` Motion Profile & Post-AAC Remux Guidance**: Documented the `screen_rec` motion profile, 7 web/UI screen-recording rules, post-AAC 4× true-peak re-verification with lossless video-copy gain-trim remux, endcard `<= 2.5s` / VO-overflow guard, caption anti-flicker/anti-orphan rules, backup clip filtering, and carousel-to-video topic sanitization + promised-count checks.
+- **Pre-Production A/B/C Capability Tiering & Live Catalog Probe Gate (`<=24h`)**: Added A/B/C pre-shoot tiering (`expected pass-through cost` routing, barring cheap-model trials on high-difficulty tasks and pure-AI push-in for strong manual physical demos lacking real human footage) plus mandatory live model catalog/pricing/24h success-rate snapshot (`live_model_probe.json`, `<=24h`) with Top-3 comparison, backed by mechanical `UNDERPOWERED_MODEL_FOR_TASK` and `STALE_OR_MISSING_LIVE_MODEL_PROBE` checks in [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) and [capability-routing.md](skill/ai-video-production/references/capability-routing.md).
+- **3-Tier Review Issue Grading (`p0_issues` / `p1_issues` / `minor_notes`)**: Separated hard blockers (`p0_issues`), material defects requiring rework (`p1_issues`), and non-blocking polish remarks (`minor_notes`, never blocking `APPROVE >= 90`) in [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md).
+
+### Changed
+- **Hardened Full-Repo Sanitization Scanner**: Extended [tools/validate_skill.py](tools/validate_skill.py) to catch client/model review bindings across `README*`, `CHANGELOG*`, `skill/`, and `evals/*.json` with masked diagnostics.
+
 ## [0.10.10-beta] - 2026-12-28
 
 ### Changed
@@ -144,7 +156,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 - Initial provider-agnostic e-commerce short-form video production Skill (`SKILL.md`, 8 reference manuals, 7 JSON/Markdown templates, 5-primitive adapter contract; `21/21` assertions passing vs `2/21` baseline).
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...HEAD
+[0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta
 [0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta
 [0.10.9-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.6-beta...v0.10.9-beta
 [0.10.6-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.5-beta...v0.10.6-beta

@@ -22,12 +22,16 @@
      4. 防抖位移 ROI 排除贴字区（漂移 `<=2px`）；定格变装用 `stop_motion_replica`（见 [qa-and-postprod.md](./qa-and-postprod.md) §一）。
      5. 卡点对齐底鼓瞬态；编码前/后真峰值复测见 [qa-and-postprod.md](./qa-and-postprod.md) §四。
      6. 交付前跑 `review-sheet` 左对标右终片审（见 [qa-and-postprod.md](./qa-and-postprod.md) §二），硬拦提前看镜、标题跳位、脚底悬空与穿帮。
-3. **7 维本地化与单模型预算**：
-   - `K01` 前按 [localization-cn-and-global.md](./localization-cn-and-global.md) 定稿七维与 WPM；按 [capability-routing.md](./capability-routing.md) §二锁单模型、`upscale_plan` 并报预算获批开工。
+3. **7 维本地化、A/B/C 硬定级与实时目录比选**：
+   - `K01` 前按 [localization-cn-and-global.md](./localization-cn-and-global.md) 定稿七维与 WPM；
+   - 按 [capability-routing.md](./capability-routing.md) §二完成 **A/B/C 产前能力定级**（强手工卡扣/拉链/拆装缺真人实拍时直走实拍图文，禁纯 AI 推镜硬凑）；
+     动工前实拉 `live_model_probe.json`（`<=24h`）并做同档 Top 3 性价比比选后开工。
 
 ## 二、Step 2：先图后片、反假动态与后期顺序
 
-1. **先锁 `K01` 再批产**：验真 `K01`（见 [craft-realism-and-physics.md](./craft-realism-and-physics.md) §一/§三）通过后放 `ref[0]` 批产 `K02..KN`；首帧瑕疵原地重出。
+1. **先锁 `K01` 与 I2V 首帧 6 项洁净硬门禁**：
+   - 验真 `K01`（见 [craft-realism-and-physics.md](./craft-realism-and-physics.md) §一/§三）后放 `ref[0]` 批产 `K02..KN`；免费与付费池进 I2V 前必全过 6 项，任一不达标原地重出：
+     ① 零白底抠图 ② 零中文标注/尺寸爆炸图 ③ 零平台 UI/按钮/播放条 ④ 零无头假人 ⑤ 零畸形手/多余肢体 ⑥ 配色/扣数/刻字 1:1 匹配实拍参考图（换图必重验）。
 2. **单物理事件 + 防串图 + 禁 Ken Burns**：
    - 按模型最低时长生成并裁为 `2–5s` 单连续动作（逆向拆镜）；上传按 `<project>/<video_id>/<shot_id>_<media_sha256>` 隔离；强制核 `clip_f0_vs_kf` 第 0 帧与手部畸变。
    - 单镜失败须拆镜/调 Prompt 或按 [capability-routing.md](./capability-routing.md) §二例外审批回退，**禁静默降级 Ken Burns**。
@@ -39,9 +43,16 @@
 
 ## 三、Step 3：探针验片、Wave 1–3 返修与洁净交付
 
-1. **机检 + 眼检**：跑 `postprod_kit.py probe` 与 `review-sheet` 并过双模型盲审（见 [qa-and-postprod.md](./qa-and-postprod.md) §二），核录屏三一致与 `2×` 验字后放行。
-2. **Wave 1–3 局部返修与差异驱动复审**：
-   - Wave 1 改清单/文案/日期；Wave 2 重裁/重渲花字；Wave 3 重拍缺陷单镜（保单模型且计入 3 抽上限），替换后横查 **包装外观/底座配件/尺码参照/内部余件**。
+1. **机检 + 分级盲审 + 标题与承诺数自洽**：
+   - 跑 `postprod_kit.py probe` 与 `review-sheet`，按 [qa-and-postprod.md](./qa-and-postprod.md) §二执行 L1/L2/L3 独立盲审，核录屏三一致与 `2×` 验字后放行。
+   - 图文升级视频必清洗旧页数/轮播标题为干净 `video_topic`，向盲审员注入客观 `FORMAT NOTE` 与实交字幕清单；字幕出现 `N tips/招/步` 承诺时必交叉核对实际编号/分镜自洽。
+2. **Error-to-Fix 归因路由、Wave 1–3 局部返修与整片升级**：
+   - 重试前必做报错归因并落 `retry_diagnosis`，严禁 `(model, prompt, first_frame)` 完全相同盲重试：
+     - 脏底图（白底/中文图/UI/假人/畸形手）→ 先换干净 9:16 实景首帧再进 I2V；
+     - 物理穿模/多手/密字糊 → 简化为克制手持微动 + 写死扣数与文字位 + 第 2 轮整片升级更强模型；
+     - 冻结/低动态 → 整片换模 + 提示词写明镜头位移与环境动态；
+     - 纯字幕/尾卡/拼接顺序错 → **0 重抽**，仅本地后期修正。
+   - Wave 1 改清单/文案/日期；Wave 2 重裁/重渲花字；Wave 3 重拍缺陷镜（片内仍守单模型且计入 3 抽上限），替换后横查 **包装外观/底座配件/尺码参照/内部余件**。
    - 差异类型驱动复审边界见 [qa-and-postprod.md](./qa-and-postprod.md) §二（禁因 `$0` 跳过高危项核验）。
 3. **止损与错题**：单镜/整片止损线见 [capability-routing.md](./capability-routing.md) §二（整片终审 `<=2` 轮）；同坑跨独立任务第 2 次复发记错题台账（剥离商品名）。
 4. **洁净交付与原子同步**：打回旧版立即移出待发区；返修升版必原子同步 **① 包/目录版本与期号 ② 清单头尾版本与词数/引用 ③ 实际 BGM 文件名（静音标无）④ 负责人与目标区链接**。

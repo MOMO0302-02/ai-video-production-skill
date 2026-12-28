@@ -12,7 +12,7 @@ description: >-
   standalone BGM sourcing/licensing/cooldown/music remixing (use ai-bgm-production), or
   internal team admin portals, custom publishing pipelines, and proprietary ops workflows.
 metadata:
-  version: 0.10.10-beta
+  version: 0.10.11-beta
   stage: beta
 ---
 
@@ -55,13 +55,15 @@ metadata:
    - 走幂等账本，提交未知锁 `submission_unknown` 禁盲重投；凭据仅走环境变量，零落盘。
 2. **双档分辨率 + 单片单模型 + 禁机械 TTS**：
    - 默认原生 `720p`（MiniMax H3 `768P`），无密字/小标/细纹时可用 `480p/540p` + 终剪单次 `1080P` 超分；未批禁直出 `1080p+`。
-   - 单片 AI 视频锁单一模型，旗舰 IP/复杂物理/高帧率禁塞低配池。
+   - 最终单条 AI 视频锁单一模型（`model_count == 1`，纯录屏/实拍可为 `0`）；首轮遇物理/冻结/密字硬伤禁同模盲抽，须整片升级更强模型。
+   - 开工前按 **A/B/C 产前能力定级**（高难特征禁塞低配池，按期望过审总成本选型）并实拉当日目录/报价/24h 成功率快照（`<=24h`）做 Top 3 比选；禁完全相同输入重试。
    - 商业带货口播严禁免费机械 TTS（如 `edge-tts`/`pyttsx3`/`gtts`），须获批用拟真神经配音。
 3. **真品保真 + 对标高热 + 广告音频硬闸**：
    - 商品须真实在售且具可核实货源/电商原始链接（禁虚构）；漏标实物亦须 `2×` 验字，禁洗白牌并清零第三方仿标。
-   - `K01` 前完成形式先判、账号对标、同平台社媒高热爆款（硬底线 `>=10k`，登录墙人工扫码）与 7 维本地化。
+   - `K01` 前完成形式先判、账号对标、同平台社媒高热爆款（硬底线 `>=10k`，登录墙人工扫码）、7 维本地化及 I2V 前首帧 6 项洁净门禁。
    - 独立使用时仍守音频商用红线：`spark_ads`/`paid_ads` 仅用商用授权音频（硬拦热曲/未知授权）；自然流留 `clean_mix.wav` 并记录 `clean_mix_path`。
 4. **反假动态 + 平台原生画幅 + 先剪后配**：
    - 禁静默 Ken Burns 降级；APP/网页按目标画幅用真 9:16 移动或 16:9 桌面录屏核 SKU/国旗/币种；禁打不可搜索内部 SKU 编码（用 `link in bio`）。
-   - 按平台受众与长短形态选原生画幅（9:16/4:5/16:9），禁黑边/模糊垫边硬转；经 `probe_framing_padding()` 验核，`INCOMPLETE` 一律阻断。
-   - V2A 与超分仅在终剪锁帧后单次执行；含价格/SKU/文案/BGM/时间轴改动的 `$0` 返修仍必重跑专项核验。
+   - 按平台受众与形态选原生画幅（9:16/4:5/16:9），禁黑边/模糊垫边硬转；经 `probe_framing_padding()` 验核，`INCOMPLETE` 一律阻断。
+   - 视觉验收按环境能力走 L1/L2/L3 优雅降级（`Builder`/`Independent Critic A`/`Optional Cross-Model Critic B`）；无视觉能力禁假装过审，标 `HUMAN_REVIEW_REQUIRED`。
+   - V2A 与超分仅终剪锁帧后单次执行；录屏走 `screen_rec` 档位；含价格/SKU/文案/BGM/时间轴改动的 `$0` 返修必重跑专项核验。
