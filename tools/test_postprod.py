@@ -2252,11 +2252,14 @@ def run_suite_b(counters: dict[str, int]) -> None:
             rotation: int = 0,
             sar: Fraction | None = None,
             codec: str = "libx264",
+            options: dict[str, str] | None = None,
         ) -> None:
             fh, fw = int(frames_rgb[0].shape[0]), int(frames_rgb[0].shape[1])
             with av.open(str(out_fp), mode="w") as cf:
                 vsf = cf.add_stream(codec, rate=fps)
                 vsf.width, vsf.height, vsf.pix_fmt = fw, fh, "yuv420p"
+                if options:
+                    vsf.options = dict(options)
                 if rotation:
                     vsf.set_display_rotation(rotation)
                 if sar is not None:
@@ -2938,6 +2941,15 @@ def run_suite_b(counters: dict[str, int]) -> None:
             p_cnt,
             r_lb_dense_txt["status"] == "HARD_FAIL" and "LETTERBOX_DETECTED" in r_lb_dense_txt["reason_codes"],
             f"188px letterbox with dense white text must HARD_FAIL: {r_lb_dense_txt}",
+        )
+        p_lb_dense_txt_uf = td / "fp_lb188_dense_txt_ultrafast.mp4"
+        _write_fp_mp4(p_lb_dense_txt_uf, f_lb_dense_txt, options={"preset": "ultrafast"})
+        r_lb_dense_txt_uf = postprod_kit.probe_framing_padding(p_lb_dense_txt_uf)
+        _assert_fp_schema(r_lb_dense_txt_uf, "lb188_dense_txt_ultrafast")
+        _check(
+            p_cnt,
+            r_lb_dense_txt_uf["status"] == "HARD_FAIL" and "LETTERBOX_DETECTED" in r_lb_dense_txt_uf["reason_codes"],
+            f"188px letterbox with dense white text (ultrafast) must HARD_FAIL: {r_lb_dense_txt_uf}",
         )
 
         # 20s video (480 frames @ 24fps) with opening 1.5s (36 frames) single-sided black bar -> HARD_FAIL

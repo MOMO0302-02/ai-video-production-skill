@@ -4,6 +4,13 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.8-beta] - 2026-12-28
+### English
+- **Cross-Platform Dense-Text Black-Bar Halo Fix (`postprod_kit.py`)**: Lowered the interior text-halo mask threshold on pure-black margin rows with bright text spikes (`>=22.0`) in `_fp_analyze_black_axis()` so AREA-downscaled anti-aliased white-text halos (`12–18` luma under fast x264/Linux encoding) never leak into clean black-bar statistics, while preserving smooth dark-vignette protection; added `libx264` `ultrafast` dense-text regression coverage in [tools/test_postprod.py](tools/test_postprod.py) (**774/774** strict tests passing, 0 failed, 0 skipped).
+
+### 简体中文
+- **跨平台高密白字黑边灰晕掩码修复（`postprod_kit.py`）**：在 `_fp_analyze_black_axis()` 中针对纯黑左右边缘且中段含亮字峰值的行动态下调文字灰晕阈值，彻底消除 `libx264` 快速档/Linux 缩放后 12–18 灰度文字晕圈渗入纯净黑带统计导致的漏检，同时保持平滑暗角零误杀；在 [tools/test_postprod.py](tools/test_postprod.py) 增补 `ultrafast` 编码回归测试（**`774/774`** 严格测试全过，0 失败 / 0 跳过）。
+
 ## [0.10.7-beta] - 2026-12-28
 ### English
 - **Framing & Padding Probe (`probe_framing_padding()`, v1.0.0)**: Added deterministic letterbox, pillarbox, hard-seam blur-pad, and eccentric/single-sided feathered blur-pad detection in [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) (`42%` scan depth, `PASS`/`WARN`/`HARD_FAIL`/`INCOMPLETE` verdicts, white-text overlay masking with shallow single-sided title-bar protection, `rotation`/`SAR` display normalization, 10-bit YUV decoding, true temporal continuity, and truncated-media fail-closed `INCOMPLETE`), integrated into `postprod_kit.py probe` (`framing_padding`).

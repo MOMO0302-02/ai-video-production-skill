@@ -3192,7 +3192,12 @@ def _fp_analyze_black_axis(gray: Any, max_scan_depth_ratio: float, np_mod: Any) 
                 return (True, max(df, 0.92))
         if not (df >= 0.85 or margins_dark):
             return (False, df)
-        thr_txt = 18.0 if margins_pure_black else (22.0 if margins_dark else 50.0)
+        mid_row = row_vals[margin : span - margin]
+        thr_txt = (
+            max(8.0, float(m_px.mean()) + 6.0)
+            if (margins_pure_black and mid_row.size > 0 and float(mid_row.max()) >= 22.0)
+            else (18.0 if margins_pure_black else (22.0 if margins_dark else 50.0))
+        )
         bright_row = row_vals > thr_txt
         if r_idx > 0 and float(rdf_arr[r_idx - 1]) >= 0.14:
             prev_vals = g_arr[r_idx - 1, :]
@@ -3266,10 +3271,21 @@ def _fp_analyze_black_axis(gray: Any, max_scan_depth_ratio: float, np_mod: Any) 
                     and float(m_row.mean()) <= 14.0
                     and float((m_row <= 18.0).mean()) >= 0.90
                 ):
-                    mid_non_dark = rv[margin : span - margin] > 18.0
+                    mid_slice = rv[margin : span - margin]
+                    m_pure = (
+                        float(m_row.mean()) <= 8.0
+                        and float(m_row.std()) <= 4.5
+                        and float((m_row <= 18.0).mean()) >= 0.94
+                    )
+                    mid_thr = (
+                        max(8.0, float(m_row.mean()) + 6.0)
+                        if (m_pure and mid_slice.size > 0 and float(mid_slice.max()) >= 22.0)
+                        else 18.0
+                    )
+                    mid_non_dark = mid_slice > mid_thr
                     if mid_non_dark.any():
                         band_txt_mask[br, margin : span - margin] |= _fp_dilate_mask_2d(mid_non_dark[None, :], 0, 1, np_mod)[0]
-                    elif float(m_row.mean()) <= 8.0 and float(rv[margin : span - margin].mean()) > 8.0:
+                    elif float(m_row.mean()) <= 8.0 and float(mid_slice.mean()) > 8.0:
                         band_txt_mask[br, margin : span - margin] = True
         if float(band_txt_mask.mean()) > 0.65:
             return None
