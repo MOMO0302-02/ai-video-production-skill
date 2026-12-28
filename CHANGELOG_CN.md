@@ -1,0 +1,156 @@
+# 更新日志（Changelog）
+
+本文件按 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/) 规范记录 `ai-video-production-skill` 的重要演进；公测阶段统一使用 `0.x-beta` 序列，正式版切 `1.0.0`。
+
+[English](CHANGELOG.md) · **简体中文**
+
+## [Unreleased]
+
+## [0.10.9-beta] - 2026-12-28
+
+> 已合并原预发阶段未公开发布的 `v0.10.7-beta` / `v0.10.8-beta` 跨平台 CI 修正，在 Windows 与 Ubuntu 下均通过 `781/781` 项严格回归测试。
+
+### 新增（Added）
+- **画幅黑边与羽化模糊垫边探针（`probe_framing_padding()`，v1.0.0）**：在 [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 接入对称/偏心/单侧黑边与硬边/压暗羽化模糊垫边自动检测（`42%` 扫描深度、`PASS`/`WARN`/`HARD_FAIL`/`INCOMPLETE` 四态裁决、`rotation`/`SAR` 归一化、10-bit YUV 解码、真实时间连续性与截断媒体 `INCOMPLETE` 阻断），直接集成至 `postprod_kit.py probe`。
+- **逐 SKU 货源核验与 16 题语义锚点**：在模板与校验器补齐逐 SKU 三分支 `sourcing_verification`；[evals/trigger_suite.json](evals/trigger_suite.json) 扩至 16 题脱敏案例，完整覆盖 15 项公开视频能力。
+- **40 项公开能力白名单与全仓打码校验器**：[tools/validate_skill.py](tools/validate_skill.py) 启用共享 40 能力白名单、小数点安全哈希、同名兄弟目录隔离与全仓脱敏扫描（零原文回显）。
+
+### 变更（Changed）
+- **音频防爆音与左右同屏审图加固**：收紧导出 AAC 后真峰值上限至 `<= -2.0 dBTP`（母带 `<= -3.5 dBTP`）并拦截非有限样本；升级 `review-sheet` 为流式双三次色度解码、左对标右终片核对卡、单调时间戳与尾帧 `-200ms` + 末帧必覆。
+- **CI 依赖补齐**：[.github/workflows/release.yml](.github/workflows/release.yml) 补装 Pillow 依赖以支持全量视觉回归。
+
+### 修复（Fixed）
+- **跨平台高密白字黑边灰晕掩码**：针对纯黑边距行出现亮字峰值时动态下调文字灰晕阈值，消除快速 x264 / 缩放后白字灰晕渗入纯净黑带统计导致的漏检，同时保持平滑暗角零误杀。
+- **压暗羽化模糊垫边跨编码器稳健性**：补入严格二维拼接判据，确保压暗 `20px` 羽化模糊垫边在 1/4/16 核 `libx264` 与 CRF 23–24 压缩下稳定检出且零误杀（**`781/781`** 严测全过）。
+
+## [0.10.6-beta] - 2026-12-24
+
+### 新增（Added）
+- **ByteDance Seedance 2.6 Flash 实战指南**：补齐 `4–30s`、`720p`/`1080p`（`1080p` 10-bit HEVC 备注）、FL2V 比例与 `omni_reference_task_type` 边界说明。
+- **口播、真品源链与 1:1 复刻门禁**：商业口播禁用免费机械 TTS 并优先拟真神经语音（如 ElevenLabs V4 系列，按实际字数计费）；强制在售实物与可核实原始电商货源链；新增 6 点 1:1 复刻产前、几何与逐帧审片门禁。
+
+### 变更（Changed）
+- **盲测实证瘦身（核心 Markdown `-45.0%`）**：精简复述代码的赘述，经 18 次跨模型盲测验证零退化，同时完整保留产前社媒高热爆款对标流程。
+- **脚本注释清理**：清理 `scripts/postprod_kit.py` `7` 条非豁免注释，将设计决策迁入 [docs/ADR_SCRIPTS.md](docs/ADR_SCRIPTS.md)（`229/229` 严测全过）。
+
+## [0.10.5-beta] - 2026-12-23
+
+### 变更（Changed）
+- **配乐规范解耦移交 `ai-bgm-production`**：将通用选曲、授权分流、防撞冷却、副歌切点、人声闪避与声道折叠损耗质检收口为指向姊妹 Skill `ai-bgm-production` 的短指针，保留视频独有的口播同步、拟音、环境底噪与终剪后 V2A/超分规则（跨仓零重复段落）。
+
+## [0.10.4-beta] - 2026-12-22
+
+### 变更（Changed）
+- **分镜模板纯正向化表述**：清除 [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json) 中的否定词写法，统一改为连贯运镜与刚体锁句；同步 [AGENTS.md](AGENTS.md) 触发集题量。
+
+## [0.10.3-beta] - 2026-12-22
+
+### 新增（Added）
+- **校验器与后期质检引擎升级**：将脱敏扫描扩展至 `evals/*.json`、强制 `>=2` 正例路由并强化 `--mode project` 校验；`postprod_kit.py` 新增 `silent_pdp` 非静音硬拦、`audio_coverage_sync`、精确帧数、录屏分段重复比 `<=1%`、`390x844` 低清告警、无豁免 `still_card` 规则、`source_type` 枚举与 CTA `backdrop_scrim` 校验（`229/229` 严测全过）。
+
+## [0.10.2-beta] - 2026-12-22
+
+### 变更（Changed）
+- **双模型两轮逐字交叉审计（47 条共识改写）**：清理悬空内部编号，统一累计 3 抽回退上限，锁定默认原生 `720p`（或无密字 `480p/540p` + 终剪单次 `1080P` 超分）与单片单 AI 视频模型，要求发单前先查模型 Schema 再决定是否关水印，并在 `provider_config.template.json` 补齐 `poll_paused`。
+
+### 修复（Fixed）
+- 统一全平台已知 `<10k` 播放量硬淘汰（仅隐藏播放量时才允许互动替补）、统一 `silent_pdp` 交付静音核验，并修复 `scaffold` 旧路径与 3 行字幕溢出计算（`153/153` 严测全过）。
+
+## [0.10.1-beta] - 2026-12-21
+
+### 新增（Added）
+- **明确三方触发与排除边界 + 12 题触发盲测集**：在 [SKILL.md](skill/ai-video-production/SKILL.md) 明确排除纯静态商品图套组与私域后台，将商详主图统一消歧为静音动态 MP4，新增 12 题 [evals/trigger_suite.json](evals/trigger_suite.json)（反例误触率 `0%`，`153/153` 严测全过）。
+
+## [0.10.0-beta] - 2026-12-20
+
+### 新增（Added）
+- **产前爆款热度硬门禁与 7 维文化本地化**：`K01` 前强制锁定竖屏高热对标与评论痛点（支持登录墙人工暂停与冷品换品标记）；新增 7 维 `market_context`、`promo_requires_card` 隔离、防自对标校验、节拍锚定字幕与遮罩核验、4 处原子返修同步及 **Eval 8**（全集 `8` 场景 / `70` 断言，`144/144` 严测全过）。
+
+## [0.9.0-beta] - 2026-12-16
+
+### 新增（Added）
+- **`scaffold` 脚手架与媒体探针加固**：新增 `postprod_kit.py scaffold`、VFR 抖动检测、双后端 SDR 色彩空间校验、9:16 底部字幕溢出与 `room_tone_dbfs` 区间约束，以及多文件联合包校验（`127/127` 严测全过）。
+
+### 变更（Changed）
+- **全包瘦身 50.2%**：在保持 19 文件分发结构下压缩全包体积 50.2%，清零样板免责墙与已下线 Sora 2 章节。
+
+### 修复（Fixed）
+- 修复 `int16`/`int32` `-32768` 峰值计算溢出（统一 `float64`），并拦截 `--silent-pdp` 与非静音规格冲突（exit `2`）。
+
+## [0.8.0-beta] - 2026-12-16
+
+### 新增（Added）
+- **快车道（Fast Track）分流与 6 项电商实战升级**：引入轻重两档分流、前 6 秒转化前置、轻小百货混合流捷径、美妆四端联动审核、POD 定制垂类、48–72h 自然流 80/20 筛片及可选 A/B/C 验证协议（`108/108` 严测全过）。
+- **确定性打包与 CI 防错检出**：[tools/build_release.py](tools/build_release.py) 生成字节级确定性 `.zip`/`.skill`，[.github/workflows/release.yml](.github/workflows/release.yml) 校验 `target_sha`。
+
+### 变更（Changed）
+- 完成双模型全仓交叉审计，统一 `validate_skill.py` 单源校验，校准上游模型参数与各国法规/历法细节，加固时间轴分数精度与原始声道真峰值计算。
+
+## [0.7.0-beta] - 2026-12-15
+
+### 新增（Added）
+- **零必装依赖 `scripts/postprod_kit.py`（`env | plan | probe`）**：交付双后端（PyAV / FFmpeg）Layer 1 技术探针、Schema `1.1`（`24fps` 优先、静音尾卡静态豁免、两遍 `ebur128` 响度、阿/泰语 Fail-Closed 字幕梯队）、5 维 `market_context`、自动发版 CI 与 **Eval 7**（盲评 `8/9` vs 基线 `0/9`）。
+
+## [0.6.0-beta] - 2026-12-14
+
+### 新增（Added）
+- **分级合规、三级返修漏斗与离线批检**：引入 `L1/L2/L3` 宣称证据分级与 `T1/T2/T3` 商标边界、可选 `state_delta` 跨镜守恒、相机补偿伪动态检测、Wave 1–3 返修漏斗、`6px` 防串边核对卡与 **Eval 6**（盲评 `9/9` vs 基线 `0/9`）。
+
+### 变更（Changed）
+- `SKILL.md` 瘦身至 120 行，废除机械 `75%` 切数下限改用双正交节奏。
+
+## [0.5.0-beta] - 2026-12-14
+
+### 变更（Changed）
+- **产品带货片爆款先找后做**：废弃跨品类套用历史原片，改为跨平台检索最热同款/同类实拍爆款（`exact_same_sku` > `same_category_mechanism`）并写入 `benchmark_template` 与去水印本地化门禁。
+
+## [0.4.1-beta] - 2026-12-11
+
+### 新增（Added）
+- **实时模型雷达与演进补丁**：遇新模型发布、参数/计费变化或同价汰旧自动联网核查官方文档，并在任务末附最小补丁建议。
+
+## [0.4.0-beta] - 2026-12-11
+
+### 新增（Added）
+- **全球市场矩阵、12 大模型家族与全形态制作**：扩展欧美澳新、中国、东南亚、日韩、中东、拉美本地化规范，补齐潮玩盲盒、真人实拍与合规二创混剪，模型手册扩至 12 大家族。
+
+### 变更（Changed）
+- 确立四级选型裁决优先级、同价汰旧机制与 `2–5s` 精准短镜控费窗口。
+
+## [0.3.0-beta] - 2026-12-11
+
+### 新增（Added）
+- 新增 **Runway Gen-4 Turbo / Gen-4.5**、**Wan 2.2**、**LTX-2 / LTX-2.3** 实战指南，扩充 **Eval 4–5**（`18/18` vs 基线 `3/18`），并在 `tools/validate_skill.py` 支持 `.local-blocklist.txt` 脱敏扫描。
+
+## [0.2.0-beta] - 2026-12-11
+
+### 新增（Added）
+- 独立立项 `ai-video-production-skill`，补齐 4 大高难电商垂类、国内外本地化规范、零依赖校验器与一键发版打包脚本。
+
+## [0.1.0-beta] - 2026-12-10
+
+### 变更（Changed）
+- 强化产前状态卫生、纯正向提示词防泄露、扁平星型母图锚定、错误分类优先级与 9:16 字幕自动折行（`27/27` 断言通过 vs 基线 `3/27`）。
+
+## [0.0.1-beta] - 2026-12-10
+
+### 新增（Added）
+- 首个供应商无关的电商短视频生产 Skill（`SKILL.md` + 8 份按需手册 + 7 份标准模板 + 5 原语适配规范；`21/21` 断言通过 vs 基线 `2/21`）。
+
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...HEAD
+[0.10.9-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.6-beta...v0.10.9-beta
+[0.10.6-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.5-beta...v0.10.6-beta
+[0.10.5-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.4-beta...v0.10.5-beta
+[0.10.4-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.3-beta...v0.10.4-beta
+[0.10.3-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.2-beta...v0.10.3-beta
+[0.10.2-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.1-beta...v0.10.2-beta
+[0.10.1-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.0-beta...v0.10.1-beta
+[0.10.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.9.0-beta...v0.10.0-beta
+[0.9.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.8.0-beta...v0.9.0-beta
+[0.8.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.7.0-beta...v0.8.0-beta
+[0.7.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.6.0-beta...v0.7.0-beta
+[0.6.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.5.0-beta...v0.6.0-beta
+[0.5.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.4.1-beta...v0.5.0-beta
+[0.4.1-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.4.0-beta...v0.4.1-beta
+[0.4.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.3.0-beta...v0.4.0-beta
+[0.3.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/releases/tag/v0.3.0-beta
