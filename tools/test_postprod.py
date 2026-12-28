@@ -2562,6 +2562,37 @@ def run_suite_b(counters: dict[str, int]) -> None:
                 and r_fth["scores"]["blur_pad_feather_ratio"] >= 0.70,
                 f"Feathered blur-pad {fname_f} must HARD_FAIL with BLUR_PAD_FEATHERED_DETECTED: {r_fth}",
             )
+            if fname_f == "f20_darkened_17p":
+                p_fth_t4 = td / f"fp_{fname_f}_t4.mp4"
+                _write_fp_mp4(
+                    p_fth_t4,
+                    [
+                        _make_blur_pad_frame(
+                            fh_f,
+                            fw_f,
+                            fd_f,
+                            fth_f,
+                            fsig_f,
+                            fi,
+                            mode=fmode_f,
+                            darken=fdk_f,
+                            axis=fax_f,
+                            feather_style=fsty_f,
+                            gray_only=fgo_f,
+                        )
+                        for fi in range(16)
+                    ],
+                    options={"crf": "23", "threads": "4"},
+                )
+                r_fth_t4 = postprod_kit.probe_framing_padding(p_fth_t4)
+                _assert_fp_schema(r_fth_t4, f"{fname_f}_t4")
+                _check(
+                    p_cnt,
+                    r_fth_t4["status"] == "HARD_FAIL"
+                    and "BLUR_PAD_FEATHERED_DETECTED" in r_fth_t4["reason_codes"]
+                    and r_fth_t4["scores"]["blur_pad_feather_ratio"] >= 0.70,
+                    f"Feathered blur-pad {fname_f} (threads=4) must HARD_FAIL: {r_fth_t4}",
+                )
 
         # Local 1.5s padded shot inside 5.0s clean clip (anti-dilution test)
         f_local_pad = [_make_rich_scene(320, 180, fi) for fi in range(36)]

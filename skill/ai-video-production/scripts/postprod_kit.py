@@ -3860,9 +3860,18 @@ def _fp_analyze_blur_axis(
                 not is_hard
                 and has_cliff
                 and has_2d_splice
-                and sharp_ratio <= 0.18
-                and best_corr >= 0.60
-                and best_min_corr >= 0.42
+                and (
+                    (sharp_ratio <= 0.18 and best_corr >= 0.60 and best_min_corr >= 0.42)
+                    or (
+                        sharp_ratio <= 0.12
+                        and slice_ok == valid_slices
+                        and best_max_vvar >= 0.30
+                        and best_max_gain >= 0.25
+                        and best_max_c2d >= 0.45
+                        and best_corr >= 0.50
+                        and best_min_corr >= 0.40
+                    )
+                )
             )
             is_suspect = (
                 not is_hard

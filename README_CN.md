@@ -6,13 +6,13 @@
 
 一个专注**电商与品牌短视频（含视频首帧 `K01..Kn`、封面与静音动态商详主图视频）**的独立 Skill 研发仓库。纯静态商品图套组（纯白底主图、静图商详、纯静图轮播、静态海报）不在本仓库范围内，应交给独立的静态商品图工作流。核心交付物是位于 [skill/ai-video-production/](skill/ai-video-production/) 的纯净、供应商无关、可跨客户端分发的 `ai-video-production` Skill。
 
-> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.8-beta`），正式版再切 `v1.0.0`。
+> **Beta 公测版说明（`v0.x-beta`）**：当前处于公开测试阶段，全部历史迭代按序统一编排在 `1.0.0` 以下（`v0.0.1-beta`～`v0.10.9-beta`），正式版再切 `v1.0.0`。
 
 ---
 
-## 核心特性（v0.10.8-beta）
+## 核心特性（v0.10.9-beta）
 
-- **画幅垫边探针、音画复审加固与 40 能力脱敏校验器（v0.10.7–v0.10.8-beta）**：在 `scripts/postprod_kit.py` 新增 `probe_framing_padding()`（v1.0.0，覆盖对称/偏心/单侧黑边与硬边/羽化模糊垫边、`42%` 扫描、四态裁决、跨平台 x264/缩放白字灰晕掩码与单侧浅标题条防误杀、`rotation`/`SAR` 归一化、10-bit YUV、真实时间连续性与截断流 `INCOMPLETE`）；收紧 `post_aac <= -2.0 dBTP`、升级流式双三次左右同屏 `review-sheet`、补齐逐 SKU `sourcing_verification`、40 项公开能力白名单与 16 题语义锚点及全仓打码脱敏扫描（**`774/774`** 严格测试全过）。
+- **画幅垫边探针、音画复审加固与 40 能力脱敏校验器（v0.10.7–v0.10.9-beta）**：在 `scripts/postprod_kit.py` 新增 `probe_framing_padding()`（v1.0.0，覆盖对称/偏心/单侧黑边与硬边/压暗羽化模糊垫边、`42%` 扫描、四态裁决、跨平台 x264/缩放白字灰晕掩码与单侧浅标题条防误杀、`rotation`/`SAR` 归一化、10-bit YUV、真实时间连续性与截断流 `INCOMPLETE`）；收紧 `post_aac <= -2.0 dBTP`、升级流式双三次左右同屏 `review-sheet`、补齐逐 SKU `sourcing_verification`、40 项公开能力白名单与 16 题语义锚点及全仓打码脱敏扫描（**`781/781`** 严格测试全过）。
 
 - **Seedance 2.6 Flash、盲测瘦身 45.0%、口播/真品/1:1 复刻门禁与脚本清注释（v0.10.6-beta）**：补齐 `ByteDance Seedance 2.6 Flash`（`4–30s`、仅 `720p`/`1080p`、10-bit HEVC、`omni_reference_task_type` 边界）；核心 Markdown 经 18 次隔离盲测与跨模型盲评验证从 `99,152 B` 瘦身至 `54,486 B`（`SKILL.md` `48` 行 / `3,478` 字符）且零质量退化；商业口播禁免费机械 TTS 并优先拟真神经语音（如 ElevenLabs V4/V4 Turbo/V3 Dialogue 按实际字数计费）；明确商品须真实在售且具可核实原始电商链接；完整强化产前社媒高热对标并新增「1:1 对标复刻逐帧骨架与零穿帮 6 条硬门禁」；清理 `scripts/postprod_kit.py` 全部 `7` 条非豁免注释（迁至 `docs/ADR_SCRIPTS.md`，**`229/229`** 严格测试全过）。
 
@@ -88,7 +88,7 @@ python -X utf8 tools/validate_skill.py
 ### 2. 一键打包发行（生成 `.zip` 与 `.skill` 双格式）
 ```powershell
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.8-beta
+python -B -X utf8 tools/build_release.py --version 0.10.9-beta
 ```
 打包产物位于 `dist/`，保留顶层 `ai-video-production/` 目录层级：
 - 解压 `.zip` 到任意客户端的 `skills/` 目录即可生效；

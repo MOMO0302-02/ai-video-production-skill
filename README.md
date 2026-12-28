@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.8--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.9--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta-yellow" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2016%20triggers-brightgreen" />
   <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-67%20lines-informational" />
@@ -20,11 +20,11 @@
 
 An end-to-end, provider-agnostic skill repository for **e-commerce and brand short-form video production** (including video keyframes `K01..Kn`, covers, and silent dynamic PDP videos). Standalone static product image suites (white-background main photos, static PDP image galleries, image-only carousels, static posters) belong to a dedicated static image workflow instead. The distributable video skill source lives in [skill/ai-video-production/](skill/ai-video-production/) and supports standard agent runtimes (Antigravity, Codex, Cursor, OpenCode, Magpie).
 
-> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.8-beta`).
+> **Public Beta (`v0.x-beta`)**: Currently in public Beta while evolving toward `v1.0.0`. All prior iterations are preserved in order under the `v0.x-beta` sequence (`v0.0.1-beta`–`v0.10.9-beta`).
 
-## Core Capabilities (v0.10.8-beta)
+## Core Capabilities (v0.10.9-beta)
 
-- **Framing & Padding Probe, Audio/Review-Sheet Hardening & 40-Capability Validator (v0.10.7–v0.10.8-beta)**: Added deterministic `probe_framing_padding()` (v1.0.0) detecting letterbox, pillarbox, hard-seam blur-pad, and eccentric/single-sided feathered blur-pad (`42%` scan depth, `PASS`/`WARN`/`HARD_FAIL`/`INCOMPLETE`, cross-platform x264/AREA white-text halo masking with shallow title-bar protection, `rotation`/`SAR` normalization, 10-bit YUV, real temporal continuity, truncated-media `INCOMPLETE`); tightened `post_aac <= -2.0 dBTP`, streaming bicubic side-by-side `review-sheet`, per-SKU `sourcing_verification`, 40-capability public whitelist & 16-case semantic trigger anchors, and masked full-repo leak scanning (**774/774** strict tests passing).
+- **Framing & Padding Probe, Audio/Review-Sheet Hardening & 40-Capability Validator (v0.10.7–v0.10.9-beta)**: Added deterministic `probe_framing_padding()` (v1.0.0) detecting letterbox, pillarbox, hard-seam blur-pad, and eccentric/single-sided/darkened feathered blur-pad (`42%` scan depth, `PASS`/`WARN`/`HARD_FAIL`/`INCOMPLETE`, cross-platform x264/AREA white-text halo masking with shallow title-bar protection, `rotation`/`SAR` normalization, 10-bit YUV, real temporal continuity, truncated-media `INCOMPLETE`); tightened `post_aac <= -2.0 dBTP`, streaming bicubic side-by-side `review-sheet`, per-SKU `sourcing_verification`, 40-capability public whitelist & 16-case semantic trigger anchors, and masked full-repo leak scanning (**781/781** strict tests passing).
 
 - **Seedance 2.6 Flash, Blind-Slimmed Docs (`-45.0%`), Voiceover/Source/Replica Gates & Clean Scripts (v0.10.6-beta)**: Documented `ByteDance Seedance 2.6 Flash` (`4–30s`, `720p`/`1080p`, 10-bit HEVC note on `1080p`, `omni_reference_task_type` boundary); trimmed core Markdown from `99,152 B` to `54,486 B` (`SKILL.md` `48L / 3,478C`) validated via 18-trial cross-model blind benchmark with zero regression; prioritized realistic neural TTS (e.g. ElevenLabs V4/V4 Turbo/V3 Dialogue, actual-char billing) while forbidding free robotic TTS on commercial voiceover; required real in-stock physical products with verifiable source links; restored full pre-prod social-media high-heat viral benchmark workflow and added a 6-point 1:1 replica pre-prod/geometry/frame-by-frame audit gate; cleaned all `7` non-exempt inline comments in `scripts/postprod_kit.py` (`docs/ADR_SCRIPTS.md`, **229/229** strict tests passing).
 
@@ -111,7 +111,7 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.8-beta
+python -B -X utf8 tools/build_release.py --version 0.10.9-beta
 ```
 Outputs both `.zip` and `.skill` packages in `dist/` with the top-level `ai-video-production/` layout preserved.
 

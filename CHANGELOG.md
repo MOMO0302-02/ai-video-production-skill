@@ -4,6 +4,13 @@ All notable changes to `ai-video-production-skill` are documented in this file.
 
 > **Public Beta (`0.x-beta`)**: All releases prior to `1.0.0` use the `0.x-beta` Beta series (preserving every historical iteration in order; `1.0.0` is reserved for GA).
 
+## [0.10.9-beta] - 2026-12-28
+### English
+- **Darkened Feathered Blur-Pad Cross-Encoder Robustness (`postprod_kit.py`)**: Added a strict high-confidence 2D-splice feathered-pad clause in `_fp_analyze_blur_axis()` (`slice_ok == valid_slices`, `sharp_ratio <= 0.12`, `vvar >= 0.30`, `gain >= 0.25`, `c2d >= 0.45`, `best_corr >= 0.50`, `best_min_corr >= 0.40`) so darkened `20px`-feathered blur-pads remain consistently detected (`0.81–0.94`) across 1-/4-/16-core `libx264` threading and CRF 23–24 encoding without increasing false positives; added 4-thread `f20_darkened_17p` regression coverage in [tools/test_postprod.py](tools/test_postprod.py) (**781/781** strict tests passing, 0 failed, 0 skipped).
+
+### 简体中文
+- **压暗羽化模糊垫边跨编码器稳健性加固（`postprod_kit.py`）**：在 `_fp_analyze_blur_axis()` 中补入全切片一致且高置信二维拼接判据（`slice_ok == valid_slices`、`sharp_ratio <= 0.12`、`vvar >= 0.30`、`gain >= 0.25`、`c2d >= 0.45`），使压暗 `20px` 羽化模糊垫边在 1/4/16 核 `libx264` 线程及 CRF 23–24 压缩下稳定检出（`0.81–0.94`）且不增加误杀；在 [tools/test_postprod.py](tools/test_postprod.py) 增补 4 线程 `f20_darkened_17p` 回归用例（**`781/781`** 严格测试全过，0 失败 / 0 跳过）。
+
 ## [0.10.8-beta] - 2026-12-28
 ### English
 - **Cross-Platform Dense-Text Black-Bar Halo Fix (`postprod_kit.py`)**: Lowered the interior text-halo mask threshold on pure-black margin rows with bright text spikes (`>=22.0`) in `_fp_analyze_black_axis()` so AREA-downscaled anti-aliased white-text halos (`12–18` luma under fast x264/Linux encoding) never leak into clean black-bar statistics, while preserving smooth dark-vignette protection; added `libx264` `ultrafast` dense-text regression coverage in [tools/test_postprod.py](tools/test_postprod.py) (**774/774** strict tests passing, 0 failed, 0 skipped).
