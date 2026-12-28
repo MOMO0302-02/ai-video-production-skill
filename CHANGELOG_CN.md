@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+## [0.10.10-beta] - 2026-12-28
+
+### 变更（Changed）
+- **全面开源通用化脱敏与文档标准化**：将 [SKILL.md](skill/ai-video-production/SKILL.md)、[README.md](README.md)、[README_CN.md](README_CN.md) 与 [evals/trigger_suite.json](evals/trigger_suite.json) 中的内部模块特征词统一替换为开源通用的团队内部系统边界表述，并标准化双语门面文档与 Keep a Changelog 1.1.0 更新日志。
+
 ## [0.10.9-beta] - 2026-12-28
 
 > 已合并原预发阶段未公开发布的 `v0.10.7-beta` / `v0.10.8-beta` 跨平台 CI 修正，在 Windows 与 Ubuntu 下均通过 `781/781` 项严格回归测试。
@@ -137,7 +142,8 @@
 ### 新增（Added）
 - 首个供应商无关的电商短视频生产 Skill（`SKILL.md` + 8 份按需手册 + 7 份标准模板 + 5 原语适配规范；`21/21` 断言通过 vs 基线 `2/21`）。
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...HEAD
+[0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta
 [0.10.9-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.6-beta...v0.10.9-beta
 [0.10.6-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.5-beta...v0.10.6-beta
 [0.10.5-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.4-beta...v0.10.5-beta

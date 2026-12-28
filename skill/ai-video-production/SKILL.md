@@ -10,9 +10,9 @@ description: >-
   Do NOT use for standalone static e-commerce product image suites (white-background main photos,
   static PDP image galleries, image-only carousels, static posters — use ai-image-production),
   standalone BGM sourcing/licensing/cooldown/music remixing (use ai-bgm-production), or
-  company-private ops portals, ad-code boxes, and internal warehouses.
+  internal team admin portals, custom publishing pipelines, and proprietary ops workflows.
 metadata:
-  version: 0.10.9-beta
+  version: 0.10.10-beta
   stage: beta
 ---
 

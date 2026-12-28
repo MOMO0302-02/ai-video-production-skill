@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.10.10-beta] - 2026-12-28
+
+### Changed
+- **Full Open-Source Sanitization & Standardized Docs**: Replaced overly specific internal-architecture wording in [SKILL.md](skill/ai-video-production/SKILL.md), [README.md](README.md), [README_CN.md](README_CN.md), and [evals/trigger_suite.json](evals/trigger_suite.json) with generic team-internal ops boundaries; adopted unified bilingual landing pages and Keep a Changelog 1.1.0 release notes ([CHANGELOG.md](CHANGELOG.md) · [CHANGELOG_CN.md](CHANGELOG_CN.md)).
+
 ## [0.10.9-beta] - 2026-12-28
 
 > Consolidates pre-release CI fixes (`v0.10.7-beta` and `v0.10.8-beta`, removed prior to public release) into one verified GitHub Release (`781/781` strict tests passing across Windows & Ubuntu).
@@ -139,7 +144,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 - Initial provider-agnostic e-commerce short-form video production Skill (`SKILL.md`, 8 reference manuals, 7 JSON/Markdown templates, 5-primitive adapter contract; `21/21` assertions passing vs `2/21` baseline).
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...HEAD
+[0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta
 [0.10.9-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.6-beta...v0.10.9-beta
 [0.10.6-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.5-beta...v0.10.6-beta
 [0.10.5-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.4-beta...v0.10.5-beta

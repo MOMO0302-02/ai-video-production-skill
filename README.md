@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.9--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.10--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Public%20Beta-yellow" />
   <img alt="Tests" src="https://img.shields.io/badge/strict%20tests-781%2F781%20passing-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2016%20triggers-brightgreen" />
@@ -29,7 +29,7 @@ The standalone distributable Skill lives in [skill/ai-video-production/](skill/a
 | Short-form selling videos, video keyframes (`K01..Kn`), video covers, silent dynamic PDP MP4s, VTON & hybrid remixes | **`ai-video-production`** *(this repo)* |
 | Standalone static product photos, white-bg main images, static PDP galleries, image-only carousels, posters | [`ai-image-production`](https://github.com/MOMO0302-02/ai-image-production-skill) |
 | Background music curation, licensing gates, multi-account anti-repeat cooldown, vocal ducking & audio QA | [`ai-bgm-production`](https://github.com/MOMO0302-02/ai-bgm-production-skill) |
-| Company-private admin portals, account sync hooks, ad-code boxes, internal delivery warehouses | Private ops Skill |
+| Internal team admin portals, custom publishing pipelines & proprietary ops workflows | Private ops Skill |
 
 > Pure static image suites belong to `ai-image-production`; music sourcing and licensing belong to `ai-bgm-production`. Music-free voiceovers, pure ASMR/Foley clips, and silent dynamic PDP videos stay directly in `ai-video-production`.
 
@@ -92,10 +92,10 @@ Evaluated on [evals/evals.json](evals/evals.json) (**8 scenarios / 70 hardened a
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.9-beta
+python -B -X utf8 tools/build_release.py --version 0.10.10-beta
 ```
 
-Verified on `v0.10.9-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` **`781/781` passed (0 skipped)**, byte-identical deterministic `.zip` & `.skill` builds.
+Verified on `v0.10.10-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` **`781/781` passed (0 skipped)**, byte-identical deterministic `.zip` & `.skill` builds.
 
 ## Repository Structure
 
@@ -117,5 +117,5 @@ ai-video-production-skill/
 
 ## Release History & Roadmap
 
-- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.9-beta`).
+- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.10-beta`).
 - **Roadmap to `v1.0.0`**: Field-verified model/vertical expansions only after `/probe` tests; English translation of the 10 `references/` manuals; modular opt-in slots for 16:9 explainers and live-action precision editing while keeping `SKILL.md` compact.

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.9--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.10--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta%20公测-yellow" />
   <img alt="Tests" src="https://img.shields.io/badge/严格测试-781%2F781%20全过-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/评测集-8%20场景%20%7C%2070%20断言%20%2B%2016%20路由题-brightgreen" />
@@ -29,7 +29,7 @@
 | 带货短视频、视频关键帧（`K01..Kn`）、视频封面、静音动态商详主图 MP4、换装与实拍混剪 | **`ai-video-production`** *(本仓库)* |
 | 独立纯静态商品图（纯白底主图、场景主图、静态商详套图、纯静图轮播、活动海报） | [`ai-image-production`](https://github.com/MOMO0302-02/ai-image-production-skill) |
 | 背景音乐选曲、商用授权拦截、多账号防撞曲冷却、人声闪避混音与音频质检 | [`ai-bgm-production`](https://github.com/MOMO0302-02/ai-bgm-production-skill) |
-| 公司私有运营后台、账号同步钩子、广告取码盒与内部成品仓 | 对应私域运维 Skill |
+| 团队内部运营系统、自定义审批发布流与私有接口 | 团队自有私域 Skill |
 
 > 纯静态商品图请交 `ai-image-production`；配乐选曲与版权管理请搭 `ai-bgm-production`。静音动态主图、纯 ASMR/拟音或无配乐口播直接在本 Skill 内完成。
 
@@ -92,10 +92,10 @@ Layer 1 探针 + 双盲审 ◀─ 本地确定性合成 (assembly_spec.json) ◀
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.9-beta
+python -B -X utf8 tools/build_release.py --version 0.10.10-beta
 ```
 
-`v0.10.9-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` **`781/781` 全过（0 跳过）**，双构建 `.zip` / `.skill` 字节哈希一致。
+`v0.10.10-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` **`781/781` 全过（0 跳过）**，双构建 `.zip` / `.skill` 字节哈希一致。
 
 ## 仓库目录
 
@@ -115,5 +115,5 @@ ai-video-production-skill/
 
 ## 更新日志与演进路线
 
-- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.9-beta`。
+- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.10-beta`。
 - **迈向 `v1.0.0` 路线**：仅沉淀经 `/probe` 与 `/fix` 实测验证的新模型与垂类细则；补齐 10 份 `references/` 英文版手册；按需扩展 16:9 科普与实拍精剪插槽同时保持 `SKILL.md` 精简。
