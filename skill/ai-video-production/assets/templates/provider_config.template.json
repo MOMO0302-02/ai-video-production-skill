@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "description": "Provider-agnostic routing and custom API configuration. Secrets must NEVER be written here; reference environment variable names only. In concrete projects, capability_bindings MUST reference only providers declared under 'providers' below (plus 'manual_webui' fallback), and unprobed new APIs stay isolated under 'video.sandbox_probe' until passing /probe.",
+  "description": "Provider-agnostic routing config. Env vars only (zero secrets); unprobed APIs stay in video.sandbox_probe until /probe passes.",
   "active_profile": "auto_discover",
   "budget_guard": {
     "require_user_approval_before_paid_run": true,
@@ -28,16 +28,8 @@
       "type": "http_async",
       "sandbox_probe_only": true,
       "base_url": "https://api.your-provider.example.com",
-      "auth": {
-        "mode": "bearer_header",
-        "env_var": "YOUR_VIDEO_API_KEY"
-      },
-      "rate_limit": {
-        "max_concurrency": 4,
-        "min_submit_interval_s": 0.55,
-        "poll_interval_s": 5.0,
-        "max_poll_seconds": 600
-      },
+      "auth": {"mode": "bearer_header", "env_var": "YOUR_VIDEO_API_KEY"},
+      "rate_limit": {"max_concurrency": 4, "min_submit_interval_s": 0.55, "poll_interval_s": 5.0, "max_poll_seconds": 600},
       "asset_staging": {
         "mode": "base64_upload_or_data_uri",
         "upload_endpoint": "/v1/files/upload",
@@ -47,8 +39,8 @@
       },
       "endpoints": {
         "models_list": "/v1/models",
-        "submit": { "method": "POST", "path": "/v1/jobs" },
-        "poll": { "method": "GET", "path": "/v1/jobs/{task_id}" }
+        "submit": {"method": "POST", "path": "/v1/jobs"},
+        "poll": {"method": "GET", "path": "/v1/jobs/{task_id}"}
       },
       "request_mapping": {
         "prompt_field": "prompt",
@@ -60,13 +52,7 @@
         "audio_flag_field": "generate_audio",
         "watermark_flag_field": "enable_watermark"
       },
-      "error_classification_precedence": [
-        "safety_policy",
-        "insufficient_credit",
-        "rate_limit",
-        "transient_net",
-        "invalid_input"
-      ],
+      "error_classification_precedence": ["safety_policy", "insufficient_credit", "rate_limit", "transient_net", "invalid_input"],
       "response_mapping": {
         "business_code_path": "code",
         "success_codes": [0, 200],
@@ -101,7 +87,7 @@
   },
   "job_ledger_schema_example": {
     "job_id": "PROBE_01_still_fidelity",
-    "input_fingerprint_sha256": "<sha256_of_canonical_payload_and_ref_hashes>",
+    "input_fingerprint_sha256": "<sha256>",
     "provider": "custom_rest_example",
     "model": "default_model",
     "remote_task_id": null,

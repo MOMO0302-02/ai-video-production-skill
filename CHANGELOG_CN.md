@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+## [0.10.12-beta] - 2026-12-29
+
+### 新增（Added）
+- **零成本前置硬门禁子命令 `keyframe-gate` 与 `clip-triage`**：在 [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 新增进 I2V 前首帧洁净筛查 `keyframe-gate`（自动拦白底抠图/画幅分辨率不符并生成 `1×N` 联审图）与合成前逐镜快筛 `clip-triage`（自动给出黄金窗尾跳裁切建议，并精准区分冻结废镜 `RETAKE_OR_DROP` 与微速实景推镜 `SUBTLE_STEADY`），同时支持从 `live_model_probe_path` 文件加载实时模型目录并校状态字符串。
+- **形式先判、先裁后写与反慢动作快切节拍**：在 [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) 固化开工形式先判（清单干货/养护表默认锁图文）、`1×N` 首帧联审、`>=4` 镜快切（单镜 `1.2–2.8s`，偏慢 AI 镜 `1.15–1.45x` 物理提速）及先裁定黄金窗再写首屏钩子字幕。
+
+### 变更（Changed）
+- **整套文档与脚本瘦身约 50%（契约零缩水）**：全部可分发 Markdown 文档净减 `-51.5%`（`77.7 KB → 37.7 KB`，[SKILL.md](skill/ai-video-production/SKILL.md) 精简至 `46` 行），[scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) 净减 `-42.6%` 行数（`6,450 → 3,700` 行），严格回归扩至 `802/802` 全过。
+
+### 移除（Removed）
+- **清理 3 份废弃 Markdown 模板**：移除已被声明式 JSON 契约与 CLI 探针替代的 `sandbox_probe_template.md`、`compliance_checklist.template.md` 与 `manual_webui_brief.template.md`。
+
 ## [0.10.11-beta] - 2026-12-28
 
 ### 新增（Added）
@@ -154,7 +166,8 @@
 ### 新增（Added）
 - 首个供应商无关的电商短视频生产 Skill（`SKILL.md` + 8 份按需手册 + 7 份标准模板 + 5 原语适配规范；`21/21` 断言通过 vs 基线 `2/21`）。
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...HEAD
+[0.10.12-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...v0.10.12-beta
 [0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta
 [0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta
 [0.10.9-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.6-beta...v0.10.9-beta

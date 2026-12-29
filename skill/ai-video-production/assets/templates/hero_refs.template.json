@@ -5,7 +5,7 @@
   "items": [
     {
       "item_id": "SKU_01",
-      "name": "Example Mechanical Folding Desk Stand (Matte Slate)",
+      "name": "Example Folding Desk Stand (Matte Slate)",
       "source_url": "https://example.com/products/folding-stand",
       "attribution_url": "https://example.com/products/folding-stand",
       "hero_images": {
@@ -21,7 +21,7 @@
       "third_party_logo_clear_verified": false,
       "in_stock_verified": false,
       "contact_sheet": "assets/refs/SKU_01/_contact_sheet_SKU_01.jpg",
-      "visual_lock_anchors": "Matte slate anodized aluminum folding stand with two parallel hinge arms, single circular silver pivot rivet at center, subtle laser-etched 'BRAND' mark on lower front lip, dark grey silicone anti-slip pads on top cradle, matching matte white retail box with crisp black sans-serif front label.",
+      "visual_lock_anchors": "Matte slate aluminum stand, 2 hinge arms, 1 silver rivet, 'BRAND' lip mark, grey silicone pads, matte white 'BRAND' box.",
       "packaging_rule": "exact_retail_box_consistent_across_all_shots"
     }
   ]

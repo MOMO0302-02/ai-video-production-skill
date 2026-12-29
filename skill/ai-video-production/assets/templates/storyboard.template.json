@@ -14,7 +14,7 @@
     "post_cut_upscale_target": null,
     "approved_native_hd_override": false
   },
-  "primary_goal": "Demonstrate one-hand unfolding mechanism and drive search/click to landing page",
+  "primary_goal": "Demo one-hand folding mechanism and drive click-through",
   "featured_items": ["SKU_01"],
   "sourcing_verification": {
     "mode": "direct_brand_or_store",
@@ -33,27 +33,16 @@
     "target_country": "US",
     "target_platform": "tiktok_us",
     "language_locale": "en-US",
-    "cultural_and_custom_notes": [
-      "US everyday desk setting; 120V/60Hz (colloquially 110V) Type A/B flat plug if wall-powered"
-    ],
-    "idiomatic_tone": "US UGC problem-solution; 0-3s hook, independent en-US 3-track copy, USD/Imperial only, post-trim spoken rate <=145 WPM",
+    "cultural_and_custom_notes": ["US desk; 120V Type A/B or USB-C"],
+    "idiomatic_tone": "US UGC; 0-3s hook, USD/Imperial, <=145 WPM",
     "seasonal_or_calendar_window": "evergreen",
     "trend_hook_strategy": "evergreen_core",
-    "holiday_or_seasonal_hook": "Evergreen everyday desk setup (no seasonal or expired holiday shipping claims)",
-    "local_meme_or_slang": [
-      "desk setup staple",
-      "lowkey obsessed",
-      "budget-friendly find"
-    ],
-    "cultural_setting_details": "US oak desk apartment setting; LHD for any car-interior shots; 120V/60Hz Type A/B plug (USB-C preferred); Imperial units (in/lb/oz/F/mi); USD $",
-    "bgm_cultural_fit": "Clean lo-fi or crisp funk instrumental suited to everyday US 3C desk demos; zero seasonal jingles",
+    "holiday_or_seasonal_hook": "Evergreen desk setup",
+    "local_meme_or_slang": ["desk setup staple", "lowkey obsessed"],
+    "cultural_setting_details": "US oak desk; LHD; 120V/USB-C; Imperial; USD $",
+    "bgm_cultural_fit": "Clean lo-fi instrumental; no seasonal jingles",
     "ad_disclosure_tag": "#ad",
-    "taboo_checklist": [
-      "no expired holiday delivery claims",
-      "no mid-video unit switching between Imperial and Metric",
-      "no mismatched screen currency versus headline currency",
-      "include upfront #ad on commercial posts"
-    ]
+    "taboo_checklist": ["no expired holiday claims", "single unit system", "upfront #ad if commercial"]
   },
   "benchmark_template": {
     "status": "draft",
@@ -61,23 +50,11 @@
     "pre_shoot_locked": false,
     "heat_verified": false,
     "cold_sku_swap_candidate": false,
-    "search_pool": [
-      "tiktok",
-      "instagram_reels",
-      "facebook_reels",
-      "youtube_shorts",
-      "douyin",
-      "xiaohongshu"
-    ],
+    "search_pool": ["tiktok", "instagram_reels", "facebook_reels", "youtube_shorts", "douyin", "xiaohongshu"],
     "match_tier": "exact_same_sku",
     "source_platform": "tiktok",
     "source_url": "",
-    "engagement_metrics": {
-      "views": null,
-      "likes": null,
-      "comments": null,
-      "published_at": null
-    },
+    "engagement_metrics": {"views": null, "likes": null, "comments": null, "published_at": null},
     "normalized_video_path": "assets/benchmarks/V01_product_demo_9x16/bench_norm.mp4",
     "hook_pattern": "",
     "detected_cuts_s": [],
@@ -88,7 +65,7 @@
   },
   "lighting_anchor": {
     "style_track": "ugc_real_phone",
-    "environment": "5600K cool overhead bedroom/desk LED, natural shadows, lived-in clutter",
+    "environment": "5600K cool overhead desk LED, natural shadows, lived-in clutter",
     "anchor_keyframe_id": "K01_closed_hero"
   },
   "voiceover": {
@@ -110,8 +87,8 @@
     "capability": "audio.bgm_sfx",
     "provider": "auto",
     "model": "suno_v6_instrumental_or_cc0",
-    "style": "clean lo-fi chill beat, 102 BPM, instrumental only, warm subtle groove",
-    "negative_tags": "vocals, singing, harsh distortion, cheesy corporate jingle",
+    "style": "clean lo-fi beat, 102 BPM, instrumental",
+    "negative_tags": "vocals, singing, distortion",
     "cultural_fit": "clean_lo_fi_us_3c_desk",
     "batch_allocation_id": "BGM_BATCH_001_UNIQUE",
     "intro_skip_s": 4.0,
@@ -127,8 +104,8 @@
       "fallback_models": ["nano_banana_3", "seedream_4_5"],
       "resolution": "1K",
       "refs": ["assets/refs/SKU_01/03_folded_flat.jpg", "assets/refs/SKU_01/04_retail_box.jpg"],
-      "prompt": "Raw unedited iPhone smartphone snapshot, 45-degree handheld POV over a lived-in oak study desk. A matte slate anodized aluminum folding stand lies 100% CLOSED and flat into two parallel vertical bars next to its matte white retail box with crisp black 'BRAND' text; a casual human right hand hovers 6cm above the hinge ready to lift it, natural visible skin texture. Everyday notebook edge and USB cable in soft background. Flat 5600K cool indoor overhead LED light with real hard shadow beneath the stand, strong dark contact shadows directly under stand and box, soft natural ambient occlusion in contact crevices, subtle environmental color bounce onto aluminum edges, seamless optical contact with natural depth falloff, clean surface free of overlaid text or watermarks.",
-      "gate1_static_check": "Confirm stand is 100% CLOSED flat, single circular rivet visible, both retail box 'BRAND' text and stand lower-lip etched 'BRAND' legible at 2x zoom, zero third-party knockoff logos in background, hand positioned 5-8cm away, cool 5600K lighting.",
+      "prompt": "Raw unedited iPhone smartphone snapshot, 45-degree handheld POV over oak desk. Matte slate aluminum folding stand lies 100% CLOSED flat beside matte white box with black 'BRAND' text; right hand hovers 6cm above hinge. 5600K cool overhead LED, strong dark contact shadows, soft ambient occlusion, subtle color bounce, clean frame.",
+      "gate1_static_check": "Closed flat, 1 rivet, 'BRAND' legible at 2x, 0 knockoffs, hand 5-8cm away, 5600K.",
       "est_cost": 0.0
     },
     {
@@ -139,8 +116,8 @@
       "fallback_models": ["nano_banana_3", "seedream_4_5"],
       "resolution": "1K",
       "refs": ["@keyframe:K01_closed_hero", "assets/refs/SKU_01/02_open_angle.jpg"],
-      "prompt": "Raw unedited iPhone smartphone snapshot from the exact same 45-degree desk camera position and exact same 5600K cool indoor lighting as image 1. Keeping the exact same oak desk, retail box, notebook, and USB cable unchanged, the right hand now holds the matte slate aluminum stand unfolded upright into its open working triangle with the single circular pivot rivet intact and dark grey silicone pads facing up. Strong dark contact shadow under the stand base, soft ambient occlusion on the oak grain, subtle environmental color bounce along the aluminum base, seamless optical contact with natural depth falloff.",
-      "gate1_static_check": "Confirm identical desk/lighting/box to K01_closed_hero, single circular pivot rivet intact, 2 parallel hinge arms, 1 right hand only with zero fused fingers/extra limbs/clipping, box and etched stand logos legible at 2x.",
+      "prompt": "Raw unedited iPhone smartphone snapshot, exact same 45-degree camera and 5600K lighting as image 1. Same oak desk and box unchanged; right hand holds the matte slate stand unfolded upright into open triangle with single circular pivot rivet and dark grey silicone pads. Strong dark contact shadows and ambient occlusion.",
+      "gate1_static_check": "Identical desk/box to K01, 1 pivot rivet, 2 arms, 1 clean hand, 2x logo legible.",
       "est_cost": 0.0
     }
   ],
@@ -159,8 +136,8 @@
       "unidirectional_action": true,
       "state_delta": "stand_folded_flat -> stand_open_triangle_locked",
       "clip_f0_vs_kf_verified": false,
-      "prompt": "Continuous single take, uninterrupted real-time shot with smooth unbroken camera continuity from start to finish. Keeping the exact same oak desk, retail box, and matte slate aluminum stand from the first frame unchanged: 0-2s the right hand smoothly lifts and unfolds the two parallel hinge arms outward around the single circular pivot rivet into the open working stand; 2-4s the hand settles the stand firmly grounded on the desk with subtle natural handheld camera micro-breathing and settles static. STRICT GEOMETRY LOCK: exactly one circular pivot rivet connecting two straight rigid matte-aluminum arms that maintain fixed solid thickness and crisp metal edges throughout. Natural 5600K indoor lighting.",
-      "fallback_prompt": "Continuous single take, uninterrupted real-time handheld desk shot. 0-2s: right hand smoothly lifts and unfolds the matte slate folding aluminum stand from closed flat into its upright open stance while keeping the single silver pivot rivet rigid and straight. 2-4s: stand rests firmly grounded on the oak desk with steady contact shadow. Camera settles static with rigid continuous geometry and locked perspective.",
+      "prompt": "Continuous single take. Keeping the exact same oak desk, box, and matte slate stand from frame 1 unchanged: 0-2s right hand lifts and unfolds the two parallel hinge arms around the single silver pivot rivet; 2-4s stand settles grounded on desk with steady contact shadow. 5600K indoor lighting.",
+      "fallback_prompt": "Continuous handheld desk shot. 0-2s right hand unfolds the matte slate aluminum stand upright around its single pivot rivet. 2-4s stand rests firmly on the oak desk with steady contact shadow and locked perspective.",
       "veo_use_fallback_prompt": true,
       "est_cost": 0.16
     }
@@ -171,14 +148,7 @@
       "src": "assets/web_recordings/R01_site_browse_1080x1920.mp4",
       "qa_strip": "assets/web_recordings/_qa_frames/R01_qa.jpg",
       "three_way_parity_verified": false,
-      "slices": [
-        {
-          "slice_id": "W01_a",
-          "in_s": 0.4,
-          "dur_s": 3.0,
-          "note": "Smooth scroll to product card + green tap ripple; verify target SKU, US flag, and USD currency match in QA strip"
-        }
-      ]
+      "slices": [{"slice_id": "W01_a", "in_s": 0.4, "dur_s": 3.0, "note": "Scroll to SKU card; verify SKU/flag/currency parity"}]
     }
   ],
   "budget_summary": {
@@ -188,7 +158,7 @@
     "audio_est": 0.09,
     "total_est": 0.25,
     "cap_limit": 0.30,
-    "pricing_basis_note": "Computed per shot using model minimum billable duration; add post-cut single V2A/upscale cost if enabled before approval.",
+    "pricing_basis_note": "Per-shot model min billable duration; add post-cut V2A/upscale before approval.",
     "status": "draft"
   }
 }

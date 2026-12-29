@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.11--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.12--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Public%20Beta-yellow" />
-  <img alt="Tests" src="https://img.shields.io/badge/strict%20tests-794%2F794%20passing-brightgreen" />
+  <img alt="Tests" src="https://img.shields.io/badge/strict%20tests-802%2F802%20passing-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-8%20scenarios%20%7C%2070%20%2B%2016%20triggers-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-69%20lines-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-46%20lines-informational" />
 </p>
 
 ---
@@ -82,6 +82,8 @@ Layer 1 Probe + Dual Blind QA ◀─ Local Assembly (assembly_spec.json) ◀─ 
 | `plan` | Validate `assembly_spec.json` and compute exact frame boundaries & source trim math |
 | `probe` | Run Layer 1 QA: framing/padding, CFR timing, black/freeze/dup frames, LUFS & true peak |
 | `review-sheet` | Render streaming side-by-side (benchmark vs final) timestamped sheets for L1/L2/L3 blind QA |
+| `keyframe-gate` | Pre-I2V zero-cost first-frame cleanliness gate (blocks cutouts/aspect errors, emits `1×N` strip) |
+| `clip-triage` | Pre-assembly per-clip triage (golden-window tail-jump trims, frozen vs subtle-steady separation) |
 
 **6 Built-in Workflow Modes**: `/create` (full pipeline) · `/probe` (3-shot model sandbox) · `/fix` (localized Wave 1–3 repair) · `/digest` (template extraction) · `/research` (live vendor pricing/docs audit) · `/init` (provider setup).
 
@@ -92,22 +94,22 @@ Evaluated on [evals/evals.json](evals/evals.json) (**8 scenarios / 70 hardened a
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.11-beta
+python -B -X utf8 tools/build_release.py --version 0.10.12-beta
 ```
 
-Verified on `v0.10.11-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` passing (0 skipped), byte-identical deterministic `.zip` & `.skill` builds.
+Verified on `v0.10.12-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` **`802/802` passing (0 skipped)**, byte-identical deterministic `.zip` & `.skill` builds.
 
 ## Repository Structure
 
 ```text
 ai-video-production-skill/
-├── skill/ai-video-production/         # Sole distributable Skill source (19 files)
-│   ├── SKILL.md                       # 67-line master router & progressive-load index
+├── skill/ai-video-production/         # Sole distributable Skill source (16 files)
+│   ├── SKILL.md                       # 46-line master router & progressive-load index
 │   ├── references/                    # 10 on-demand craft, model & compliance manuals
-│   ├── assets/templates/              # 7 standard JSON & Markdown templates
+│   ├── assets/templates/              # 4 standard JSON templates
 │   └── scripts/postprod_kit.py        # Zero-mandatory-dep post-production & QA CLI
 ├── evals/                             # 8 scenarios (70 assertions) + 16 trigger cases + runs/
-├── tools/                             # Masked validator, 781-case strict tests, release builder
+├── tools/                             # Masked validator, 802-case strict tests, release builder
 ├── .github/workflows/release.yml      # Automated GitHub Tag & Release packaging CI
 ├── CHANGELOG.md / CHANGELOG_CN.md     # Keep a Changelog 1.1.0 bilingual release history
 └── README.md / README_CN.md           # Bilingual landing pages
@@ -117,5 +119,5 @@ ai-video-production-skill/
 
 ## Release History & Roadmap
 
-- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.11-beta`).
+- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.12-beta`).
 - **Roadmap to `v1.0.0`**: Field-verified model/vertical expansions only after `/probe` tests; English translation of the 10 `references/` manuals; modular opt-in slots for 16:9 explainers and live-action precision editing while keeping `SKILL.md` compact.

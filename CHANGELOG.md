@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.10.12-beta] - 2026-12-29
+
+### Added
+- **Zero-Cost Pre-I2V `keyframe-gate` & Pre-Assembly `clip-triage` CLI Gates**: Added `postprod_kit.py keyframe-gate` (automated white-background cutout, aspect/resolution preflight, and `1×N` contact strip generation before I2V) and `postprod_kit.py clip-triage` (per-clip golden-window detection, tail-jump trim suggestions, and `RETAKE_OR_DROP` frozen-clip vs `SUBTLE_STEADY` tabletop push-in separation) in [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py), plus `live_model_probe_path` file loading and model-status validation.
+- **Format-First Triage, Cut-Before-Copy & Anti-Slow-Pan Pacing**: Codified format-first routing (keeping non-actionable checklists/care guides in static carousels), `1×N` keyframe consistency review, `>=4`-shot fast-cut pacing (`1.2–2.8s` per shot with `1.15–1.45x` speed-up for sluggish AI clips), and writing captions/hooks only after golden-window clip trimming in [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md).
+
+### Changed
+- **~50% Skill Documentation & Script Slim-Down (Zero Contract Regression)**: Compressed all distributable Markdown docs by `-51.5%` (`77.7 KB → 37.7 KB`; [SKILL.md](skill/ai-video-production/SKILL.md) reduced to `46` lines) and refactored [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) by `-42.6%` in lines (`6,450 → 3,700` lines) while expanding strict test coverage to `802/802` passing.
+
+### Removed
+- **Deprecated Markdown Templates**: Removed `sandbox_probe_template.md`, `compliance_checklist.template.md`, and `manual_webui_brief.template.md`, superseded by declarative JSON templates and CLI gates.
+
 ## [0.10.11-beta] - 2026-12-28
 
 ### Added
@@ -156,7 +168,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 - Initial provider-agnostic e-commerce short-form video production Skill (`SKILL.md`, 8 reference manuals, 7 JSON/Markdown templates, 5-primitive adapter contract; `21/21` assertions passing vs `2/21` baseline).
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...HEAD
+[0.10.12-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...v0.10.12-beta
 [0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta
 [0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta
 [0.10.9-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.6-beta...v0.10.9-beta

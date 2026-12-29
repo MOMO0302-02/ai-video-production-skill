@@ -1244,6 +1244,36 @@ def run_suite_a(counters: dict[str, int]) -> None:
     }
     _check(p_cnt, postprod_kit.analyze_assembly_spec(fresh_probe)["valid"] is True, "Fresh live_model_probe listing chosen model must pass")
 
+    with tempfile.TemporaryDirectory() as td_probe:
+        probe_file = Path(td_probe) / "live_model_probe.json"
+        probe_file.write_text(
+            json.dumps(
+                {
+                    "probed_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+                    "models": {
+                        "kling-4.0/keyframe-to-video": "available",
+                        "bytedance/seedance-2-6-flash": "unavailable",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        file_probe_ok = copy.deepcopy(miss_probe)
+        file_probe_ok["live_model_probe_path"] = str(probe_file)
+        _check(
+            p_cnt,
+            postprod_kit.analyze_assembly_spec(file_probe_ok)["valid"] is True,
+            f"live_model_probe_path file pointing to fresh probe must pass: {postprod_kit.analyze_assembly_spec(file_probe_ok)}",
+        )
+        file_probe_unavail = copy.deepcopy(file_probe_ok)
+        file_probe_unavail["primary_video_model"] = "bytedance/seedance-2-6-flash"
+        res_fpu = postprod_kit.analyze_assembly_spec(file_probe_unavail)
+        _check(
+            p_cnt,
+            res_fpu["valid"] is False and any("STALE_OR_MISSING_LIVE_MODEL_PROBE" in e for e in res_fpu["errors"]),
+            f"String status 'unavailable' in dict live_model_probe_path must fail: {res_fpu}",
+        )
+
     manual_no_real = copy.deepcopy(tmpl)
     manual_no_real["primary_video_model"] = "kling-4.0/keyframe-to-video"
     manual_no_real["complexity_flags"] = ["manual_clip_threading"]
@@ -3357,6 +3387,92 @@ def run_suite_b(counters: dict[str, int]) -> None:
         scaf_asm = json.loads((scaf_dir / "assembly_spec.json").read_text(encoding="utf-8"))
         _check(p_cnt, scaf_sb["video_id"] == "V99_scaffold_test" and scaf_asm["video_id"] == "V99_scaffold_test", "Scaffold video_id mismatch")
         _check(p_cnt, postprod_kit.analyze_assembly_spec(scaf_asm)["valid"] is True, "Scaffolded assembly_spec must pass plan")
+
+    # 8c. Pre-assembly clip-triage subcommand (clean vs tail jump trim vs static drop)
+    with tempfile.TemporaryDirectory() as tri_dir_s:
+        tri_dir = Path(tri_dir_s)
+        clean_frs = [_make_rich_scene(320, 180, fi, seed=7) for fi in range(72)]
+        p_tri_clean = tri_dir / "tri_clean.mp4"
+        _write_fp_mp4(p_tri_clean, clean_frs, fps=24)
+        clean_png = tri_dir / "tri_clean.png"
+        r_tc, rc_tc = postprod_kit.triage_clip(p_tri_clean, clean_png, interval_s=0.2)
+        _check(
+            p_cnt,
+            rc_tc == 0
+            and r_tc["ok"] is True
+            and r_tc["verdict"] == "CLEAN"
+            and r_tc["suggested_trim"]["trim_start_frames"] == 0
+            and r_tc["suggested_trim"]["trim_end_frames"] == 0
+            and clean_png.is_file(),
+            f"clip-triage clean clip failed: {r_tc}",
+        )
+
+        jump_frs = [_make_rich_scene(320, 180, fi, seed=11) for fi in range(72)]
+        for ji in range(66, 72):
+            jump_frs[ji] = np.full((320, 180, 3), 245, dtype=np.uint8)
+        p_tri_jump = tri_dir / "tri_tail_jump.mp4"
+        _write_fp_mp4(p_tri_jump, jump_frs, fps=24)
+        jump_png = tri_dir / "tri_tail_jump.png"
+        r_tj, rc_tj = postprod_kit.triage_clip(p_tri_jump, jump_png, interval_s=0.2)
+        _check(
+            p_cnt,
+            rc_tj == 0
+            and r_tj["verdict"] == "TRIM_RECOMMENDED"
+            and r_tj["suggested_trim"]["trim_end_frames"] >= 5
+            and len(r_tj["anomalies"]) >= 1
+            and jump_png.is_file(),
+            f"clip-triage tail jump must recommend tail trim: {r_tj}",
+        )
+
+        static_frs = [_make_rich_scene(320, 180, 0, seed=19) for _ in range(72)]
+        p_tri_stat = tri_dir / "tri_static.mp4"
+        _write_fp_mp4(p_tri_stat, static_frs, fps=24)
+        r_ts, rc_ts = postprod_kit.triage_clip(p_tri_stat, tri_dir / "tri_static.png", interval_s=0.2)
+        _check(
+            p_cnt,
+            rc_ts == 0 and r_ts["verdict"] == "RETAKE_OR_DROP" and r_ts["motion_class"] == "FROZEN",
+            f"clip-triage static clip must recommend RETAKE_OR_DROP: {r_ts}",
+        )
+
+        slow_base = _make_rich_scene(320, 180, 0, seed=29).astype(np.float32)
+        slow_frs = [np.clip(slow_base + fi * 0.42, 0, 255).astype(np.uint8) for fi in range(72)]
+        p_tri_slow = tri_dir / "tri_slow_macro.mp4"
+        _write_fp_mp4(p_tri_slow, slow_frs, fps=24)
+        r_sl, rc_sl = postprod_kit.triage_clip(p_tri_slow, tri_dir / "tri_slow_macro.png", interval_s=0.2)
+        _check(
+            p_cnt,
+            rc_sl == 0
+            and r_sl["verdict"] in ("CLEAN", "TRIM_RECOMMENDED")
+            and r_sl["verdict"] != "RETAKE_OR_DROP"
+            and r_sl["motion_class"] == "SUBTLE_STEADY"
+            and r_sl["cumulative_displacement_mad"] >= 2.5,
+            f"clip-triage subtle steady tabletop macro push-in must NOT false-fail: {r_sl}",
+        )
+
+        # 12. keyframe-gate pre-I2V cleanliness & contact strip
+        from PIL import Image as _PILImage
+
+        kf_dir = tri_dir / "kf_gate_clean"
+        kf_dir.mkdir()
+        _PILImage.fromarray(_make_rich_scene(960, 540, 0, seed=31)).save(kf_dir / "K01.png")
+        _PILImage.fromarray(_make_rich_scene(960, 540, 12, seed=47)).save(kf_dir / "K02.png")
+        kf_strip = tri_dir / "kf_strip.png"
+        rk_ok, rck_ok = postprod_kit.preflight_keyframes(kf_dir, expected_aspect="9:16", strip_out=kf_strip)
+        _check(
+            p_cnt,
+            rck_ok == 0 and rk_ok["ok"] is True and rk_ok["passed_count"] == 2 and kf_strip.is_file(),
+            f"keyframe-gate clean family failed: {rk_ok}",
+        )
+        wb_img = np.full((960, 540, 3), 255, dtype=np.uint8)
+        wb_img[260:700, 120:420] = _make_rich_scene(440, 300, 5, seed=53)
+        wb_file = tri_dir / "kf_white.png"
+        _PILImage.fromarray(wb_img).save(wb_file)
+        rk_wb, rck_wb = postprod_kit.preflight_keyframes(wb_file, expected_aspect="9:16")
+        _check(
+            p_cnt,
+            rck_wb == 1 and rk_wb["ok"] is False and any(e["code"] == "WHITE_BG_CUTOUT_DETECTED" for e in rk_wb["errors"]),
+            f"keyframe-gate failed to catch white cutout: {rk_wb}",
+        )
 
     counters["passed"] += p_cnt[0]
     print(f"  PASS: Suite B ({p_cnt[0]} media & boundary assertions verified).")

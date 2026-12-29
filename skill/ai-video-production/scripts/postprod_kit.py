@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 """Zero-required-dependency post-production environment probe, timeline planner, and media QA CLI.
 
-Subcommands (std-lib only at import time; optional PyAV / FFmpeg / Pillow probed at runtime):
-  env          - Detect available local media/typography capabilities and compute safe caption routing.
-  plan         - Deterministically validate an assembly_spec.json (1.0 or 1.1) and compute frame boundaries.
-  probe        - Run Layer 1 objective video/audio QA probes with shared static-exemption math.
-  review-sheet - Stream-render <=1.0s side-by-side frame review sheets (left benchmark, right final) and manifest.
-  scaffold     - Generate editable JSON scaffolds from bundled templates.
+Subcommands: env | plan | probe | review-sheet | clip-triage | keyframe-gate | scaffold
 """
 
 from __future__ import annotations
@@ -36,37 +31,16 @@ from typing import Any
 
 VALID_FPS = {24, 25, 30, 60}
 VALID_SCHEMA_VERSIONS = {"1.0", "1.1"}
-VALID_AUDIO_MODES = {
-    "vo_plus_bgm",
-    "zero_vo_pure_asmr",
-    "cinema_sfx_only",
-    "bgm_plus_foley",
-    "silent_pdp",
-}
+VALID_AUDIO_MODES = {"vo_plus_bgm", "zero_vo_pure_asmr", "cinema_sfx_only", "bgm_plus_foley", "silent_pdp"}
 VALID_FRAME_INTERP = {"off", "rife_quarantine"}
 VALID_FPS_POLICIES = {"match_master_cfr", "native_24_cfr", "live_action_30_cfr"}
-VALID_CAPTION_RENDERERS = {
-    "auto_probe",
-    "pillow_rgba",
-    "pillow_raqm",
-    "libass",
-    "chromium_png",
-    "remotion",
-    "manual_cue_only",
-}
+VALID_CAPTION_RENDERERS = {"auto_probe", "pillow_rgba", "pillow_raqm", "libass", "chromium_png", "remotion", "manual_cue_only"}
 VALID_LOUDNESS_MODES = {"ebur128_2pass", "ebur128_1pass"}
 VALID_BLACK_PROFILES = {"normal", "strict"}
 VALID_MOTION_PROFILES = {"standard", "stop_motion_replica", "screen_rec"}
 VALID_BACKENDS = {"auto", "pyav", "ffmpeg_cli"}
 VALID_STATIC_CARD_SOURCE_TYPES = {"still_card", "spec_card", "end_card", "title_card"}
-VALID_SEGMENT_SOURCE_TYPES = {
-    "ai_clip",
-    "web_recording",
-    "live_action",
-    "real_footage",
-    "b_roll",
-    "screen_recording",
-} | VALID_STATIC_CARD_SOURCE_TYPES
+VALID_SEGMENT_SOURCE_TYPES = {"ai_clip", "web_recording", "live_action", "real_footage", "b_roll", "screen_recording"} | VALID_STATIC_CARD_SOURCE_TYPES
 
 TARGET_FILTERS = ("loudnorm", "ebur128", "ass", "subtitles", "drawtext", "overlay")
 COMPLEX_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0E00-\u0E7F]")
@@ -80,101 +54,41 @@ FRAMING_PROBE_WORK_MAX_DIM = 360
 DEFAULT_LIVE_MODEL_PROBE_MAX_AGE_HOURS = 24.0
 
 TIER_A_COMPLEXITY_FLAGS = frozenset({
-    "precision_latch",
-    "magnetic_mount",
-    "dense_text_embroidery",
-    "multi_button",
-    "complex_hand_interaction",
-    "hinge_rotation",
-    "rigid_geometry_lock",
+    "precision_latch", "magnetic_mount", "dense_text_embroidery", "multi_button",
+    "complex_hand_interaction", "hinge_rotation", "rigid_geometry_lock",
 })
 TIER_C_COMPLEXITY_FLAGS = frozenset({
-    "multi_step_disassembly",
-    "transparent_refraction",
-    "micro_engraving",
-    "manual_clip_threading",
-    "manual_zipper_demo",
-    "strong_manual_physical_demo",
-    "precision_tool_assembly",
+    "multi_step_disassembly", "transparent_refraction", "micro_engraving",
+    "manual_clip_threading", "manual_zipper_demo", "strong_manual_physical_demo", "precision_tool_assembly",
 })
 STRONG_MANUAL_INTERACTION_FLAGS = frozenset({
-    "manual_clip_threading",
-    "manual_zipper_demo",
-    "strong_manual_physical_demo",
-    "precision_tool_assembly",
+    "manual_clip_threading", "manual_zipper_demo", "strong_manual_physical_demo", "precision_tool_assembly",
 })
 LOW_CAPABILITY_VIDEO_MODEL_PREFIXES = (
-    "free_pool",
-    "free-",
-    "minimax-h3",
-    "h3-",
-    "grok-imagine-video",
-    "google/gemini-omni",
-    "omni-1.2",
-    "muse/",
-    "muse-video",
-    "kling-4.0/flash",
-    "bytedance/seedance-2-5-flash",
-    "bytedance/seedance-2-6-flash",
-    "bytedance/seedance-2-mini",
-    "seedance-2.5-flash",
-    "seedance-2.6-flash",
-    "seedance-2-mini",
-    "ltx/2-5-fast",
-    "wan/",
-    "wan-",
+    "free_pool", "free-", "minimax-h3", "h3-", "grok-imagine-video", "google/gemini-omni",
+    "omni-1.2", "muse/", "muse-video", "kling-4.0/flash", "bytedance/seedance-2-5-flash",
+    "bytedance/seedance-2-6-flash", "bytedance/seedance-2-mini", "seedance-2.5-flash",
+    "seedance-2.6-flash", "seedance-2-mini", "ltx/2-5-fast", "wan/", "wan-",
 )
 FLAGSHIP_VIDEO_MODEL_PREFIXES = (
-    "kling-4.0/keyframe",
-    "kling-4.0/reference",
-    "kling-4.5",
-    "happywan",
-    "bytedance/seedance-2-6",
-    "seedance-2.6-official",
-    "ltx/2-5-pro",
-    "vidu-q4",
-    "pixverse-v7",
-    "veo-3-1",
+    "kling-4.0/keyframe", "kling-4.0/reference", "kling-4.5", "happywan",
+    "bytedance/seedance-2-6", "seedance-2.6-official", "ltx/2-5-pro", "vidu-q4", "pixverse-v7", "veo-3-1",
 )
 NON_AI_VIDEO_SOURCES = frozenset({
-    "local",
-    "screen_rec",
-    "screen_recording",
-    "web_recording",
-    "real_shoot",
-    "live_action",
-    "real_footage",
-    "photo_carousel",
-    "still_card",
-    "spec_card",
-    "end_card",
-    "title_card",
-    "video/upscale",
-    "none",
+    "local", "screen_rec", "screen_recording", "web_recording", "real_shoot", "live_action",
+    "real_footage", "photo_carousel", "still_card", "spec_card", "end_card", "title_card", "video/upscale", "none",
 })
 
 
 def _matches_model_prefix(model_norm: str, prefixes: tuple[str, ...]) -> bool:
-    for pref in prefixes:
-        if pref.endswith("/") or pref.endswith("-"):
-            if model_norm.startswith(pref):
-                return True
-        elif (
-            model_norm == pref
-            or model_norm.startswith(pref + "-")
-            or model_norm.startswith(pref + "/")
-            or model_norm.startswith(pref + "_")
-        ):
-            return True
-    return False
+    return any(
+        model_norm.startswith(p) if p.endswith(("/", "-"))
+        else (model_norm == p or model_norm.startswith((p + "-", p + "/", p + "_")))
+        for p in prefixes
+    )
 
 
-def classify_video_model_tier(
-    model: str,
-    *,
-    explicit_tier: str | None = None,
-    free_pool: bool = False,
-) -> str:
+def classify_video_model_tier(model: str, *, explicit_tier: str | None = None, free_pool: bool = False) -> str:
     if explicit_tier is not None and str(explicit_tier).strip():
         et = str(explicit_tier).strip().lower()
         if et in ("a", "tier_a", "flagship", "high"):
@@ -186,13 +100,9 @@ def classify_video_model_tier(
     m = str(model or "").strip().lower()
     if not m or m in NON_AI_VIDEO_SOURCES:
         return "NON_AI"
-    if free_pool:
+    if free_pool or _matches_model_prefix(m, LOW_CAPABILITY_VIDEO_MODEL_PREFIXES) or "-flash" in m or "/flash-" in m:
         return "B"
-    if _matches_model_prefix(m, LOW_CAPABILITY_VIDEO_MODEL_PREFIXES) or "-flash" in m or "/flash-" in m:
-        return "B"
-    if _matches_model_prefix(m, FLAGSHIP_VIDEO_MODEL_PREFIXES):
-        return "A"
-    return "UNKNOWN"
+    return "A" if _matches_model_prefix(m, FLAGSHIP_VIDEO_MODEL_PREFIXES) else "UNKNOWN"
 
 
 def check_model_capability_match(
@@ -210,74 +120,39 @@ def check_model_capability_match(
     norm_flags: set[str] = set()
     if complexity_flags is not None:
         if isinstance(complexity_flags, (list, tuple, set)):
-            for item in complexity_flags:
-                s = str(item or "").strip().lower()
-                if s:
-                    norm_flags.add(s)
+            norm_flags = {s for it in complexity_flags if (s := str(it or "").strip().lower())}
         elif isinstance(complexity_flags, dict):
-            for k, v in complexity_flags.items():
-                if v is True:
-                    s = str(k or "").strip().lower()
-                    if s:
-                        norm_flags.add(s)
+            norm_flags = {s for k, v in complexity_flags.items() if v is True and (s := str(k or "").strip().lower())}
         else:
             return False, [f"UNDERPOWERED_MODEL_FOR_TASK: invalid complexity_flags type {type(complexity_flags).__name__}."], warnings
 
     eff_tier = ""
     if task_tier is not None and str(task_tier).strip():
         rt = str(task_tier).strip().upper()
-        if rt in ("A", "TIER_A"):
-            eff_tier = "A"
-        elif rt in ("B", "TIER_B"):
-            eff_tier = "B"
-        elif rt in ("C", "TIER_C"):
-            eff_tier = "C"
+        if rt in ("A", "TIER_A", "B", "TIER_B", "C", "TIER_C"):
+            eff_tier = rt[-1]
         else:
             return False, [f"UNDERPOWERED_MODEL_FOR_TASK: invalid task_tier {task_tier!r} (expected A/B/C)."], warnings
 
-    m_tier = classify_video_model_tier(
-        model,
-        explicit_tier=(str(model_tier) if model_tier is not None else None),
-        free_pool=free_pool,
-    )
+    m_tier = classify_video_model_tier(model, explicit_tier=(str(model_tier) if model_tier is not None else None), free_pool=free_pool)
     matched_a = sorted(norm_flags & TIER_A_COMPLEXITY_FLAGS)
     matched_c = sorted(norm_flags & TIER_C_COMPLEXITY_FLAGS)
     matched_manual = sorted(norm_flags & STRONG_MANUAL_INTERACTION_FLAGS)
 
     if matched_manual and m_tier != "NON_AI" and not has_real_human_footage and not allow_tier_c_ai_video:
-        errors.append(
-            f"UNDERPOWERED_MODEL_FOR_TASK: strong manual physical interaction ({matched_manual}) without real human footage is forbidden on pure AI video ({model!r}); route directly to real-shot photo carousel or real-shoot + local motion."
-        )
-        return False, errors, warnings
-
+        return False, [f"UNDERPOWERED_MODEL_FOR_TASK: strong manual physical interaction ({matched_manual}) without real human footage is forbidden on pure AI video ({model!r}); route directly to real-shot photo carousel or real-shoot + local motion."], warnings
     if eff_tier == "C" or matched_c:
         if m_tier == "NON_AI":
             return True, errors, warnings
         if m_tier == "B":
-            errors.append(
-                f"UNDERPOWERED_MODEL_FOR_TASK: Tier C complexity ({matched_c or ['task_tier=C']}) is forbidden on low-capability model {model!r}; route directly to real-shot carousel or real screen recording."
-            )
-            return False, errors, warnings
+            return False, [f"UNDERPOWERED_MODEL_FOR_TASK: Tier C complexity ({matched_c or ['task_tier=C']}) is forbidden on low-capability model {model!r}; route directly to real-shot carousel or real screen recording."], warnings
         if eff_tier == "C" and not allow_tier_c_ai_video:
-            errors.append(
-                f"UNDERPOWERED_MODEL_FOR_TASK: task_tier='C' mandates real-shot carousel or real screen recording; AI video model {model!r} blocked without allow_tier_c_ai_video=true."
-            )
-            return False, errors, warnings
+            return False, [f"UNDERPOWERED_MODEL_FOR_TASK: task_tier='C' mandates real-shot carousel or real screen recording; AI video model {model!r} blocked without allow_tier_c_ai_video=true."], warnings
         if matched_c and not allow_tier_c_ai_video:
-            warnings.append(
-                f"Tier C complexity flags {matched_c} on {model!r} carry high retry risk; prefer direct real-shot carousel or screen recording."
-            )
-
-    if eff_tier == "A" or matched_a:
-        if m_tier == "NON_AI":
-            return True, errors, warnings
-        if m_tier == "B":
-            errors.append(
-                f"UNDERPOWERED_MODEL_FOR_TASK: Tier A complexity ({matched_a or ['task_tier=A']}) requires a flagship engine or direct fallback to real-shot/screen-rec; low-capability model {model!r} is blocked."
-            )
-            return False, errors, warnings
-
-    return (len(errors) == 0), errors, warnings
+            warnings.append(f"Tier C complexity flags {matched_c} on {model!r} carry high retry risk; prefer direct real-shot carousel or screen recording.")
+    if (eff_tier == "A" or matched_a) and m_tier == "B":
+        return False, [f"UNDERPOWERED_MODEL_FOR_TASK: Tier A complexity ({matched_a or ['task_tier=A']}) requires a flagship engine or direct fallback to real-shot/screen-rec; low-capability model {model!r} is blocked."], warnings
+    return not errors, errors, warnings
 
 
 def validate_live_model_probe(
@@ -289,10 +164,7 @@ def validate_live_model_probe(
     require_present: bool = False,
 ) -> tuple[bool, list[str]]:
     if probe_source is None or (isinstance(probe_source, str) and not probe_source.strip()):
-        if require_present:
-            return False, ["STALE_OR_MISSING_LIVE_MODEL_PROBE: missing live_model_probe snapshot."]
-        return True, []
-    probe_doc: dict[str, Any] | None = None
+        return (False, ["STALE_OR_MISSING_LIVE_MODEL_PROBE: missing live_model_probe snapshot."]) if require_present else (True, [])
     if isinstance(probe_source, dict):
         probe_doc = probe_source
     elif isinstance(probe_source, (str, Path)):
@@ -300,7 +172,7 @@ def validate_live_model_probe(
         if not p.is_file():
             return False, [f"STALE_OR_MISSING_LIVE_MODEL_PROBE: file not found ({p})."]
         try:
-            loaded = load_json_strict(p)
+            loaded = load_json_strict(p.read_text(encoding="utf-8"))
         except Exception as exc:
             return False, [f"STALE_OR_MISSING_LIVE_MODEL_PROBE: invalid JSON ({exc})."]
         if not isinstance(loaded, dict):
@@ -310,99 +182,64 @@ def validate_live_model_probe(
         return False, [f"STALE_OR_MISSING_LIVE_MODEL_PROBE: invalid probe type {type(probe_source).__name__}."]
 
     errors: list[str] = []
-    ts_raw = (
-        probe_doc.get("probed_at")
-        or probe_doc.get("checked_at")
-        or probe_doc.get("generated_at")
-        or probe_doc.get("timestamp")
-    )
+    ts_raw = next((probe_doc.get(k) for k in ("probed_at", "checked_at", "generated_at", "timestamp") if probe_doc.get(k)), None)
     probed_dt: dt.datetime | None = None
     if isinstance(ts_raw, str) and ts_raw.strip():
         ts_s = ts_raw.strip()
-        if ts_s.endswith("Z") or ts_s.endswith("z"):
-            ts_s = ts_s[:-1] + "+00:00"
+        ts_s = ts_s[:-1] + "+00:00" if ts_s.endswith(("Z", "z")) else ts_s
         try:
-            probed_dt = dt.datetime.fromisoformat(ts_s)
-            if probed_dt.tzinfo is None:
-                probed_dt = probed_dt.replace(tzinfo=dt.timezone.utc)
-            probed_dt = probed_dt.astimezone(dt.timezone.utc)
+            pd = dt.datetime.fromisoformat(ts_s)
+            probed_dt = (pd if pd.tzinfo is not None else pd.replace(tzinfo=dt.timezone.utc)).astimezone(dt.timezone.utc)
         except ValueError:
             probed_dt = None
     if probed_dt is None:
         errors.append("STALE_OR_MISSING_LIVE_MODEL_PROBE: missing or invalid probed_at ISO timestamp.")
     else:
-        ref_now = (
-            now.astimezone(dt.timezone.utc)
-            if isinstance(now, dt.datetime) and now.tzinfo is not None
-            else (now.replace(tzinfo=dt.timezone.utc) if isinstance(now, dt.datetime) else dt.datetime.now(dt.timezone.utc))
-        )
-        age_hours = (ref_now - probed_dt).total_seconds() / 3600.0
-        if age_hours < -1.0:
-            errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: probed_at is in the future ({age_hours:.2f}h).")
-        elif age_hours > float(max_age_hours):
-            errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: snapshot age {age_hours:.2f}h exceeds {max_age_hours}h limit.")
+        ref_now = (now.astimezone(dt.timezone.utc) if isinstance(now, dt.datetime) and now.tzinfo else (now.replace(tzinfo=dt.timezone.utc) if isinstance(now, dt.datetime) else dt.datetime.now(dt.timezone.utc)))
+        age_h = (ref_now - probed_dt).total_seconds() / 3600.0
+        if age_h < -1.0:
+            errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: probed_at is in the future ({age_h:.2f}h).")
+        elif age_h > float(max_age_hours):
+            errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: snapshot age {age_h:.2f}h exceeds {max_age_hours}h limit.")
 
-    raw_models = (
-        probe_doc.get("models")
-        if probe_doc.get("models") is not None
-        else (
-            probe_doc.get("available_models")
-            if probe_doc.get("available_models") is not None
-            else probe_doc.get("catalog")
-        )
-    )
+    bad_st = ("retired", "offline", "disabled", "deprecated", "unavailable", "error")
+    raw_models = next((probe_doc[k] for k in ("models", "available_models", "catalog") if probe_doc.get(k) is not None), None)
     available: set[str] = set()
     if isinstance(raw_models, list):
-        for item in raw_models:
-            if isinstance(item, str) and item.strip():
-                available.add(item.strip().lower())
-            elif isinstance(item, dict):
-                if item.get("available") is False or item.get("enabled") is False:
-                    continue
-                st = str(item.get("status") or "").strip().lower()
-                if st in ("retired", "offline", "disabled", "deprecated", "unavailable"):
-                    continue
-                mid = str(item.get("id") or item.get("model") or item.get("slug") or item.get("name") or "").strip().lower()
-                if mid:
+        for it in raw_models:
+            if isinstance(it, str) and it.strip():
+                available.add(it.strip().lower())
+            elif isinstance(it, dict) and it.get("available") is not False and it.get("enabled") is not False and str(it.get("status") or "").strip().lower() not in bad_st[:5]:
+                if mid := str(it.get("id") or it.get("model") or it.get("slug") or it.get("name") or "").strip().lower():
                     available.add(mid)
     elif isinstance(raw_models, dict):
         for mk, mv in raw_models.items():
             tok = str(mk or "").strip().lower()
-            if not tok:
+            if not tok or mv is False:
                 continue
-            if isinstance(mv, dict):
-                if mv.get("available") is False or mv.get("enabled") is False:
-                    continue
-                st = str(mv.get("status") or "").strip().lower()
-                if st in ("retired", "offline", "disabled", "deprecated", "unavailable"):
-                    continue
-            elif mv is False:
+            if isinstance(mv, dict) and (mv.get("available") is False or mv.get("enabled") is False or str(mv.get("status") or "").strip().lower() in bad_st):
+                continue
+            if isinstance(mv, str) and mv.strip().lower() in bad_st:
                 continue
             available.add(tok)
-
     if not available:
         errors.append("STALE_OR_MISSING_LIVE_MODEL_PROBE: models catalog is empty.")
     else:
         for req_m in required_models or []:
             nm = str(req_m or "").strip().lower()
-            if not nm or classify_video_model_tier(nm) == "NON_AI":
-                continue
-            if nm not in available:
+            if nm and classify_video_model_tier(nm) != "NON_AI" and nm not in available:
                 errors.append(f"STALE_OR_MISSING_LIVE_MODEL_PROBE: chosen model {nm!r} not in live catalog.")
-    return (len(errors) == 0), errors
+    return not errors, errors
 
 
 def _char_advance_px(ch: str, font_size_px: float) -> float:
     if ch.isspace():
         return 0.30 * font_size_px
-    eaw = unicodedata.east_asian_width(ch)
-    if eaw in ("W", "F"):
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
         return 1.0 * font_size_px
     if ch in "ilI1.,;:'|!()[]":
         return 0.32 * font_size_px
-    if "A" <= ch <= "Z":
-        return 0.65 * font_size_px
-    return 0.55 * font_size_px
+    return (0.65 if "A" <= ch <= "Z" else 0.55) * font_size_px
 
 
 def _estimate_wrapped_lines(text: str, font_size_px: float, max_width_px: float) -> int:
@@ -410,62 +247,51 @@ def _estimate_wrapped_lines(text: str, font_size_px: float, max_width_px: float)
         return 1
     if font_size_px <= 0.0 or max_width_px <= 0.0:
         return max(1, text.count("\n") + 1)
-    total_lines = 0
+    total = 0
     for para in text.split("\n"):
         if not para:
-            total_lines += 1
+            total += 1
             continue
         tokens: list[tuple[str, bool]] = []
         buf: list[str] = []
-        buf_space: bool | None = None
+        buf_sp: bool | None = None
         for ch in para:
             is_sp = ch.isspace()
-            is_wide = not is_sp and unicodedata.east_asian_width(ch) in ("W", "F")
-            if is_wide:
+            is_w = not is_sp and unicodedata.east_asian_width(ch) in ("W", "F")
+            if is_w:
                 if buf:
-                    tokens.append(("".join(buf), bool(buf_space)))
-                    buf = []
-                    buf_space = None
+                    tokens.append(("".join(buf), bool(buf_sp)))
+                    buf, buf_sp = [], None
                 tokens.append((ch, False))
-            elif buf_space is None or buf_space == is_sp:
+            elif buf_sp is None or buf_sp == is_sp:
                 buf.append(ch)
-                buf_space = is_sp
+                buf_sp = is_sp
             else:
-                tokens.append(("".join(buf), bool(buf_space)))
-                buf = [ch]
-                buf_space = is_sp
+                tokens.append(("".join(buf), bool(buf_sp)))
+                buf, buf_sp = [ch], is_sp
         if buf:
-            tokens.append(("".join(buf), bool(buf_space)))
-
-        lines_in_para = 1
-        cur_w = 0.0
-        for tok, is_space in tokens:
-            tok_w = sum(_char_advance_px(ch, font_size_px) for ch in tok)
-            if is_space:
+            tokens.append(("".join(buf), bool(buf_sp)))
+        lines, cur_w = 1, 0.0
+        for tok, is_sp in tokens:
+            tw = sum(_char_advance_px(c, font_size_px) for c in tok)
+            if is_sp:
                 if cur_w > 0.0:
-                    cur_w += tok_w
+                    cur_w += tw
                 continue
-            if cur_w == 0.0:
-                if tok_w <= max_width_px + 1e-6:
-                    cur_w = tok_w
-                else:
-                    extra = max(1, math.ceil(tok_w / max_width_px))
-                    lines_in_para += extra - 1
-                    rem = tok_w - (extra - 1) * max_width_px
-                    cur_w = rem if rem > 0.0 else max_width_px
-            elif cur_w + tok_w <= max_width_px + 1e-6:
-                cur_w += tok_w
+            if cur_w > 0.0 and cur_w + tw <= max_width_px + 1e-6:
+                cur_w += tw
             else:
-                lines_in_para += 1
-                if tok_w <= max_width_px + 1e-6:
-                    cur_w = tok_w
+                if cur_w > 0.0:
+                    lines += 1
+                if tw <= max_width_px + 1e-6:
+                    cur_w = tw
                 else:
-                    extra = max(1, math.ceil(tok_w / max_width_px))
-                    lines_in_para += extra - 1
-                    rem = tok_w - (extra - 1) * max_width_px
+                    extra = max(1, math.ceil(tw / max_width_px))
+                    lines += extra - 1
+                    rem = tw - (extra - 1) * max_width_px
                     cur_w = rem if rem > 0.0 else max_width_px
-        total_lines += lines_in_para
-    return max(1, total_lines)
+        total += lines
+    return max(1, total)
 
 
 def _is_num(val: object) -> bool:
@@ -480,10 +306,10 @@ def _safe_float(val: object) -> float | None:
     if val is None or isinstance(val, bool):
         return None
     try:
-        num = float(val)  # type: ignore[arg-type]
+        n = float(val)  # type: ignore[arg-type]
+        return n if math.isfinite(n) else None
     except (TypeError, ValueError):
         return None
-    return num if math.isfinite(num) else None
 
 
 def _parse_fps_candidates(*candidates: object) -> float | None:
@@ -495,11 +321,8 @@ def _parse_fps_candidates(*candidates: object) -> float | None:
             continue
         try:
             if "/" in s:
-                num_s, den_s = s.split("/", 1)
-                num, den = int(num_s.strip()), int(den_s.strip())
-                if den <= 0 or num <= 0:
-                    continue
-                val = num / den
+                n, d = (int(x.strip()) for x in s.split("/", 1))
+                val = (n / d) if (n > 0 and d > 0) else 0.0
             else:
                 val = float(s)
             if math.isfinite(val) and val > 0:
@@ -509,25 +332,19 @@ def _parse_fps_candidates(*candidates: object) -> float | None:
     return None
 
 
-def _reject_json_constant(const: str) -> Any:
-    raise ValueError(f"Non-standard JSON constant not allowed: {const}")
-
-
-def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    out: dict[str, Any] = {}
-    for k, v in pairs:
-        if k in out:
-            raise ValueError(f"Duplicate JSON key detected: {k!r}")
-        out[k] = v
-    return out
-
-
 def load_json_strict(text: str) -> Any:
-    return json.loads(
-        text,
-        object_pairs_hook=_reject_duplicate_keys,
-        parse_constant=_reject_json_constant,
-    )
+    def _no_const(c: str) -> Any:
+        raise ValueError(f"Non-standard JSON constant not allowed: {c}")
+
+    def _no_dups(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"Duplicate JSON key detected: {k!r}")
+            out[k] = v
+        return out
+
+    return json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_const)
 
 
 def _dump_json(payload: Any) -> str:
@@ -543,15 +360,7 @@ def _probe_ffmpeg_filters(ffmpeg_bin: str | None) -> dict[str, bool]:
     if not ffmpeg_bin:
         return out
     try:
-        res = subprocess.run(
-            [ffmpeg_bin, "-hide_banner", "-filters"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=10,
-            check=False,
-        )
+        res = subprocess.run([ffmpeg_bin, "-hide_banner", "-filters"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, check=False)
         blob = f"{res.stdout}\n{res.stderr}"
         for name in TARGET_FILTERS:
             if re.search(rf"^\s*[T.\w]{{2,}}\s+{re.escape(name)}\s", blob, re.MULTILINE):
@@ -562,18 +371,13 @@ def _probe_ffmpeg_filters(ffmpeg_bin: str | None) -> dict[str, bool]:
 
 
 def _probe_pyav() -> dict[str, Any]:
-    info: dict[str, Any] = {
-        "available": False,
-        "version": None,
-        "filters": {k: False for k in TARGET_FILTERS},
-    }
+    info: dict[str, Any] = {"available": False, "version": None, "filters": {k: False for k in TARGET_FILTERS}}
     if not _has_mod("av"):
         return info
     try:
         import av  # type: ignore
 
-        info["available"] = True
-        info["version"] = getattr(av, "__version__", "unknown")
+        info["available"], info["version"] = True, getattr(av, "__version__", "unknown")
         for name in TARGET_FILTERS:
             try:
                 av.filter.Filter(name)
@@ -593,154 +397,81 @@ def _probe_pillow() -> dict[str, Any]:
         import PIL  # type: ignore
         from PIL import ImageFont, features  # type: ignore
 
-        info["available"] = True
-        info["version"] = getattr(PIL, "__version__", "unknown")
-        supported = set(features.get_supported()) if hasattr(features, "get_supported") else set()
-        info["raqm"] = bool(features.check("raqm")) if ("raqm" in supported or not supported) else False
-        if "freetype2" in supported:
-            info["freetype"] = bool(features.check("freetype2"))
-        elif "freetype" in supported:
-            info["freetype"] = bool(features.check("freetype"))
-        else:
-            info["freetype"] = hasattr(ImageFont, "truetype")
+        info["available"], info["version"] = True, getattr(PIL, "__version__", "unknown")
+        sup = set(features.get_supported()) if hasattr(features, "get_supported") else set()
+        info["raqm"] = bool(features.check("raqm")) if ("raqm" in sup or not sup) else False
+        info["freetype"] = bool(features.check("freetype2")) if "freetype2" in sup else (bool(features.check("freetype")) if "freetype" in sup else hasattr(ImageFont, "truetype"))
     except Exception:
         pass
     return info
 
 
 def _probe_playwright_browser_light() -> bool:
-    """Lightly check whether Playwright browser binaries appear installed without cold-launching Chromium."""
-    candidates: list[Path] = []
-    env_dir = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
-    if env_dir and env_dir != "0":
-        candidates.append(Path(env_dir))
+    cands: list[Path] = []
+    if (ed := os.environ.get("PLAYWRIGHT_BROWSERS_PATH")) and ed != "0":
+        cands.append(Path(ed))
     home = Path.home()
     if sys.platform == "win32":
-        local_app = os.environ.get("LOCALAPPDATA")
-        if local_app:
-            candidates.append(Path(local_app) / "ms-playwright")
-        candidates.append(home / "AppData" / "Local" / "ms-playwright")
-    elif sys.platform == "darwin":
-        candidates.append(home / "Library" / "Caches" / "ms-playwright")
+        if la := os.environ.get("LOCALAPPDATA"):
+            cands.append(Path(la) / "ms-playwright")
+        cands.append(home / "AppData" / "Local" / "ms-playwright")
     else:
-        candidates.append(home / ".cache" / "ms-playwright")
-
-    for base in candidates:
+        cands.append(home / ("Library/Caches/ms-playwright" if sys.platform == "darwin" else ".cache/ms-playwright"))
+    for base in cands:
         try:
-            if base.is_dir():
-                for child in base.iterdir():
-                    if child.is_dir() and child.name.startswith(("chromium", "chromium_headless_shell")):
-                        return True
+            if base.is_dir() and any(c.is_dir() and c.name.startswith(("chromium", "chromium_headless_shell")) for c in base.iterdir()):
+                return True
         except OSError:
             continue
-
     return any(shutil.which(b) for b in ("chromium", "chromium-browser", "google-chrome", "msedge"))
 
 
 def collect_env() -> dict[str, Any]:
-    ffmpeg_bin = shutil.which("ffmpeg")
-    ffprobe_bin = shutil.which("ffprobe")
-    node_bin = shutil.which("node")
-    ffmpeg_filters = _probe_ffmpeg_filters(ffmpeg_bin)
-    pyav = _probe_pyav()
-    pillow = _probe_pillow()
-    playwright_ok = _has_mod("playwright")
-    playwright_browser_ok = _probe_playwright_browser_light() if playwright_ok else False
-    numpy_ok = _has_mod("numpy")
-    faster_whisper_ok = _has_mod("faster_whisper")
-    scenedetect_ok = _has_mod("scenedetect")
-
-    has_ass_anywhere = bool(
-        (ffmpeg_bin and ffmpeg_filters.get("ass") and ffmpeg_filters.get("subtitles"))
-        or (pyav["available"] and pyav["filters"].get("ass"))
-    )
+    ffmpeg_bin, ffprobe_bin, node_bin = shutil.which("ffmpeg"), shutil.which("ffprobe"), shutil.which("node")
+    ff_filters, pyav, pillow = _probe_ffmpeg_filters(ffmpeg_bin), _probe_pyav(), _probe_pillow()
+    pw_ok = _has_mod("playwright")
+    pw_browser = _probe_playwright_browser_light() if pw_ok else False
+    has_ass = bool((ffmpeg_bin and ff_filters.get("ass") and ff_filters.get("subtitles")) or (pyav["available"] and pyav["filters"].get("ass")))
 
     if pillow["available"] and pillow["freetype"]:
-        latin_cjk_vi_primary = "pillow_rgba"
-        latin_cjk_vi_fallback = "libass" if has_ass_anywhere else "manual_cue_only"
-    elif has_ass_anywhere:
-        latin_cjk_vi_primary = "libass"
-        latin_cjk_vi_fallback = "manual_cue_only"
+        lc_pri, lc_fb = "pillow_rgba", ("libass" if has_ass else "manual_cue_only")
+    elif has_ass:
+        lc_pri, lc_fb = "libass", "manual_cue_only"
     else:
-        latin_cjk_vi_primary = "manual_cue_only"
-        latin_cjk_vi_fallback = "manual_cue_only"
+        lc_pri = lc_fb = "manual_cue_only"
 
-    complex_candidates: list[str] = []
-    if pillow["available"] and pillow["raqm"]:
-        complex_candidates.append("pillow_raqm")
-    if has_ass_anywhere:
-        complex_candidates.append("libass")
-    if playwright_ok and playwright_browser_ok:
-        complex_candidates.append("chromium_png")
-
-    if complex_candidates:
-        complex_primary = complex_candidates[0]
-        complex_status = "DETECTED_UNVERIFIED"
-    elif playwright_ok:
-        complex_candidates.append("chromium_png")
-        complex_primary = "chromium_png"
-        complex_status = "REQUIRES_PLAYWRIGHT_BROWSER_OR_FAIL_CLOSED"
+    cx_chain = [n for cond, n in ((pillow["available"] and pillow["raqm"], "pillow_raqm"), (has_ass, "libass"), (pw_ok and pw_browser, "chromium_png")) if cond]
+    if cx_chain:
+        cx_pri, cx_st = cx_chain[0], "DETECTED_UNVERIFIED"
+    elif pw_ok:
+        cx_chain, cx_pri, cx_st = ["chromium_png"], "chromium_png", "REQUIRES_PLAYWRIGHT_BROWSER_OR_FAIL_CLOSED"
     elif node_bin:
-        complex_candidates.append("remotion")
-        complex_primary = "remotion"
-        complex_status = "REQUIRES_REMOTION_PROJECT_OR_FAIL_CLOSED"
+        cx_chain, cx_pri, cx_st = ["remotion"], "remotion", "REQUIRES_REMOTION_PROJECT_OR_FAIL_CLOSED"
     else:
-        complex_primary = "manual_cue_only"
-        complex_status = "BLOCKED_NO_COMPLEX_SHAPER"
-
-    probe_backend = "pyav" if pyav["available"] else ("ffmpeg_cli" if (ffmpeg_bin and ffprobe_bin) else "none")
+        cx_pri, cx_st = "manual_cue_only", "BLOCKED_NO_COMPLEX_SHAPER"
 
     return {
-        "python_version": platform.python_version(),
-        "platform": sys.platform,
-        "probe_backend": probe_backend,
-        "ffmpeg_bin": ffmpeg_bin,
-        "ffprobe_bin": ffprobe_bin,
-        "ffmpeg_filters": ffmpeg_filters,
-        "pyav": pyav,
-        "pillow": pillow,
-        "optional_tools": {
-            "numpy": numpy_ok,
-            "playwright": playwright_ok,
-            "playwright_browser_detected": playwright_browser_ok,
-            "faster_whisper": faster_whisper_ok,
-            "scenedetect": scenedetect_ok,
-            "node": bool(node_bin),
-        },
+        "python_version": platform.python_version(), "platform": sys.platform,
+        "probe_backend": "pyav" if pyav["available"] else ("ffmpeg_cli" if (ffmpeg_bin and ffprobe_bin) else "none"),
+        "ffmpeg_bin": ffmpeg_bin, "ffprobe_bin": ffprobe_bin, "ffmpeg_filters": ff_filters, "pyav": pyav, "pillow": pillow,
+        "optional_tools": {"numpy": _has_mod("numpy"), "playwright": pw_ok, "playwright_browser_detected": pw_browser, "faster_whisper": _has_mod("faster_whisper"), "scenedetect": _has_mod("scenedetect"), "node": bool(node_bin)},
         "caption_routing": {
             "apply_before_overlays": True,
-            "latin_cjk_vi": {
-                "primary": latin_cjk_vi_primary,
-                "fallback": latin_cjk_vi_fallback,
-                "vietnamese_normalization": "NFC",
-                "vietnamese_min_line_height": 1.30,
-            },
-            "complex_rtl_thai": {
-                "status": complex_status,
-                "primary": complex_primary,
-                "available_chain": complex_candidates,
-                "fail_closed": True,
-                "thai_min_line_height": 1.35,
-                "commercial_license_note": "Prefer HTML/CSS + headless Chromium + PyAV ($0, license-free); Remotion requires a commercial license for teams >3 people.",
-            },
+            "latin_cjk_vi": {"primary": lc_pri, "fallback": lc_fb, "vietnamese_normalization": "NFC", "vietnamese_min_line_height": 1.30},
+            "complex_rtl_thai": {"status": cx_st, "primary": cx_pri, "available_chain": cx_chain, "fail_closed": True, "thai_min_line_height": 1.35, "commercial_license_note": "Prefer HTML/CSS + headless Chromium + PyAV ($0, license-free); Remotion requires a commercial license for teams >3 people."},
         },
     }
 
 
 def _parse_version_tuple(ver: object) -> tuple[int, ...] | None:
-    if not isinstance(ver, str) or ver not in VALID_SCHEMA_VERSIONS:
-        return None
-    return tuple(int(p) for p in ver.split("."))
+    return tuple(int(p) for p in ver.split(".")) if isinstance(ver, str) and ver in VALID_SCHEMA_VERSIONS else None
 
 
 def _is_safe_relative_path(raw: object) -> bool:
     if not isinstance(raw, str) or not raw.strip():
         return False
     p = raw.strip()
-    if re.match(r"^[A-Za-z]:", p) or p.startswith(("/", "\\")):
-        return False
-    parts = re.split(r"[\\/]+", p)
-    return ".." not in parts
+    return not re.match(r"^[A-Za-z]:", p) and not p.startswith(("/", "\\")) and ".." not in re.split(r"[\\/]+", p)
 
 
 def _merge_ranges(ranges: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -749,9 +480,8 @@ def _merge_ranges(ranges: list[tuple[float, float]]) -> list[tuple[float, float]
     ordered = sorted(ranges)
     merged = [ordered[0]]
     for s, e in ordered[1:]:
-        ps, pe = merged[-1]
-        if s <= pe + 1e-6:
-            merged[-1] = (ps, max(pe, e))
+        if s <= merged[-1][1] + 1e-6:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
         else:
             merged.append((s, e))
     return merged
@@ -761,45 +491,26 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
     errors: list[str] = []
     warnings: list[str] = []
     timeline: list[dict[str, Any]] = []
-
     if not isinstance(spec, dict):
-        return {
-            "valid": False,
-            "errors": ["assembly_spec root must be a JSON object."],
-            "warnings": warnings,
-            "total_dur_s": 0.0,
-            "total_frames": 0,
-            "fps": None,
-            "timeline": timeline,
-        }
+        return {"valid": False, "errors": ["assembly_spec root must be a JSON object."], "warnings": warnings, "total_dur_s": 0.0, "total_frames": 0, "fps": None, "timeline": timeline}
 
     mp_val = spec.get("motion_profile")
     if mp_val is not None and (not isinstance(mp_val, str) or mp_val not in VALID_MOTION_PROFILES):
-        errors.append(
-            f"motion_profile must be one of {sorted(VALID_MOTION_PROFILES)}, got {mp_val!r}."
-        )
+        errors.append(f"motion_profile must be one of {sorted(VALID_MOTION_PROFILES)}, got {mp_val!r}.")
 
     schema_ver = spec.get("schema_version")
     ver_tuple = _parse_version_tuple(schema_ver)
     if ver_tuple is None:
         errors.append(f"schema_version must be one of {sorted(VALID_SCHEMA_VERSIONS)}, got {schema_ver!r}.")
         ver_tuple = (1, 0)
-        schema_ver_str = str(schema_ver)
-    else:
-        schema_ver_str = str(schema_ver)
+    sv_str = str(schema_ver)
 
-    if "delivery_meta" in spec and spec.get("delivery_meta") is not None and not isinstance(spec.get("delivery_meta"), dict):
+    if spec.get("delivery_meta") is not None and not isinstance(spec.get("delivery_meta"), dict):
         errors.append("delivery_meta must be a JSON object when provided.")
 
     audio_mode = spec.get("audio_mode")
-    if ver_tuple >= (1, 1):
-        if not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES:
-            errors.append(
-                f"schema_version {schema_ver_str} requires audio_mode in {sorted(VALID_AUDIO_MODES)}, got {audio_mode!r}."
-            )
-    elif audio_mode is not None:
-        if not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES:
-            errors.append(f"audio_mode must be in {sorted(VALID_AUDIO_MODES)}, got {audio_mode!r}.")
+    if (ver_tuple >= (1, 1) or audio_mode is not None) and (not isinstance(audio_mode, str) or audio_mode not in VALID_AUDIO_MODES):
+        errors.append(f"audio_mode must be in {sorted(VALID_AUDIO_MODES)}, got {audio_mode!r}.")
 
     out = spec.get("output")
     width = out.get("width") if isinstance(out, dict) else None
@@ -809,21 +520,16 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
         errors.append("output must be a JSON object.")
     if not _is_int(width) or width <= 0 or not _is_int(height) or height <= 0:
         errors.append("output.width and output.height must be positive integers.")
-        width_val = 1080
-        height_val = 1920
+        w_val, h_val = 1080, 1920
     else:
-        width_val = width
-        height_val = height
-        if width_val * 16 == height_val * 9 and (width_val < 720 or height_val < 1280):
-            errors.append(f"9:16 output resolution {width_val}x{height_val} is below minimum 720x1280.")
-
+        w_val, h_val = width, height
+        if w_val * 16 == h_val * 9 and (w_val < 720 or h_val < 1280):
+            errors.append(f"9:16 output resolution {w_val}x{h_val} is below minimum 720x1280.")
     if not _is_int(fps) or fps not in VALID_FPS:
         errors.append(f"output.fps must be one of {sorted(VALID_FPS)}, got {fps!r}.")
-        fps_calc = 24
-        fps_valid = False
+        fps_calc, fps_valid = 24, False
     else:
-        fps_calc = fps
-        fps_valid = True
+        fps_calc, fps_valid = fps, True
 
     caption_renderer: str | None = None
     if isinstance(out, dict):
@@ -831,11 +537,8 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
         if fp is not None:
             if not isinstance(fp, str) or fp not in VALID_FPS_POLICIES:
                 errors.append(f"output.fps_policy must be in {sorted(VALID_FPS_POLICIES)}, got {fp!r}.")
-            elif fps_valid:
-                if fp == "native_24_cfr" and fps_calc != 24:
-                    errors.append(f"output.fps_policy='native_24_cfr' requires output.fps=24, got {fps_calc}.")
-                elif fp == "live_action_30_cfr" and fps_calc != 30:
-                    errors.append(f"output.fps_policy='live_action_30_cfr' requires output.fps=30, got {fps_calc}.")
+            elif fps_valid and ((fp == "native_24_cfr" and fps_calc != 24) or (fp == "live_action_30_cfr" and fps_calc != 30)):
+                errors.append(f"output.fps_policy={fp!r} conflicts with output.fps={fps_calc}.")
         cr = out.get("caption_renderer")
         if cr is not None:
             if not isinstance(cr, str) or cr not in VALID_CAPTION_RENDERERS:
@@ -844,19 +547,11 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                 caption_renderer = cr
 
     optics = spec.get("optics_profile")
-    if (
-        not isinstance(optics, dict)
-        or optics.get("apply_before_overlays") is not True
-        or optics.get("disable_artificial_sharpen") is not True
-    ):
+    if not isinstance(optics, dict) or optics.get("apply_before_overlays") is not True or optics.get("disable_artificial_sharpen") is not True:
         errors.append("optics_profile must set apply_before_overlays=true and disable_artificial_sharpen=true.")
 
     segs = spec.get("segments")
-    cum_t = Fraction(0)
-    total_frames = 0
-    seen_seg_ids: set[str] = set()
-    seg_records: list[dict[str, Any]] = []
-
+    cum_t, total_frames, seen_sids, seg_recs = Fraction(0), 0, set(), []
     if not isinstance(segs, list) or not segs:
         errors.append("segments must be a non-empty array.")
     else:
@@ -870,128 +565,62 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                 sid = f"SEG_{idx + 1:02d}"
             else:
                 sid = raw_sid.strip()
-                if sid in seen_seg_ids:
+                if sid in seen_sids:
                     errors.append(f"Duplicate segments seg_id '{sid}'.")
-                seen_seg_ids.add(sid)
-
+                seen_sids.add(sid)
             if not _is_safe_relative_path(seg.get("path")):
                 errors.append(f"segments[{idx}] ({sid}).path must be a non-empty relative path without '..' or drive letters.")
-
-            in_s = seg.get("in_s")
+            in_s, dur_s, speed = seg.get("in_s"), seg.get("dur_s"), seg.get("speed")
             if in_s is not None and (not _is_num(in_s) or float(in_s) < 0):
                 errors.append(f"segments[{idx}] ({sid}).in_s must be >= 0, got {in_s!r}.")
-
-            dur_s = seg.get("dur_s")
-            speed = seg.get("speed")
             if not _is_num(dur_s) or float(dur_s) <= 0:
                 errors.append(f"segments[{idx}] ({sid}) dur_s must be > 0, got {dur_s!r}.")
                 continue
-
-            spd_valid = _is_num(speed) and (0.90 <= float(speed) <= 1.10)
-            if not spd_valid:
+            if not (_is_num(speed) and 0.90 <= float(speed) <= 1.10):
                 errors.append(f"segments[{idx}] ({sid}) speed must be within [0.90, 1.10], got {speed!r}.")
             spd_val = float(speed) if _is_num(speed) else 1.0
-
             src_dur = seg.get("source_duration_s")
             if src_dur is not None:
                 if not _is_num(src_dur) or float(src_dur) <= 0:
                     errors.append(f"segments[{idx}] ({sid}).source_duration_s must be > 0.")
-                else:
-                    in_val = float(in_s) if _is_num(in_s) else 0.0
-                    consumed = in_val + float(dur_s) * spd_val
-                    if consumed > float(src_dur) + 1e-6:
-                        errors.append(
-                            f"segments[{idx}] ({sid}) in_s + dur_s*speed ({consumed:.3f}s) exceeds source_duration_s ({float(src_dur):.3f}s)."
-                        )
-
-            stype = seg.get("source_type")
-            if ver_tuple >= (1, 1):
-                if not isinstance(stype, str) or stype not in VALID_SEGMENT_SOURCE_TYPES:
-                    errors.append(
-                        f"segments[{idx}] ({sid}).source_type must be in {sorted(VALID_SEGMENT_SOURCE_TYPES)}, got {stype!r}."
-                    )
-            elif stype is not None:
-                if not isinstance(stype, str) or stype not in VALID_SEGMENT_SOURCE_TYPES:
-                    errors.append(
-                        f"segments[{idx}] ({sid}).source_type must be in {sorted(VALID_SEGMENT_SOURCE_TYPES)}, got {stype!r}."
-                    )
-            fi = seg.get("frame_interp")
+                elif (float(in_s) if _is_num(in_s) else 0.0) + float(dur_s) * spd_val > float(src_dur) + 1e-6:
+                    errors.append(f"segments[{idx}] ({sid}) in_s + dur_s*speed exceeds source_duration_s ({float(src_dur):.3f}s).")
+            stype, fi = seg.get("source_type"), seg.get("frame_interp")
+            if (ver_tuple >= (1, 1) or stype is not None) and (not isinstance(stype, str) or stype not in VALID_SEGMENT_SOURCE_TYPES):
+                errors.append(f"segments[{idx}] ({sid}).source_type must be in {sorted(VALID_SEGMENT_SOURCE_TYPES)}, got {stype!r}.")
             if fi is not None and (not isinstance(fi, str) or fi not in VALID_FRAME_INTERP):
                 errors.append(f"segments[{idx}] ({sid}) frame_interp must be in {sorted(VALID_FRAME_INTERP)}, got {fi!r}.")
             if stype == "web_recording":
                 if fi == "rife_quarantine":
                     errors.append(f"segments[{idx}] ({sid}) web_recording cannot set frame_interp='rife_quarantine'.")
                 if _is_num(speed) and float(speed) < 1.0:
-                    warnings.append(
-                        f"segments[{idx}] ({sid}) web_recording sets speed={spd_val} < 1.0 (avoid slowing down screen recordings)."
-                    )
-
+                    warnings.append(f"segments[{idx}] ({sid}) web_recording sets speed={spd_val} < 1.0.")
             if seg.get("transition_out") is not None and ver_tuple >= (1, 1):
-                warnings.append(
-                    f"segments[{idx}] ({sid}) sets transition_out; schema 1.1 prefers single-sided transition_in on the following segment."
-                )
+                warnings.append(f"segments[{idx}] ({sid}) sets transition_out; schema 1.1 prefers single-sided transition_in.")
 
-            d_frac = Fraction(str(float(dur_s)))
-            next_t = cum_t + d_frac
-            out_t0 = round(float(cum_t), 6)
-            out_t1 = round(float(next_t), 6)
-            f0 = int(round(cum_t * fps_calc))
-            f1 = int(round(next_t * fps_calc))
-            f_cnt = f1 - f0
-            if f_cnt <= 0:
-                errors.append(f"segments[{idx}] ({sid}) maps to non-positive frame count ({f_cnt}) at {fps_calc}fps.")
-
-            rec = {
-                "seg_id": sid,
-                "out_t0": out_t0,
-                "out_t1": out_t1,
-                "dur_s": float(dur_s),
-                "speed": spd_val,
-                "src_consumed_s": round(float(dur_s) * spd_val, 6),
-                "frame_start": f0,
-                "frame_end": f1,
-                "frame_count": f_cnt,
-            }
-            timeline.append(rec)
-            seg_records.append(
-                {
-                    "idx": idx,
-                    "seg_id": sid,
-                    "source_type": stype,
-                    "out_t0": out_t0,
-                    "out_t1": out_t1,
-                    "transition_in": seg.get("transition_in"),
-                    "prev_transition_out": segs[idx - 1].get("transition_out") if idx > 0 and isinstance(segs[idx - 1], dict) else None,
-                }
-            )
-            cum_t = next_t
-            total_frames = f1
-
+            next_t = cum_t + Fraction(str(float(dur_s)))
+            out_t0, out_t1 = round(float(cum_t), 6), round(float(next_t), 6)
+            f0, f1 = int(round(cum_t * fps_calc)), int(round(next_t * fps_calc))
+            if f1 - f0 <= 0:
+                errors.append(f"segments[{idx}] ({sid}) maps to non-positive frame count ({f1 - f0}) at {fps_calc}fps.")
+            timeline.append({"seg_id": sid, "out_t0": out_t0, "out_t1": out_t1, "dur_s": float(dur_s), "speed": spd_val, "src_consumed_s": round(float(dur_s) * spd_val, 6), "frame_start": f0, "frame_end": f1, "frame_count": f1 - f0})
+            seg_recs.append({"idx": idx, "seg_id": sid, "source_type": stype, "out_t0": out_t0, "out_t1": out_t1, "transition_in": seg.get("transition_in"), "prev_transition_out": segs[idx - 1].get("transition_out") if idx > 0 and isinstance(segs[idx - 1], dict) else None})
+            cum_t, total_frames = next_t, f1
             if idx + 1 < len(segs) and isinstance(segs[idx + 1], dict):
-                t_out = seg.get("transition_out")
-                t_in = segs[idx + 1].get("transition_in")
-                if t_out is not None and t_in is not None and str(t_out) != str(t_in):
-                    errors.append(
-                        f"Boundary conflict between {sid}.transition_out ({t_out!r}) and "
-                        f"{segs[idx + 1].get('seg_id', f'SEG_{idx + 2:02d}')}.transition_in ({t_in!r})."
-                    )
+                to, ti = seg.get("transition_out"), segs[idx + 1].get("transition_in")
+                if to is not None and ti is not None and str(to) != str(ti):
+                    errors.append(f"Boundary conflict between {sid}.transition_out ({to!r}) and next transition_in ({ti!r}).")
 
     total_dur_s = round(float(cum_t), 6)
+    if any(sr["source_type"] == "web_recording" for sr in seg_recs) and h_val > w_val and w_val * 16 != h_val * 9 and (w_val < 720 or h_val < 1280):
+        warnings.append(f"Portrait non-9:16 web_recording resolution {w_val}x{h_val} is below 720x1280.")
 
-    has_web_recording = any(sr.get("source_type") == "web_recording" for sr in seg_records)
-    if (
-        has_web_recording
-        and height_val > width_val
-        and width_val * 16 != height_val * 9
-        and (width_val < 720 or height_val < 1280)
-    ):
-        warnings.append(
-            f"Portrait non-9:16 web_recording resolution {width_val}x{height_val} is below 720x1280 "
-            "(capture mobile web recordings at >=2x DPR such as 780x1688 or 1170x2532)."
-        )
+    def _is_hard_cut_entry(sr: dict[str, Any]) -> bool:
+        ti, po = sr["transition_in"], sr["prev_transition_out"]
+        return ti == "hard_cut_0f" or (ti is None and po == "hard_cut_0f")
 
     exempts = spec.get("static_exempt_ranges")
-    valid_exempt_tuples: list[tuple[float, float]] = []
+    valid_ex: list[tuple[float, float]] = []
     if exempts is not None:
         if not isinstance(exempts, list):
             errors.append("static_exempt_ranges must be a list of {t0, t1} objects.")
@@ -1002,455 +631,241 @@ def analyze_assembly_spec(spec: object, *, allow_post_exec: bool = False) -> dic
                     continue
                 et0, et1 = float(ex["t0"]), float(ex["t1"])
                 if et0 < 0 or et1 <= et0 or (total_dur_s > 0 and et1 > total_dur_s + 1e-6):
-                    errors.append(
-                        f"static_exempt_ranges[{idx}] ({et0}..{et1}) out of valid timeline bounds [0, {total_dur_s}]."
-                    )
+                    errors.append(f"static_exempt_ranges[{idx}] ({et0}..{et1}) out of timeline bounds [0, {total_dur_s}].")
                     continue
-                valid_exempt_tuples.append((et0, et1))
-
-                for sr in seg_records:
-                    if sr["idx"] == 0:
-                        continue
-                    starts_at = abs(sr["out_t0"] - et0) <= 1e-3
-                    inside_ex = (et0 + 1e-3) < sr["out_t0"] < (et1 - 1e-3)
-                    if starts_at or inside_ex:
-                        t_in = sr["transition_in"]
-                        prev_out = sr["prev_transition_out"]
-                        if (t_in is not None and str(t_in) != "hard_cut_0f") or (
-                            prev_out is not None and str(prev_out) != "hard_cut_0f"
-                        ):
-                            errors.append(
-                                f"Segment '{sr['seg_id']}' entering static_exempt_ranges[{idx}] ({et0}..{et1}) "
-                                f"must use 'hard_cut_0f' (got transition_in={t_in!r}, prev.transition_out={prev_out!r})."
-                            )
-
-            if valid_exempt_tuples and total_dur_s > 0:
-                merged = _merge_ranges(valid_exempt_tuples)
-                exempt_total = sum(e - s for s, e in merged)
-                if exempt_total >= total_dur_s - 1e-6:
-                    errors.append(
-                        f"static_exempt_ranges covers full timeline ({exempt_total:.3f}s >= {total_dur_s:.3f}s); full-clip exemption is forbidden."
-                    )
-                elif seg_records:
-                    if len(valid_exempt_tuples) > 1:
+                valid_ex.append((et0, et1))
+                for sr in seg_recs:
+                    if sr["idx"] > 0 and (abs(sr["out_t0"] - et0) <= 1e-3 or (et0 + 1e-3) < sr["out_t0"] < (et1 - 1e-3)):
+                        if (sr["transition_in"] is not None and str(sr["transition_in"]) != "hard_cut_0f") or (sr["prev_transition_out"] is not None and str(sr["prev_transition_out"]) != "hard_cut_0f"):
+                            errors.append(f"Segment '{sr['seg_id']}' entering static_exempt_ranges[{idx}] must use 'hard_cut_0f'.")
+            if valid_ex and total_dur_s > 0:
+                if sum(e - s for s, e in _merge_ranges(valid_ex)) >= total_dur_s - 1e-6:
+                    errors.append("static_exempt_ranges covers full timeline; full-clip exemption is forbidden.")
+                elif seg_recs:
+                    if len(valid_ex) > 1:
                         errors.append("static_exempt_ranges allows at most one standalone terminal static card range.")
                     else:
-                        et0, et1 = valid_exempt_tuples[0]
+                        et0, et1 = valid_ex[0]
+                        sr_last = seg_recs[-1]
                         if (et1 - et0) > 3.0 + 1e-6:
-                            errors.append(
-                                f"static_exempt_ranges[0] ({et0}..{et1}) duration {et1 - et0:.3f}s exceeds 3.0s standalone static card limit."
-                            )
-                        sr_last = seg_records[-1]
+                            errors.append(f"static_exempt_ranges[0] duration {et1 - et0:.3f}s exceeds 3.0s standalone static card limit.")
                         if sr_last["idx"] == 0 or abs(sr_last["out_t0"] - et0) > 1e-3 or abs(sr_last["out_t1"] - et1) > 1e-3:
-                            errors.append(
-                                f"static_exempt_ranges[0] ({et0}..{et1}) must align strictly to standalone terminal static card segment '{sr_last['seg_id']}' ({sr_last['out_t0']}..{sr_last['out_t1']})."
-                            )
-                        elif sr_last.get("source_type") not in VALID_STATIC_CARD_SOURCE_TYPES:
-                            errors.append(
-                                f"static_exempt_ranges[0] cannot exempt non-static segment '{sr_last['seg_id']}' (source_type={sr_last.get('source_type')!r}); allowed={sorted(VALID_STATIC_CARD_SOURCE_TYPES)}."
-                            )
-                        else:
-                            t_in = sr_last["transition_in"]
-                            prev_out = sr_last["prev_transition_out"]
-                            if not (t_in == "hard_cut_0f" or (t_in is None and prev_out == "hard_cut_0f")):
-                                errors.append(
-                                    f"Terminal static card '{sr_last['seg_id']}' in static_exempt_ranges[0] must explicitly declare 'hard_cut_0f'."
-                                )
+                            errors.append(f"static_exempt_ranges[0] ({et0}..{et1}) must align strictly to terminal segment '{sr_last['seg_id']}'.")
+                        elif sr_last["source_type"] not in VALID_STATIC_CARD_SOURCE_TYPES:
+                            errors.append(f"static_exempt_ranges[0] cannot exempt non-static segment '{sr_last['seg_id']}'.")
+                        elif not _is_hard_cut_entry(sr_last):
+                            errors.append(f"Terminal static card '{sr_last['seg_id']}' must explicitly declare 'hard_cut_0f'.")
 
-    static_segs = [sr for sr in seg_records if sr.get("source_type") in VALID_STATIC_CARD_SOURCE_TYPES]
+    static_segs = [sr for sr in seg_recs if sr["source_type"] in VALID_STATIC_CARD_SOURCE_TYPES]
     if static_segs:
         if len(static_segs) > 1:
-            errors.append(
-                f"At most one standalone terminal static card segment is allowed (found {len(static_segs)}: "
-                f"{[sr['seg_id'] for sr in static_segs]})."
-            )
-        last_idx = len(seg_records) - 1
+            errors.append(f"At most one standalone terminal static card segment is allowed (found {len(static_segs)}).")
+        last_idx = len(seg_recs) - 1
         for sr in static_segs:
-            s_dur = sr["out_t1"] - sr["out_t0"]
-            if s_dur > 3.0 + 1e-6:
-                errors.append(
-                    f"Static card segment '{sr['seg_id']}' duration {s_dur:.3f}s exceeds 3.0s standalone static card limit."
-                )
+            if (sr["out_t1"] - sr["out_t0"]) > 3.0 + 1e-6:
+                errors.append(f"Static card segment '{sr['seg_id']}' exceeds 3.0s limit.")
             if sr["idx"] == 0 or sr["idx"] != last_idx:
-                errors.append(
-                    f"Static card segment '{sr['seg_id']}' must be in terminal position (idx={sr['idx']}, last={last_idx}, must be > 0)."
-                )
-            else:
-                t_in = sr["transition_in"]
-                prev_out = sr["prev_transition_out"]
-                if not (t_in == "hard_cut_0f" or (t_in is None and prev_out == "hard_cut_0f")):
-                    errors.append(
-                        f"Terminal static card segment '{sr['seg_id']}' must explicitly declare 'hard_cut_0f'."
-                    )
-            has_matching_exempt = any(
-                abs(sr["out_t0"] - et0) <= 1e-3 and abs(sr["out_t1"] - et1) <= 1e-3
-                for et0, et1 in valid_exempt_tuples
-            )
-            if not has_matching_exempt:
-                if ver_tuple >= (1, 1):
-                    errors.append(
-                        f"schema_version {schema_ver_str} requires a matching static_exempt_ranges entry for static card "
-                        f"'{sr['seg_id']}' ({sr['out_t0']}..{sr['out_t1']})."
-                    )
-                else:
-                    warnings.append(
-                        f"Static card '{sr['seg_id']}' ({sr['out_t0']}..{sr['out_t1']}) has no matching static_exempt_ranges entry."
-                    )
+                errors.append(f"Static card segment '{sr['seg_id']}' must be in terminal position.")
+            elif not _is_hard_cut_entry(sr):
+                errors.append(f"Terminal static card segment '{sr['seg_id']}' must explicitly declare 'hard_cut_0f'.")
+            if not any(abs(sr["out_t0"] - et0) <= 1e-3 and abs(sr["out_t1"] - et1) <= 1e-3 for et0, et1 in valid_ex):
+                (errors if ver_tuple >= (1, 1) else warnings).append(f"Static card '{sr['seg_id']}' ({sr['out_t0']}..{sr['out_t1']}) has no matching static_exempt_ranges entry.")
 
-    is_9x16 = width_val * 16 == height_val * 9
-    if height_val <= width_val or (audio_mode == "silent_pdp" and width_val * 4 == height_val * 3):
-        max_allowed_w = math.floor(width_val * 0.88)
-    else:
-        max_allowed_w = math.floor(width_val * 868 / 1080)
-    overlays_raw = spec.get("overlays")
+    is_9x16 = w_val * 16 == h_val * 9
+    max_allowed_w = math.floor(w_val * 0.88) if (h_val <= w_val or (audio_mode == "silent_pdp" and w_val * 4 == h_val * 3)) else math.floor(w_val * 868 / 1080)
     if "overlays" in spec:
-        if not isinstance(overlays_raw, list):
+        ov_raw = spec.get("overlays")
+        if not isinstance(ov_raw, list):
             errors.append("overlays must be a list.")
         else:
-            active_anchor_spans: list[tuple[str, str, float, float]] = []
-            for idx, ov in enumerate(overlays_raw):
+            anchor_spans: list[tuple[str, str, float, float]] = []
+            for idx, ov in enumerate(ov_raw):
                 if not isinstance(ov, dict):
-                    errors.append(f"overlays[{idx}] must be an object, got {type(ov).__name__}.")
+                    errors.append(f"overlays[{idx}] must be an object.")
                     continue
                 oid = str(ov.get("id") or f"OVERLAY_{idx + 1:02d}")
                 t0, t1 = ov.get("t0"), ov.get("t1")
-                t_valid = _is_num(t0) and _is_num(t1) and float(t0) >= 0 and float(t1) > float(t0)
-                if not t_valid:
+                t_ok = _is_num(t0) and _is_num(t1) and 0 <= float(t0) < float(t1)
+                if not t_ok:
                     errors.append(f"overlay '{oid}' must have 0 <= t0 < t1, got {t0!r}..{t1!r}.")
                 elif total_dur_s > 0 and float(t1) > total_dur_s + 1e-6:
                     errors.append(f"overlay '{oid}' t1 ({t1}) exceeds total timeline duration ({total_dur_s}s).")
-
-                enabled_raw = ov.get("enabled", True)
-                if "enabled" in ov and not isinstance(enabled_raw, bool):
-                    errors.append(f"overlay '{oid}' enabled must be a boolean, got {enabled_raw!r}.")
-                is_enabled = enabled_raw is not False
-
-                ov_style = ov.get("style")
-                if "style" in ov and ov_style is not None:
-                    if not isinstance(ov_style, str) or not ov_style.strip():
-                        errors.append(f"overlay '{oid}' style must be a non-empty string, got {ov_style!r}.")
-
-                flb_raw = ov.get("full_line_backing")
-                if "full_line_backing" in ov and flb_raw is not None and not isinstance(flb_raw, bool):
-                    errors.append(f"overlay '{oid}' full_line_backing must be a boolean, got {flb_raw!r}.")
-
-                aw_raw = ov.get("auto_wrap")
-                if "auto_wrap" in ov and aw_raw is not None and not isinstance(aw_raw, bool):
-                    errors.append(f"overlay '{oid}' auto_wrap must be a boolean, got {aw_raw!r}.")
-
-                fsize = ov.get("font_size_px")
+                for bk in ("enabled", "full_line_backing", "auto_wrap"):
+                    if bk in ov and ov[bk] is not None and not isinstance(ov[bk], bool):
+                        errors.append(f"overlay '{oid}' {bk} must be a boolean.")
+                is_en = ov.get("enabled", True) is not False
+                ov_style, flb, aw, fsize = ov.get("style"), ov.get("full_line_backing"), ov.get("auto_wrap"), ov.get("font_size_px")
+                if "style" in ov and ov_style is not None and (not isinstance(ov_style, str) or not ov_style.strip()):
+                    errors.append(f"overlay '{oid}' style must be a non-empty string.")
                 if "font_size_px" in ov and fsize is not None and (not _is_num(fsize) or float(fsize) <= 0):
-                    errors.append(f"overlay '{oid}' font_size_px ({fsize!r}) must be a positive finite number.")
+                    errors.append(f"overlay '{oid}' font_size_px must be a positive finite number.")
 
-                effective_max_w = max_allowed_w
-                smp = ov.get("safe_margin_pct")
-                if smp is not None:
-                    if not _is_num(smp) or float(smp) < 5.0 or float(smp) > 40.0:
-                        errors.append(
-                            f"overlay '{oid}' safe_margin_pct ({smp!r}) must be in [5, 40] so left+right margins leave >=20% usable width."
-                        )
+                eff_max_w = max_allowed_w
+                if (smp := ov.get("safe_margin_pct")) is not None:
+                    if not _is_num(smp) or not (5.0 <= float(smp) <= 40.0):
+                        errors.append(f"overlay '{oid}' safe_margin_pct ({smp!r}) must be in [5, 40].")
                     else:
-                        margin_usable_w = math.floor(width_val * (1.0 - 2.0 * float(smp) / 100.0))
-                        if margin_usable_w <= 0:
-                            errors.append(
-                                f"overlay '{oid}' safe_margin_pct ({smp!r}) leaves no usable horizontal width on width={width_val}."
-                            )
+                        muw = math.floor(w_val * (1.0 - 2.0 * float(smp) / 100.0))
+                        if muw <= 0:
+                            errors.append(f"overlay '{oid}' safe_margin_pct leaves no usable width.")
                         else:
-                            effective_max_w = min(max_allowed_w, margin_usable_w)
-
+                            eff_max_w = min(max_allowed_w, muw)
                 mw = ov.get("max_width_px")
-                if mw is not None:
-                    if not _is_num(mw) or float(mw) <= 0 or float(mw) > effective_max_w:
-                        errors.append(f"overlay '{oid}' max_width_px ({mw!r}) must be in (0, {effective_max_w}].")
+                if mw is not None and (not _is_num(mw) or not (0 < float(mw) <= eff_max_w)):
+                    errors.append(f"overlay '{oid}' max_width_px ({mw!r}) must be in (0, {eff_max_w}].")
 
-                if "y_px" in ov and ov.get("y_px") is not None:
-                    yp = ov.get("y_px")
-                    if not _is_num(yp) or not (0 <= float(yp) < height_val):
-                        errors.append(f"overlay '{oid}' y_px ({yp!r}) must be within [0, {height_val}).")
-                    elif is_enabled:
-                        if is_9x16:
-                            y_min_safe = math.ceil(height_val * 156 / 1920)
-                            y_max_safe = math.floor(height_val * 0.80)
-                            aspect_tag = "9:16"
-                        elif height_val > width_val:
-                            y_min_safe = math.ceil(height_val * 0.05)
-                            y_max_safe = math.floor(height_val * 0.88)
-                            aspect_tag = f"{width_val}x{height_val} portrait"
+                if (yp := ov.get("y_px")) is not None:
+                    if not _is_num(yp) or not (0 <= float(yp) < h_val):
+                        errors.append(f"overlay '{oid}' y_px ({yp!r}) must be within [0, {h_val}).")
+                    elif is_en:
+                        y_min, y_max, atag = (math.ceil(h_val * 156 / 1920), math.floor(h_val * 0.80), "9:16") if is_9x16 else (
+                            (math.ceil(h_val * 0.05), math.floor(h_val * 0.88), f"{w_val}x{h_val} portrait") if h_val > w_val else (math.ceil(h_val * 0.05), math.floor(h_val * 0.90), f"{w_val}x{h_val}")
+                        )
+                        if not (y_min <= float(yp) <= y_max):
+                            errors.append(f"overlay '{oid}' {atag} y_px ({yp!r}) violates vertical safe zone [{y_min}, {y_max}].")
                         else:
-                            y_min_safe = math.ceil(height_val * 0.05)
-                            y_max_safe = math.floor(height_val * 0.90)
-                            aspect_tag = f"{width_val}x{height_val}"
-                        if not (y_min_safe <= float(yp) <= y_max_safe):
-                            errors.append(
-                                f"overlay '{oid}' {aspect_tag} y_px ({yp!r}) violates vertical safe zone [{y_min_safe}, {y_max_safe}]."
-                            )
-                        else:
-                            est_fsize = float(fsize) if _is_num(fsize) and float(fsize) > 0 else (
-                                64.0
-                                if ov_style in ("native_outline", "bold_callout_badge", "dual_layer_cta_card")
-                                else 0.0
-                            )
-                            if est_fsize > 0:
-                                wrap_w = float(mw) if (_is_num(mw) and float(mw) > 0) else float(effective_max_w)
-                                if ov_style == "dual_layer_cta_card":
-                                    hl_lines = _estimate_wrapped_lines(str(ov.get("headline") or ""), est_fsize, wrap_w)
-                                    btn_lines = _estimate_wrapped_lines(str(ov.get("button_text") or ""), est_fsize, wrap_w)
-                                    est_lines = max(2, hl_lines + btn_lines)
-                                else:
-                                    est_lines = _estimate_wrapped_lines(str(ov.get("text") or ""), est_fsize, wrap_w)
-                                est_bottom = float(yp) + est_fsize * 1.2 * est_lines
-                                if est_bottom > y_max_safe + 1e-6:
-                                    errors.append(
-                                        f"overlay '{oid}' {aspect_tag} bottom ({est_bottom:.1f}px, ~{est_lines} lines) overflows vertical safe zone ceiling {y_max_safe}px."
-                                    )
+                            est_fs = float(fsize) if (_is_num(fsize) and float(fsize) > 0) else (64.0 if ov_style in ("native_outline", "bold_callout_badge", "dual_layer_cta_card") else 0.0)
+                            if est_fs > 0:
+                                wrap_w = float(mw) if (_is_num(mw) and float(mw) > 0) else float(eff_max_w)
+                                est_l = max(2, _estimate_wrapped_lines(str(ov.get("headline") or ""), est_fs, wrap_w) + _estimate_wrapped_lines(str(ov.get("button_text") or ""), est_fs, wrap_w)) if ov_style == "dual_layer_cta_card" else _estimate_wrapped_lines(str(ov.get("text") or ""), est_fs, wrap_w)
+                                if float(yp) + est_fs * 1.2 * est_l > y_max + 1e-6:
+                                    errors.append(f"overlay '{oid}' {atag} bottom overflows vertical safe zone ceiling {y_max}px.")
 
-                is_cta_style = ov_style == "dual_layer_cta_card"
-                if is_enabled and not is_cta_style:
+                is_cta = ov_style == "dual_layer_cta_card"
+                if is_en and not is_cta:
                     if isinstance(ov_style, str) and ov_style.strip().lower() in FORBIDDEN_NON_CTA_OVERLAY_STYLES:
-                        errors.append(
-                            f"overlay '{oid}' non-CTA subtitle forbids dark box style {ov_style!r}; use 'native_outline' or 'none'."
-                        )
-                    if flb_raw is True:
-                        errors.append(
-                            f"overlay '{oid}' non-CTA subtitle forbids full_line_backing=true; use 'native_outline' with full_line_backing=false."
-                        )
-
-                is_cta_enabled = is_cta_style and is_enabled
-                if ov_style in ("native_outline", "bold_callout_badge") or is_cta_enabled:
-                    if aw_raw is not True or not _is_num(mw) or float(mw) <= 0 or float(mw) > effective_max_w:
-                        errors.append(
-                            f"overlay '{oid}' {ov_style} must set auto_wrap=true and 0 < max_width_px <= {effective_max_w}."
-                        )
-                if is_cta_enabled:
+                        errors.append(f"overlay '{oid}' non-CTA subtitle forbids dark box style {ov_style!r}; use 'native_outline' or 'none'.")
+                    if flb is True:
+                        errors.append(f"overlay '{oid}' non-CTA subtitle forbids full_line_backing=true.")
+                if ov_style in ("native_outline", "bold_callout_badge") or (is_cta and is_en):
+                    if aw is not True or not _is_num(mw) or not (0 < float(mw) <= eff_max_w):
+                        errors.append(f"overlay '{oid}' {ov_style} must set auto_wrap=true and 0 < max_width_px <= {eff_max_w}.")
+                if is_cta and is_en:
                     scrim = ov.get("backdrop_scrim")
                     if scrim is None:
-                        if ver_tuple >= (1, 1):
-                            errors.append(f"overlay '{oid}' enabled dual_layer_cta_card requires backdrop_scrim.")
-                        else:
-                            warnings.append(f"overlay '{oid}' enabled dual_layer_cta_card omits backdrop_scrim.")
+                        (errors if ver_tuple >= (1, 1) else warnings).append(f"overlay '{oid}' enabled dual_layer_cta_card requires backdrop_scrim.")
                     elif isinstance(scrim, str):
                         if not scrim.strip():
                             errors.append(f"overlay '{oid}' backdrop_scrim string must be non-empty.")
                     elif isinstance(scrim, dict):
                         if scrim.get("enabled") is not True:
                             errors.append(f"overlay '{oid}' backdrop_scrim.enabled must be true.")
-                        if "opacity" in scrim and scrim.get("opacity") is not None:
-                            op = scrim.get("opacity")
-                            if not _is_num(op) or not (0.60 <= float(op) <= 1.0):
-                                errors.append(f"overlay '{oid}' backdrop_scrim.opacity ({op!r}) must be in [0.60, 1.0].")
+                        if (op := scrim.get("opacity")) is not None and (not _is_num(op) or not (0.60 <= float(op) <= 1.0)):
+                            errors.append(f"overlay '{oid}' backdrop_scrim.opacity ({op!r}) must be in [0.60, 1.0].")
                     else:
                         errors.append(f"overlay '{oid}' backdrop_scrim must be an object or non-empty string.")
-
-                if caption_renderer == "pillow_rgba" and ov.get("enabled", True) is not False:
-                    text_blob = " ".join(str(ov.get(k, "") or "") for k in ("text", "headline", "button_text"))
-                    if COMPLEX_SCRIPT_RE.search(text_blob):
-                        errors.append(
-                            f"overlay '{oid}' contains Arabic/Thai complex script incompatible with explicit caption_renderer='pillow_rgba'."
-                        )
-
-                if ov.get("enabled", True) is not False and t_valid:
-                    anchor = ov.get("safe_zone_anchor")
-                    if isinstance(anchor, str) and anchor.strip():
-                        for prev_id, prev_anc, pt0, pt1 in active_anchor_spans:
-                            if prev_anc == anchor and max(float(t0), pt0) < min(float(t1), pt1) - 1e-6:
-                                warnings.append(
-                                    f"Enabled overlays '{prev_id}' and '{oid}' share safe_zone_anchor='{anchor}' with overlapping times."
-                                )
-                        active_anchor_spans.append((oid, anchor, float(t0), float(t1)))
+                if caption_renderer == "pillow_rgba" and is_en and COMPLEX_SCRIPT_RE.search(" ".join(str(ov.get(k, "") or "") for k in ("text", "headline", "button_text"))):
+                    errors.append(f"overlay '{oid}' contains Arabic/Thai complex script incompatible with caption_renderer='pillow_rgba'.")
+                if is_en and t_ok and isinstance(ov.get("safe_zone_anchor"), str) and ov["safe_zone_anchor"].strip():
+                    anc = ov["safe_zone_anchor"]
+                    for pid, panc, pt0, pt1 in anchor_spans:
+                        if panc == anc and max(float(t0), pt0) < min(float(t1), pt1) - 1e-6:
+                            warnings.append(f"Enabled overlays '{pid}' and '{oid}' share safe_zone_anchor='{anc}' with overlapping times.")
+                    anchor_spans.append((oid, anc, float(t0), float(t1)))
 
     am = spec.get("audio_mix")
     if not isinstance(am, dict):
         errors.append("audio_mix must be an object.")
     else:
-        wchk = am.get("whisper_phantom_speech_checked")
-        if wchk is not None and not isinstance(wchk, bool):
-            errors.append("audio_mix.whisper_phantom_speech_checked must be a boolean when provided.")
-
-        lm = am.get("loudness_mode")
-        if lm is not None and (not isinstance(lm, str) or lm not in VALID_LOUDNESS_MODES):
-            errors.append(f"audio_mix.loudness_mode must be in {sorted(VALID_LOUDNESS_MODES)}, got {lm!r}.")
-
-        if audio_mode != "silent_pdp":
-            sr = am.get("sample_rate")
-            if sr is not None and (not _is_int(sr) or sr != 48000):
-                errors.append(f"audio_mix.sample_rate must be 48000 Hz, got {sr!r}.")
-            ch = am.get("channels")
-            if ch is not None and (not _is_int(ch) or ch not in (1, 2)):
-                errors.append(f"audio_mix.channels must be 1 or 2, got {ch!r}.")
-
-        has_lufs = "target_lufs_i" in am and am.get("target_lufs_i") is not None
-        has_rms = "target_rms_dbfs" in am and am.get("target_rms_dbfs") is not None
+        if am.get("whisper_phantom_speech_checked") is not None and not isinstance(am["whisper_phantom_speech_checked"], bool):
+            errors.append("audio_mix.whisper_phantom_speech_checked must be a boolean.")
+        if am.get("loudness_mode") is not None and (not isinstance(am["loudness_mode"], str) or am["loudness_mode"] not in VALID_LOUDNESS_MODES):
+            errors.append(f"audio_mix.loudness_mode must be in {sorted(VALID_LOUDNESS_MODES)}.")
+        has_lufs, has_rms = am.get("target_lufs_i") is not None, am.get("target_rms_dbfs") is not None
         if has_lufs and has_rms:
-            errors.append("audio_mix cannot set both target_lufs_i and target_rms_dbfs (choose one loudness target).")
-        if has_lufs:
-            lufs = am.get("target_lufs_i")
-            if not _is_num(lufs) or not (-18.0 <= float(lufs) <= -13.0):
-                errors.append(f"audio_mix.target_lufs_i must be within [-18.0, -13.0], got {lufs!r}.")
+            errors.append("audio_mix cannot set both target_lufs_i and target_rms_dbfs.")
+        if has_lufs and (not _is_num(am["target_lufs_i"]) or not (-18.0 <= float(am["target_lufs_i"]) <= -13.0)):
+            errors.append(f"audio_mix.target_lufs_i must be within [-18.0, -13.0], got {am['target_lufs_i']!r}.")
         if ver_tuple >= (1, 1) and audio_mode != "silent_pdp" and not has_lufs:
             errors.append("schema 1.1 requires audio_mix.target_lufs_i unless audio_mode='silent_pdp'.")
         if audio_mode != "silent_pdp":
-            tp = am.get("true_peak_ceiling_dbtp")
-            if not _is_num(tp) or float(tp) > -2.0:
-                errors.append(f"audio_mix.true_peak_ceiling_dbtp must be <= -2.0, got {tp!r}.")
-            if "pre_encode_true_peak_ceiling_dbtp" in am and am.get("pre_encode_true_peak_ceiling_dbtp") is not None:
-                pre_tp = am.get("pre_encode_true_peak_ceiling_dbtp")
-                if not _is_num(pre_tp) or float(pre_tp) > -3.5:
-                    errors.append(
-                        f"audio_mix.pre_encode_true_peak_ceiling_dbtp must be finite and <= -3.5, got {pre_tp!r}."
-                    )
-            if "room_tone_dbfs" in am and am.get("room_tone_dbfs") is not None:
-                rt = am.get("room_tone_dbfs")
+            if am.get("sample_rate") is not None and (not _is_int(am["sample_rate"]) or am["sample_rate"] != 48000):
+                errors.append(f"audio_mix.sample_rate must be 48000 Hz, got {am['sample_rate']!r}.")
+            if am.get("channels") is not None and (not _is_int(am["channels"]) or am["channels"] not in (1, 2)):
+                errors.append(f"audio_mix.channels must be 1 or 2, got {am['channels']!r}.")
+            if not _is_num(am.get("true_peak_ceiling_dbtp")) or float(am["true_peak_ceiling_dbtp"]) > -2.0:
+                errors.append(f"audio_mix.true_peak_ceiling_dbtp must be <= -2.0, got {am.get('true_peak_ceiling_dbtp')!r}.")
+            if (pre_tp := am.get("pre_encode_true_peak_ceiling_dbtp")) is not None and (not _is_num(pre_tp) or float(pre_tp) > -3.5):
+                errors.append(f"audio_mix.pre_encode_true_peak_ceiling_dbtp must be finite and <= -3.5, got {pre_tp!r}.")
+            if (rt := am.get("room_tone_dbfs")) is not None:
                 if not _is_num(rt) or not (-62.0 <= float(rt) <= -40.0):
-                    errors.append(f"audio_mix.room_tone_dbfs must be within [-62.0, -40.0] dBFS, got {rt!r}.")
+                    errors.append(f"audio_mix.room_tone_dbfs must be within [-62.0, -40.0] dBFS.")
                 elif not (-56.0 <= float(rt) <= -48.0):
                     warnings.append(f"audio_mix.room_tone_dbfs ({rt} dBFS) is outside recommended [-56.0, -48.0] dBFS window.")
+        for list_k, is_dict_item in (("foley_inserts", True), ("soft_tap_times_s", False)):
+            if (vals := am.get(list_k)) is not None:
+                if not isinstance(vals, list):
+                    errors.append(f"audio_mix.{list_k} must be a list.")
+                else:
+                    for idx, it in enumerate(vals):
+                        tv = it.get("at_s") if (is_dict_item and isinstance(it, dict)) else (None if is_dict_item else it)
+                        if not _is_num(tv) or float(tv) < 0 or (total_dur_s > 0 and float(tv) > total_dur_s + 1e-6):
+                            errors.append(f"audio_mix.{list_k}[{idx}] ({tv!r}) out of timeline bounds [0, {total_dur_s}].")
 
-        fi_list = am.get("foley_inserts")
-        if fi_list is not None:
-            if not isinstance(fi_list, list):
-                errors.append("audio_mix.foley_inserts must be a list.")
-            else:
-                for idx, item in enumerate(fi_list):
-                    if not isinstance(item, dict) or not _is_num(item.get("at_s")):
-                        errors.append(f"audio_mix.foley_inserts[{idx}] must be an object with numeric at_s.")
-                    elif float(item["at_s"]) < 0 or (total_dur_s > 0 and float(item["at_s"]) > total_dur_s + 1e-6):
-                        errors.append(
-                            f"audio_mix.foley_inserts[{idx}].at_s ({item['at_s']}) out of timeline bounds [0, {total_dur_s}]."
-                        )
-
-        tap_times = am.get("soft_tap_times_s")
-        if tap_times is not None:
-            if not isinstance(tap_times, list):
-                errors.append("audio_mix.soft_tap_times_s must be a list.")
-            else:
-                for idx, t in enumerate(tap_times):
-                    if not _is_num(t) or float(t) < 0 or (total_dur_s > 0 and float(t) > total_dur_s + 1e-6):
-                        errors.append(
-                            f"audio_mix.soft_tap_times_s[{idx}] ({t!r}) out of timeline bounds [0, {total_dur_s}]."
-                        )
-
-    if "qa_contact_sheet" in spec and spec.get("qa_contact_sheet") is not None:
-        qcs = spec.get("qa_contact_sheet")
+    if (qcs := spec.get("qa_contact_sheet")) is not None:
         if not isinstance(qcs, dict):
             errors.append("qa_contact_sheet must be an object.")
         else:
             if "tile_gap_px" in qcs:
-                gap = qcs["tile_gap_px"]
-                if not _is_int(gap) or gap < 0:
+                if not _is_int(qcs["tile_gap_px"]) or qcs["tile_gap_px"] < 0:
                     errors.append("qa_contact_sheet.tile_gap_px must be a non-negative integer.")
-                elif gap == 0:
-                    warnings.append("qa_contact_sheet.tile_gap_px is 0 (recommended default: 6 to avoid cross-tile bleed).")
-            if "sample_action_timestamps_s" in qcs and qcs.get("sample_action_timestamps_s") is not None:
-                stamps = qcs.get("sample_action_timestamps_s")
+                elif qcs["tile_gap_px"] == 0:
+                    warnings.append("qa_contact_sheet.tile_gap_px is 0 (recommended default: 6).")
+            if (stamps := qcs.get("sample_action_timestamps_s")) is not None:
                 if not isinstance(stamps, list):
                     errors.append("qa_contact_sheet.sample_action_timestamps_s must be a list.")
                 else:
                     for idx, ts in enumerate(stamps):
                         if not _is_num(ts) or float(ts) < 0 or (total_dur_s > 0 and float(ts) > total_dur_s + 1e-6):
-                            errors.append(
-                                f"qa_contact_sheet.sample_action_timestamps_s[{idx}] ({ts!r}) out of timeline bounds [0, {total_dur_s}]."
-                            )
+                            errors.append(f"qa_contact_sheet.sample_action_timestamps_s[{idx}] ({ts!r}) out of timeline bounds.")
 
     spec_model = str(spec.get("primary_video_model") or spec.get("model") or "").strip()
-    spec_flags = spec.get("complexity_flags")
-    spec_tier = spec.get("task_tier") or spec.get("complexity_tier")
-    spec_model_tier = spec.get("model_tier")
-    spec_free = bool(spec.get("free_pool") is True)
-    spec_allow_c = bool(spec.get("allow_tier_c_ai_video") is True)
-    spec_real_human = bool(spec.get("has_real_human_footage") is True)
-    used_ai_models: set[str] = set()
-    if spec_model and classify_video_model_tier(spec_model) != "NON_AI":
-        used_ai_models.add(spec_model.lower())
+    spec_flags, spec_tier, spec_mtier = spec.get("complexity_flags"), spec.get("task_tier") or spec.get("complexity_tier"), spec.get("model_tier")
+    spec_free, spec_allow_c, spec_human = spec.get("free_pool") is True, spec.get("allow_tier_c_ai_video") is True, spec.get("has_real_human_footage") is True
+    used_ai: set[str] = {spec_model.lower()} if (spec_model and classify_video_model_tier(spec_model) != "NON_AI") else set()
     if (spec_flags is not None or spec_tier is not None) and spec_model:
-        cap_ok, cap_errs, cap_warns = check_model_capability_match(
-            spec_model,
-            complexity_flags=spec_flags,
-            task_tier=spec_tier,
-            model_tier=spec_model_tier,
-            free_pool=spec_free,
-            allow_tier_c_ai_video=spec_allow_c,
-            has_real_human_footage=spec_real_human,
-        )
-        errors.extend(cap_errs)
-        warnings.extend(cap_warns)
+        _, ce, cw = check_model_capability_match(spec_model, complexity_flags=spec_flags, task_tier=spec_tier, model_tier=spec_mtier, free_pool=spec_free, allow_tier_c_ai_video=spec_allow_c, has_real_human_footage=spec_human)
+        errors.extend(ce)
+        warnings.extend(cw)
+    for s_idx, seg in enumerate(segs if isinstance(segs, list) else []):
+        if not isinstance(seg, dict):
+            continue
+        st_s = str(seg.get("source_type") or "").strip().lower()
+        sm = str(seg.get("model") or (spec_model if st_s == "ai_clip" else "")).strip()
+        if st_s in NON_AI_VIDEO_SOURCES and not seg.get("model"):
+            continue
+        if sm and classify_video_model_tier(sm) != "NON_AI":
+            used_ai.add(sm.lower())
+        sf = seg.get("complexity_flags") if seg.get("complexity_flags") is not None else spec_flags
+        st = seg.get("task_tier") or seg.get("complexity_tier") or spec_tier
+        if sm and (sf is not None or st is not None):
+            _, ce, cw = check_model_capability_match(sm, complexity_flags=sf, task_tier=st, model_tier=seg.get("model_tier") or spec_mtier, free_pool=bool(seg.get("free_pool") is True or spec_free), allow_tier_c_ai_video=bool(seg.get("allow_tier_c_ai_video") is True or spec_allow_c), has_real_human_footage=bool(seg.get("has_real_human_footage") is True or spec_human))
+            errors.extend(f"segments[{s_idx}]: {e}" for e in ce if e not in errors)
+            warnings.extend(f"segments[{s_idx}]: {w}" for w in cw if w not in warnings)
 
-    segs_for_cap = spec.get("segments")
-    if isinstance(segs_for_cap, list):
-        for s_idx, seg in enumerate(segs_for_cap):
-            if not isinstance(seg, dict):
-                continue
-            st_seg = str(seg.get("source_type") or "").strip().lower()
-            seg_model = str(seg.get("model") or (spec_model if st_seg == "ai_clip" else "")).strip()
-            if st_seg in NON_AI_VIDEO_SOURCES and not seg.get("model"):
-                continue
-            if seg_model and classify_video_model_tier(seg_model) != "NON_AI":
-                used_ai_models.add(seg_model.lower())
-            seg_flags = seg.get("complexity_flags") if seg.get("complexity_flags") is not None else spec_flags
-            seg_tier = seg.get("task_tier") or seg.get("complexity_tier") or spec_tier
-            if seg_model and (seg_flags is not None or seg_tier is not None):
-                c_ok, c_errs, c_warns = check_model_capability_match(
-                    seg_model,
-                    complexity_flags=seg_flags,
-                    task_tier=seg_tier,
-                    model_tier=seg.get("model_tier") or spec_model_tier,
-                    free_pool=bool(seg.get("free_pool") is True or spec_free),
-                    allow_tier_c_ai_video=bool(seg.get("allow_tier_c_ai_video") is True or spec_allow_c),
-                    has_real_human_footage=bool(seg.get("has_real_human_footage") is True or spec_real_human),
-                )
-                for ce in c_errs:
-                    if ce not in errors:
-                        errors.append(f"segments[{s_idx}]: {ce}")
-                for cw in c_warns:
-                    if cw not in warnings:
-                        warnings.append(f"segments[{s_idx}]: {cw}")
-
-    probe_src_spec = spec.get("live_model_probe")
-    if probe_src_spec is None and spec.get("live_model_probe_path"):
-        probe_src_spec = spec.get("live_model_probe_path")
-    req_probe_spec = bool(spec.get("require_live_model_probe") is True or probe_src_spec is not None)
-    if req_probe_spec:
-        lp_ok, lp_errs = validate_live_model_probe(
-            probe_src_spec,
-            required_models=sorted(used_ai_models),
-            require_present=True,
-        )
+    probe_src = spec.get("live_model_probe") if spec.get("live_model_probe") is not None else spec.get("live_model_probe_path")
+    if spec.get("require_live_model_probe") is True or probe_src is not None:
+        _, lp_errs = validate_live_model_probe(probe_src, required_models=sorted(used_ai), require_present=True)
         errors.extend(lp_errs)
 
-    return {
-        "valid": len(errors) == 0,
-        "schema_version": schema_ver_str,
-        "audio_mode": audio_mode,
-        "errors": errors,
-        "warnings": warnings,
-        "total_dur_s": total_dur_s,
-        "total_frames": total_frames,
-        "fps": fps if fps_valid else None,
-        "timeline": timeline,
-    }
+    return {"valid": not errors, "schema_version": sv_str, "audio_mode": audio_mode, "errors": errors, "warnings": warnings, "total_dur_s": total_dur_s, "total_frames": total_frames, "fps": fps if fps_valid else None, "timeline": timeline}
 
 
 def _parse_exempt_arg(val: str) -> tuple[float, float]:
     if ":" not in val:
         raise ValueError(f"Expected t0:t1 for --exempt, got {val!r}")
-    a, b = val.split(":", 1)
-    t0, t1 = float(a), float(b)
+    t0, t1 = (float(x) for x in val.split(":", 1))
     if not (math.isfinite(t0) and math.isfinite(t1)) or t0 < 0 or t1 <= t0:
         raise ValueError(f"Exempt range must satisfy 0 <= t0 < t1, got {val!r}")
     return (t0, t1)
 
 
 def _is_exempt_time(t_mid: float, exempt_ranges: list[tuple[float, float]]) -> bool:
-    for t0, t1 in exempt_ranges:
-        if t0 - 1e-6 <= t_mid <= t1 + 1e-6:
-            return True
-    return False
+    return any(t0 - 1e-6 <= t_mid <= t1 + 1e-6 for t0, t1 in exempt_ranges)
 
 
 def _in_strict_ranges(t_mid: float, ranges: list[tuple[float, float]]) -> bool:
-    for r0, r1 in ranges:
-        if (r0 + 1e-6) <= t_mid <= (r1 - 1e-6):
-            return True
-    return False
+    return any((r0 + 1e-6) <= t_mid <= (r1 - 1e-6) for r0, r1 in ranges)
 
 
 def _mean_gray_py(buf: bytes) -> float:
@@ -1458,71 +873,47 @@ def _mean_gray_py(buf: bytes) -> float:
 
 
 def _mad_gray_py(buf_a: bytes, buf_b: bytes) -> float:
-    n = len(buf_a)
-    if n == 0 or n != len(buf_b):
-        return 0.0
-    total = 0
-    for a, b in zip(buf_a, buf_b):
-        total += abs(a - b)
-    return total / n
+    return (sum(abs(a - b) for a, b in zip(buf_a, buf_b)) / len(buf_a)) if (buf_a and len(buf_a) == len(buf_b)) else 0.0
 
 
 def _struct_mad_gray_py(buf_a: bytes, buf_b: bytes) -> float:
     n = min(len(buf_a), len(buf_b))
     if n == 0:
         return 0.0
-    ma = sum(buf_a[:n]) / n
-    mb = sum(buf_b[:n]) / n
+    ma, mb = sum(buf_a[:n]) / n, sum(buf_b[:n]) / n
     raw_zm = sum(abs((a - ma) - (b - mb)) for a, b in zip(buf_a[:n], buf_b[:n])) / n
-    sa = math.sqrt(sum((a - ma) ** 2 for a in buf_a[:n]) / n)
-    sb = math.sqrt(sum((b - mb) ** 2 for b in buf_b[:n]) / n)
+    sa, sb = math.sqrt(sum((a - ma) ** 2 for a in buf_a[:n]) / n), math.sqrt(sum((b - mb) ** 2 for b in buf_b[:n]) / n)
     if sa >= 4.0 and sb >= 4.0:
-        z_mad = sum(abs(((a - ma) / sa) - ((b - mb) / sb)) for a, b in zip(buf_a[:n], buf_b[:n])) / n
-        return min(raw_zm, z_mad * 0.5 * (sa + sb))
+        return min(raw_zm, (sum(abs(((a - ma) / sa) - ((b - mb) / sb)) for a, b in zip(buf_a[:n], buf_b[:n])) / n) * 0.5 * (sa + sb))
     return raw_zm
 
 
 def _zscore_grid_8x8_py(buf: bytes, w: int, h: int) -> tuple[int, ...]:
     if not buf or w <= 0 or h <= 0:
         return (0,) * 64
-    cells: list[float] = []
+    cells = []
     for gy in range(8):
-        y0 = (gy * h) // 8
-        y1 = max(y0 + 1, ((gy + 1) * h) // 8)
+        y0, y1 = (gy * h) // 8, max((gy * h) // 8 + 1, ((gy + 1) * h) // 8)
         for gx in range(8):
-            x0 = (gx * w) // 8
-            x1 = max(x0 + 1, ((gx + 1) * w) // 8)
-            total = 0
-            cnt = 0
+            x0, x1 = (gx * w) // 8, max((gx * w) // 8 + 1, ((gx + 1) * w) // 8)
+            tot, cnt = 0, 0
             for y in range(y0, min(y1, h)):
-                row_off = y * w
-                for x in range(x0, min(x1, w)):
-                    total += buf[row_off + x]
-                    cnt += 1
-            cells.append(total / cnt if cnt else 0.0)
-    mean_v = sum(cells) / 64.0
-    std_v = max(math.sqrt(sum((c - mean_v) ** 2 for c in cells) / 64.0), 4.0)
-    return tuple(max(-40, min(40, int(round(((c - mean_v) / std_v) * 10.0)))) for c in cells)
+                row = buf[y * w + x0 : y * w + min(x1, w)]
+                tot += sum(row)
+                cnt += len(row)
+            cells.append(tot / cnt if cnt else 0.0)
+    m = sum(cells) / 64.0
+    sd = max(math.sqrt(sum((c - m) ** 2 for c in cells) / 64.0), 4.0)
+    return tuple(max(-40, min(40, int(round(((c - m) / sd) * 10.0)))) for c in cells)
 
 
 def _zscore_grid_8x8_np(arr: Any, np_mod: Any) -> tuple[int, ...]:
     h, w = int(arr.shape[0]), int(arr.shape[1])
     if h <= 0 or w <= 0:
         return (0,) * 64
-    cells = np_mod.empty(64, dtype=np_mod.float32)
-    idx = 0
-    for gy in range(8):
-        y0 = (gy * h) // 8
-        y1 = max(y0 + 1, ((gy + 1) * h) // 8)
-        for gx in range(8):
-            x0 = (gx * w) // 8
-            x1 = max(x0 + 1, ((gx + 1) * w) // 8)
-            cells[idx] = float(arr[y0:y1, x0:x1].mean())
-            idx += 1
-    mean_v = float(cells.mean())
-    std_v = max(float(cells.std()), 4.0)
-    scaled = np_mod.clip(np_mod.rint(((cells - mean_v) / std_v) * 10.0), -40, 40).astype(np_mod.int32)
-    return tuple(int(v) for v in scaled.tolist())
+    cells = np_mod.array([float(arr[(gy * h) // 8 : max((gy * h) // 8 + 1, ((gy + 1) * h) // 8), (gx * w) // 8 : max((gx * w) // 8 + 1, ((gx + 1) * w) // 8)].mean()) for gy in range(8) for gx in range(8)], dtype=np_mod.float32)
+    sd = max(float(cells.std()), 4.0)
+    return tuple(int(v) for v in np_mod.clip(np_mod.rint(((cells - float(cells.mean())) / sd) * 10.0), -40, 40).astype(np_mod.int32).tolist())
 
 
 def _sig_distance(sig_a: tuple[int, ...], sig_b: tuple[int, ...]) -> float:
@@ -1530,82 +921,40 @@ def _sig_distance(sig_a: tuple[int, ...], sig_b: tuple[int, ...]) -> float:
 
 
 def _sample_peak_from_pyav_frame(aframe: Any) -> float:
-    """Compute exact sample peak on raw/native channel layout without NumPy."""
-    fmt = aframe.format.name
-    peak = 0.0
+    fmt, peak = aframe.format.name, 0.0
+    fmt_map = {"flt": ("f", 1.0, True), "fltp": ("f", 1.0, True), "dbl": ("d", 1.0, True), "dblp": ("d", 1.0, True), "s16": ("h", 32768.0, False), "s16p": ("h", 32768.0, False), "s32": ("i", 2147483648.0, False), "s32p": ("i", 2147483648.0, False)}
+    if fmt not in fmt_map:
+        return 0.0
+    code, scale, chk_fin = fmt_map[fmt]
     for plane in aframe.planes:
-        mv = memoryview(plane)
-        if fmt in ("flt", "fltp"):
-            vals = mv.cast("f")
-            for v in vals:
-                if not math.isfinite(v):
-                    return math.nan
-                av_v = abs(v)
-                if av_v > peak:
-                    peak = av_v
-        elif fmt in ("dbl", "dblp"):
-            vals = mv.cast("d")
-            for v in vals:
-                if not math.isfinite(v):
-                    return math.nan
-                av_v = abs(v)
-                if av_v > peak:
-                    peak = av_v
-        elif fmt in ("s16", "s16p"):
-            vals = mv.cast("h")
-            for v in vals:
-                av_v = abs(v) / 32768.0
-                if av_v > peak:
-                    peak = av_v
-        elif fmt in ("s32", "s32p"):
-            vals = mv.cast("i")
-            for v in vals:
-                av_v = abs(v) / 2147483648.0
-                if av_v > peak:
-                    peak = av_v
+        for v in memoryview(plane).cast(code):
+            if chk_fin and not math.isfinite(v):
+                return math.nan
+            av_v = abs(v) / scale
+            if av_v > peak:
+                peak = av_v
     return peak
 
 
 class _FrameDiffAccumulator:
     """Shared frame-by-frame luminance, freeze-streak, and duplicate stats engine."""
 
-    def __init__(
-        self,
-        *,
-        fps: float,
-        exempt_ranges: list[tuple[float, float]],
-        black_profile: str,
-        web_recording_ranges: list[tuple[float, float]] | None = None,
-    ) -> None:
+    def __init__(self, *, fps: float, exempt_ranges: list[tuple[float, float]], black_profile: str, web_recording_ranges: list[tuple[float, float]] | None = None) -> None:
         self.fps = fps if fps > 0 else 24.0
         self.nominal_dt = 1.0 / self.fps
         self.exempt_ranges = exempt_ranges
         self.web_recording_ranges = list(web_recording_ranges or [])
-        if black_profile == "strict":
-            self.black_hard_thresh = 8.0
-            self.black_warn_thresh = 12.0
-        else:
-            self.black_hard_thresh = 5.0
-            self.black_warn_thresh = 8.0
-
+        self.black_hard_thresh, self.black_warn_thresh = (8.0, 12.0) if black_profile == "strict" else (5.0, 8.0)
         self.base_t: float | None = None
         self.prev_t: float | None = None
-        self.prev_dt: float = self.nominal_dt
-        self.non_monotonic_pts: bool = False
+        self.prev_dt = self.nominal_dt
+        self.non_monotonic_pts = False
         self.frame_times: list[float] = []
         self.black_hard: list[float] = []
         self.black_warn: list[float] = []
-
-        self.raw_dup_count = 0
-        self.active_dup_count = 0
-        self.total_pairs = 0
-        self.active_pairs = 0
-        self.active_jump_count = 0
-        self.web_rec_pairs = 0
-        self.web_rec_dup_count = 0
+        self.raw_dup_count = self.active_dup_count = self.total_pairs = self.active_pairs = self.active_jump_count = 0
+        self.web_rec_pairs = self.web_rec_dup_count = self.structural_evidence_frames = self.luminance_flicker_events = 0
         self.prev_luma: float | None = None
-        self.structural_evidence_frames = 0
-        self.luminance_flicker_events = 0
         self._in_transition = False
         self._settle_streak = 0
         self._last_transition_t: float | None = None
@@ -1613,11 +962,7 @@ class _FrameDiffAccumulator:
         self._state_sequence: list[int] = []
         self._pending_sig: tuple[int, ...] | None = None
         self._scalar_settled_lumas: list[float] = []
-
-        self.raw_freeze_cur = 0.0
-        self.raw_freeze_max = 0.0
-        self.active_freeze_cur = 0.0
-        self.active_freeze_max = 0.0
+        self.raw_freeze_cur = self.raw_freeze_max = self.active_freeze_cur = self.active_freeze_max = 0.0
         self.vfr_tol = max(0.004, 0.15 * self.nominal_dt)
         self.vfr_irregular_pairs = 0
         self.max_dt_dev_s = 0.0
@@ -1626,89 +971,54 @@ class _FrameDiffAccumulator:
         self._scalar_settled_lumas.append(round(luma_mean, 1))
         if sig is None:
             return
-        matched_idx: int | None = None
-        for idx, existing in enumerate(self._settled_sigs):
-            if _sig_distance(sig, existing) < 3.0:
-                matched_idx = idx
-                break
-        if matched_idx is None:
-            matched_idx = len(self._settled_sigs)
+        midx = next((i for i, ex in enumerate(self._settled_sigs) if _sig_distance(sig, ex) < 3.0), None)
+        if midx is None:
+            midx = len(self._settled_sigs)
             self._settled_sigs.append(sig)
-        if not self._state_sequence or self._state_sequence[-1] != matched_idx:
-            self._state_sequence.append(matched_idx)
+        if not self._state_sequence or self._state_sequence[-1] != midx:
+            self._state_sequence.append(midx)
 
-    def push_frame(
-        self,
-        raw_t: float,
-        luma_mean: float,
-        mad4: float | None,
-        mad8: float | None,
-        *,
-        frame_sig: tuple[int, ...] | None = None,
-        struct_mad8: float | None = None,
-    ) -> None:
+    def push_frame(self, raw_t: float, luma_mean: float, mad4: float | None, mad8: float | None, *, frame_sig: tuple[int, ...] | None = None, struct_mad8: float | None = None) -> None:
         if self.base_t is None:
             self.base_t = raw_t
         t_s = raw_t - self.base_t
         self.frame_times.append(t_s)
-
         if frame_sig is not None or struct_mad8 is not None:
             self.structural_evidence_frames += 1
-
         if luma_mean < self.black_hard_thresh:
             self.black_hard.append(round(t_s, 3))
         elif luma_mean < self.black_warn_thresh:
             self.black_warn.append(round(t_s, 3))
-
         if self.prev_t is None:
             self._record_settled_state(frame_sig, luma_mean)
-            self.prev_luma = luma_mean
-            self.prev_t = t_s
+            self.prev_luma, self.prev_t = luma_mean, t_s
             return
-
         if mad4 is not None and mad8 is not None:
             raw_dt = t_s - self.prev_t
             if raw_dt <= 0:
                 self.non_monotonic_pts = True
-            dt = max(1e-4, raw_dt) if raw_dt > 0 else self.nominal_dt
+            dt_v = max(1e-4, raw_dt) if raw_dt > 0 else self.nominal_dt
             if raw_dt > 0:
-                dt_dev = abs(raw_dt - self.nominal_dt)
-                if dt_dev > self.max_dt_dev_s:
-                    self.max_dt_dev_s = dt_dev
-                if dt_dev > self.vfr_tol:
+                dev = abs(raw_dt - self.nominal_dt)
+                self.max_dt_dev_s = max(self.max_dt_dev_s, dev)
+                if dev > self.vfr_tol:
                     self.vfr_irregular_pairs += 1
             t_mid = 0.5 * (t_s + self.prev_t)
             exempt = _is_exempt_time(t_mid, self.exempt_ranges)
-
             self.total_pairs += 1
-            is_dup = mad8 < 0.25
-            is_freeze = mad4 < 0.35
-
-            if is_dup:
-                self.raw_dup_count += 1
-            if is_freeze:
-                self.raw_freeze_cur = (self.prev_dt + dt) if self.raw_freeze_cur == 0.0 else (self.raw_freeze_cur + dt)
-                self.raw_freeze_max = max(self.raw_freeze_max, self.raw_freeze_cur)
-            else:
-                self.raw_freeze_cur = 0.0
-
+            is_dup, is_frz = mad8 < 0.25, mad4 < 0.35
+            self.raw_dup_count += int(is_dup)
+            self.raw_freeze_cur = ((self.prev_dt + dt_v) if self.raw_freeze_cur == 0.0 else (self.raw_freeze_cur + dt_v)) if is_frz else 0.0
+            self.raw_freeze_max = max(self.raw_freeze_max, self.raw_freeze_cur)
             if not exempt:
                 self.active_pairs += 1
-                if is_dup:
-                    self.active_dup_count += 1
-                if struct_mad8 is not None:
-                    eff_struct = float(struct_mad8)
-                else:
-                    delta_luma = abs(luma_mean - self.prev_luma) if self.prev_luma is not None else 0.0
-                    eff_struct = max(0.0, float(mad8) - delta_luma)
-
-                if mad8 >= 2.0 and eff_struct < 2.0:
+                self.active_dup_count += int(is_dup)
+                eff_st = float(struct_mad8) if struct_mad8 is not None else max(0.0, float(mad8) - (abs(luma_mean - self.prev_luma) if self.prev_luma is not None else 0.0))
+                if mad8 >= 2.0 and eff_st < 2.0:
                     self.luminance_flicker_events += 1
-                if eff_struct >= 2.0:
+                if eff_st >= 2.0:
                     self._settle_streak = 0
-                    if not self._in_transition and (
-                        self._last_transition_t is None or (t_s - self._last_transition_t) >= 0.20 - 1e-6
-                    ):
+                    if not self._in_transition and (self._last_transition_t is None or (t_s - self._last_transition_t) >= 0.20 - 1e-6):
                         self.active_jump_count += 1
                         self._in_transition = True
                         self._last_transition_t = t_s
@@ -1718,115 +1028,61 @@ class _FrameDiffAccumulator:
                     self._settle_streak += 1
                     if self._in_transition and self._settle_streak >= 1:
                         self._in_transition = False
-                        self._record_settled_state(
-                            frame_sig if frame_sig is not None else self._pending_sig,
-                            luma_mean,
-                        )
+                        self._record_settled_state(frame_sig if frame_sig is not None else self._pending_sig, luma_mean)
                         self._pending_sig = None
                 else:
                     self._settle_streak = 0
                     if frame_sig is not None and self._in_transition:
                         self._pending_sig = frame_sig
-
                 if self.web_recording_ranges and _in_strict_ranges(t_mid, self.web_recording_ranges):
                     self.web_rec_pairs += 1
-                    if is_dup:
-                        self.web_rec_dup_count += 1
-                if is_freeze:
-                    self.active_freeze_cur = (
-                        (self.prev_dt + dt) if self.active_freeze_cur == 0.0 else (self.active_freeze_cur + dt)
-                    )
-                    self.active_freeze_max = max(self.active_freeze_max, self.active_freeze_cur)
-                else:
-                    self.active_freeze_cur = 0.0
+                    self.web_rec_dup_count += int(is_dup)
+                self.active_freeze_cur = ((self.prev_dt + dt_v) if self.active_freeze_cur == 0.0 else (self.active_freeze_cur + dt_v)) if is_frz else 0.0
+                self.active_freeze_max = max(self.active_freeze_max, self.active_freeze_cur)
             else:
                 self.active_freeze_cur = 0.0
-
-            self.prev_dt = dt
-        self.prev_luma = luma_mean
-        self.prev_t = t_s
+            self.prev_dt = dt_v
+        self.prev_luma, self.prev_t = luma_mean, t_s
 
     def summary(self) -> dict[str, Any]:
         if self._in_transition and self._pending_sig is not None:
             self._record_settled_state(self._pending_sig, self.prev_luma or 0.0)
-            self._pending_sig = None
-            self._in_transition = False
-        frame_count = len(self.frame_times)
-        duration_s = round((self.frame_times[-1] + self.prev_dt) if self.frame_times else 0.0, 4)
-        vfr_ratio = (self.vfr_irregular_pairs / self.total_pairs) if self.total_pairs else 0.0
-        vfr_detected = bool(
-            self.total_pairs >= 4
-            and (vfr_ratio > 0.10 or self.max_dt_dev_s > max(0.015, 0.35 * self.nominal_dt))
-        )
-        has_structural = self.structural_evidence_frames > 0
-        if has_structural:
-            unique_visual_states = len(self._settled_sigs)
-            state_transitions = max(0, len(self._state_sequence) - 1)
-        else:
-            unique_visual_states = len({round(v, 0) for v in self._scalar_settled_lumas})
-            state_transitions = self.active_jump_count
-        revisit_transitions = max(0, state_transitions - max(0, unique_visual_states - 1))
-        revisit_ratio = (revisit_transitions / state_transitions) if state_transitions > 0 else 0.0
-        ping_pong_detected = bool(
-            (unique_visual_states <= 2 and self.active_jump_count >= 2)
-            or (state_transitions >= 3 and revisit_ratio > 0.50)
-        )
+            self._pending_sig, self._in_transition = None, False
+        fc = len(self.frame_times)
+        dur = round((self.frame_times[-1] + self.prev_dt) if self.frame_times else 0.0, 4)
+        vfr_r = (self.vfr_irregular_pairs / self.total_pairs) if self.total_pairs else 0.0
+        has_st = self.structural_evidence_frames > 0
+        u_states = len(self._settled_sigs) if has_st else len({round(v, 0) for v in self._scalar_settled_lumas})
+        s_trans = max(0, len(self._state_sequence) - 1) if has_st else self.active_jump_count
+        rev_r = (max(0, s_trans - max(0, u_states - 1)) / s_trans) if s_trans > 0 else 0.0
         return {
-            "frame_count": frame_count,
-            "duration_s": duration_s,
-            "black_hard": self.black_hard,
-            "black_warn": self.black_warn,
-            "total_pairs": self.total_pairs,
-            "active_pairs": self.active_pairs,
+            "frame_count": fc, "duration_s": dur, "black_hard": self.black_hard, "black_warn": self.black_warn,
+            "total_pairs": self.total_pairs, "active_pairs": self.active_pairs,
             "raw_dup_ratio": round((self.raw_dup_count / self.total_pairs) if self.total_pairs else 0.0, 6),
             "active_dup_ratio": round((self.active_dup_count / self.active_pairs) if self.active_pairs else 0.0, 6),
-            "active_jump_count": self.active_jump_count,
-            "unique_visual_states": unique_visual_states,
-            "state_revisit_ratio": round(revisit_ratio, 4),
-            "ping_pong_detected": ping_pong_detected,
-            "luminance_flicker_events": self.luminance_flicker_events,
-            "structural_evidence_available": has_structural,
+            "active_jump_count": self.active_jump_count, "unique_visual_states": u_states,
+            "state_revisit_ratio": round(rev_r, 4),
+            "ping_pong_detected": bool((u_states <= 2 and self.active_jump_count >= 2) or (s_trans >= 3 and rev_r > 0.50)),
+            "luminance_flicker_events": self.luminance_flicker_events, "structural_evidence_available": has_st,
             "web_rec_pairs": self.web_rec_pairs,
             "web_recording_dup_ratio": round((self.web_rec_dup_count / self.web_rec_pairs) if self.web_rec_pairs else 0.0, 6),
-            "raw_freeze_max": round(self.raw_freeze_max, 4),
-            "active_freeze_max": round(self.active_freeze_max, 4),
+            "raw_freeze_max": round(self.raw_freeze_max, 4), "active_freeze_max": round(self.active_freeze_max, 4),
             "non_monotonic_pts": self.non_monotonic_pts,
-            "vfr_detected": vfr_detected,
-            "vfr_irregular_ratio": round(vfr_ratio, 6),
-            "max_dt_dev_ms": round(self.max_dt_dev_s * 1000.0, 3),
+            "vfr_detected": bool(self.total_pairs >= 4 and (vfr_r > 0.10 or self.max_dt_dev_s > max(0.015, 0.35 * self.nominal_dt))),
+            "vfr_irregular_ratio": round(vfr_r, 6), "max_dt_dev_ms": round(self.max_dt_dev_s * 1000.0, 3),
         }
 
 
 def _norm_color_tag(val: object) -> str:
     if val is None:
         return ""
-    name = getattr(val, "name", None)
-    s = str(name if name is not None else val).strip().lower()
+    s = str(getattr(val, "name", val) if getattr(val, "name", None) is not None else val).strip().lower()
     if not s or s in ("none", "unknown", "unspecified", "reserved", "2"):
         return ""
-    if s in ("1", "bt709", "itu709"):
-        return "bt709"
-    if s in ("9", "bt2020", "bt2020_ncl", "bt2020nc", "bt2020_cl", "bt2020c"):
-        return "bt2020nc"
-    if s in ("16", "smpte2084", "smpte_st_2084"):
-        return "smpte2084"
-    if s in ("18", "arib-std-b67", "arib_std_b67"):
-        return "arib-std-b67"
-    return s
+    return {"1": "bt709", "bt709": "bt709", "itu709": "bt709", "9": "bt2020nc", "bt2020": "bt2020nc", "bt2020_ncl": "bt2020nc", "bt2020nc": "bt2020nc", "bt2020_cl": "bt2020nc", "bt2020c": "bt2020nc", "16": "smpte2084", "smpte2084": "smpte2084", "smpte_st_2084": "smpte2084", "18": "arib-std-b67", "arib-std-b67": "arib-std-b67", "arib_std_b67": "arib-std-b67"}.get(s, s)
 
 
-def _probe_with_pyav(
-    media_path: Path,
-    exempt_ranges: list[tuple[float, float]],
-    silent_pdp: bool,
-    screen_recording: bool,
-    black_profile: str,
-    spec_obj: dict[str, Any] | None = None,
-    planned_spec: dict[str, Any] | None = None,
-    color_info: dict[str, str] | None = None,
-    web_recording_ranges: list[tuple[float, float]] | None = None,
-    motion_profile: str = "standard",
-) -> dict[str, Any]:
+def _probe_with_pyav(media_path: Path, exempt_ranges: list[tuple[float, float]], silent_pdp: bool, screen_recording: bool, black_profile: str, spec_obj: dict[str, Any] | None = None, planned_spec: dict[str, Any] | None = None, color_info: dict[str, str] | None = None, web_recording_ranges: list[tuple[float, float]] | None = None, motion_profile: str = "standard") -> dict[str, Any]:
     import av  # type: ignore
 
     np_mod = None
@@ -1835,321 +1091,198 @@ def _probe_with_pyav(
 
     container = av.open(str(media_path))
     try:
-        vstreams = [s for s in container.streams if s.type == "video"]
-        astreams = [s for s in container.streams if s.type == "audio"]
+        vstreams, astreams = [s for s in container.streams if s.type == "video"], [s for s in container.streams if s.type == "audio"]
         if not vstreams:
-            return {
-                "status": "FAIL",
-                "backend": "pyav",
-                "pass": False,
-                "hard_fails": ["No video stream found."],
-                "warnings": [],
-                "layer1_coverage_complete": False,
-            }
-
+            return {"status": "FAIL", "backend": "pyav", "pass": False, "hard_fails": ["No video stream found."], "warnings": [], "layer1_coverage_complete": False}
         vs = vstreams[0]
-        width = int(vs.width or 0)
-        height = int(vs.height or 0)
+        width, height, pix_fmt = int(vs.width or 0), int(vs.height or 0), str(vs.pix_fmt or "")
         rate = vs.average_rate or vs.guessed_rate
         fps = float(rate) if (rate and float(rate) > 0) else 0.0
-        pix_fmt = str(vs.pix_fmt or "")
-        time_base = float(vs.time_base) if vs.time_base else (1.0 / fps if fps > 0 else 1.0 / 24.0)
+        tb = float(vs.time_base) if vs.time_base else (1.0 / (fps or 24.0))
         ccx = getattr(vs, "codec_context", None)
-        color_info = {
-            "color_space": _norm_color_tag(getattr(ccx, "colorspace", None) if ccx else None),
-            "color_trc": _norm_color_tag(getattr(ccx, "color_trc", None) if ccx else None),
-            "color_primaries": _norm_color_tag(getattr(ccx, "color_primaries", None) if ccx else None),
-        }
+        color_info = {k: _norm_color_tag(getattr(ccx, attr, None) if ccx else None) for k, attr in (("color_space", "colorspace"), ("color_trc", "color_trc"), ("color_primaries", "color_primaries"))}
+        w4, h4, w8, h8 = max(16, width // 4), max(16, height // 4), max(8, width // 8), max(8, height // 8)
 
-        w4, h4 = max(16, width // 4), max(16, height // 4)
-        w8, h8 = max(8, width // 8), max(8, height // 8)
-
-        acc = _FrameDiffAccumulator(
-            fps=fps or 24.0,
-            exempt_ranges=exempt_ranges,
-            black_profile=black_profile,
-            web_recording_ranges=web_recording_ranges,
-        )
-        prev_4: Any = None
-        prev_8: Any = None
+        acc = _FrameDiffAccumulator(fps=fps or 24.0, exempt_ranges=exempt_ranges, black_profile=black_profile, web_recording_ranges=web_recording_ranges)
+        prev_4 = prev_8 = None
         missing_pts = False
-
         for idx, frame in enumerate(container.decode(video=0)):
             if frame.pts is None:
                 missing_pts = True
-            t_s = float(frame.pts) * time_base if frame.pts is not None else (idx / (fps or 24.0))
+            t_s = float(frame.pts) * tb if frame.pts is not None else (idx / (fps or 24.0))
             f4 = frame.reformat(width=w4, height=h4, format="gray", interpolation="AREA")
             f8 = frame.reformat(width=w8, height=h8, format="gray", interpolation="AREA")
-
             if np_mod is not None:
-                arr4 = f4.to_ndarray().astype(np_mod.int16)
-                arr8 = f8.to_ndarray().astype(np_mod.int16)
-                luma_mean = float(arr4.mean())
+                arr4, arr8 = f4.to_ndarray().astype(np_mod.int16), f8.to_ndarray().astype(np_mod.int16)
+                luma = float(arr4.mean())
                 mad4 = float(np_mod.abs(arr4 - prev_4).mean()) if prev_4 is not None else None
                 mad8 = float(np_mod.abs(arr8 - prev_8).mean()) if prev_8 is not None else None
-                frame_sig = _zscore_grid_8x8_np(arr8, np_mod)
+                fsig = _zscore_grid_8x8_np(arr8, np_mod)
                 if prev_8 is not None:
-                    a_f = arr8.astype(np_mod.float32)
-                    b_f = prev_8.astype(np_mod.float32)
-                    za = a_f - float(a_f.mean())
-                    zb = b_f - float(b_f.mean())
-                    raw_zm = float(np_mod.abs(za - zb).mean())
-                    sa, sb = float(za.std()), float(zb.std())
-                    if sa >= 4.0 and sb >= 4.0:
-                        z_mad = float(np_mod.abs((za / sa) - (zb / sb)).mean())
-                        struct_mad8: float | None = min(raw_zm, z_mad * 0.5 * (sa + sb))
-                    else:
-                        struct_mad8 = raw_zm
+                    af, bf = arr8.astype(np_mod.float32), prev_8.astype(np_mod.float32)
+                    za, zb = af - float(af.mean()), bf - float(bf.mean())
+                    rzm, sa, sb = float(np_mod.abs(za - zb).mean()), float(za.std()), float(zb.std())
+                    smad8: float | None = min(rzm, float(np_mod.abs((za / sa) - (zb / sb)).mean()) * 0.5 * (sa + sb)) if (sa >= 4.0 and sb >= 4.0) else rzm
                 else:
-                    struct_mad8 = None
+                    smad8 = None
             else:
-                p4 = f4.planes[0]
-                if p4.line_size == w4:
-                    b4 = bytes(p4)
-                else:
-                    mv4 = memoryview(p4)
-                    b4 = b"".join(bytes(mv4[r * p4.line_size : r * p4.line_size + w4]) for r in range(h4))
-                p8 = f8.planes[0]
-                if p8.line_size == w8:
-                    b8 = bytes(p8)
-                else:
-                    mv8 = memoryview(p8)
-                    b8 = b"".join(bytes(mv8[r * p8.line_size : r * p8.line_size + w8]) for r in range(h8))
-                arr4, arr8 = b4, b8
-                luma_mean = _mean_gray_py(b4)
-                mad4 = _mad_gray_py(b4, prev_4) if prev_4 is not None else None
-                mad8 = _mad_gray_py(b8, prev_8) if prev_8 is not None else None
-                frame_sig = _zscore_grid_8x8_py(b8, w8, h8)
-                struct_mad8 = _struct_mad_gray_py(b8, prev_8) if prev_8 is not None else None
+                def _pbytes(fr: Any, pw: int, ph: int) -> bytes:
+                    p = fr.planes[0]
+                    return bytes(p) if p.line_size == pw else b"".join(bytes(memoryview(p)[r * p.line_size : r * p.line_size + pw]) for r in range(ph))
 
-            acc.push_frame(t_s, luma_mean, mad4, mad8, frame_sig=frame_sig, struct_mad8=struct_mad8)
-            prev_4 = arr4
-            prev_8 = arr8
+                arr4, arr8 = _pbytes(f4, w4, h4), _pbytes(f8, w8, h8)
+                luma = _mean_gray_py(arr4)
+                mad4 = _mad_gray_py(arr4, prev_4) if prev_4 is not None else None
+                mad8 = _mad_gray_py(arr8, prev_8) if prev_8 is not None else None
+                fsig = _zscore_grid_8x8_py(arr8, w8, h8)
+                smad8 = _struct_mad_gray_py(arr8, prev_8) if prev_8 is not None else None
+            acc.push_frame(t_s, luma, mad4, mad8, frame_sig=fsig, struct_mad8=smad8)
+            prev_4, prev_8 = arr4, arr8
 
         stats = acc.summary()
         stats["pts_incomplete"] = missing_pts
         if fps <= 0 and stats["duration_s"] > 0 and stats["frame_count"] > 1:
             fps = stats["frame_count"] / stats["duration_s"]
 
-        has_audio = len(astreams) > 0
-        audio_info: dict[str, Any] = {
-            "has_audio": has_audio,
-            "skipped_by_silent_pdp": False,
-            "measurement_status": "OK" if has_audio else "SKIPPED",
-        }
-
+        has_audio = bool(astreams)
+        audio_info: dict[str, Any] = {"has_audio": has_audio, "skipped_by_silent_pdp": False, "measurement_status": "OK" if has_audio else "SKIPPED"}
         if has_audio:
-            v_base_t = acc.base_t if acc.base_t is not None else 0.0
+            v_base = acc.base_t or 0.0
             container.seek(0)
-            as_stream = container.streams.audio[0]
+            as_s = container.streams.audio[0]
             resampler = av.AudioResampler(format="flt", layout="stereo", rate=48000)
-
-            graph = None
-            abuf = None
-            asink = None
-            filter_error: str | None = None
+            graph = abuf = asink = None
+            ferr: str | None = None
             try:
                 graph = av.filter.Graph()
                 abuf = graph.add_abuffer(format="flt", sample_rate=48000, layout="stereo", time_base=Fraction(1, 48000))
-                ebur = graph.add("ebur128", "metadata=1:peak=true")
-                asink = graph.add("abuffersink")
+                ebur, asink = graph.add("ebur128", "metadata=1:peak=true"), graph.add("abuffersink")
                 abuf.link_to(ebur)
                 ebur.link_to(asink)
                 graph.configure()
             except Exception as exc:
-                graph = None
-                filter_error = f"ebur128 filter graph init failed: {exc}"
+                graph, ferr = None, f"ebur128 filter graph init failed: {exc}"
 
-            sample_peak = 0.0
-            non_finite_audio = False
-            last_i: float | None = None
-            max_tp_lin: float | None = None
-            next_pts = 0
-            audio_first_pts_s: float | None = None
-            audio_total_dur_s = 0.0
+            sample_peak, non_fin, last_i, max_tp_lin, next_pts, a_first, a_dur = 0.0, False, None, None, 0, None, 0.0
 
-            def _pull_ebur_frames(*, update_i: bool = True) -> None:
-                nonlocal last_i, max_tp_lin, non_finite_audio
+            def _pull(*, upd_i: bool = True) -> None:
+                nonlocal last_i, max_tp_lin, non_fin
                 while True:
                     try:
-                        out_f = asink.pull()  # type: ignore[union-attr]
+                        md = asink.pull().metadata  # type: ignore[union-attr]
                     except Exception:
                         break
-                    md = out_f.metadata
-                    if update_i and "lavfi.r128.I" in md:
+                    if upd_i and "lavfi.r128.I" in md:
                         try:
                             v = float(md["lavfi.r128.I"])
                             if math.isnan(v) or v == float("inf"):
-                                non_finite_audio = True
+                                non_fin = True
                             elif math.isfinite(v):
                                 last_i = v
                         except ValueError:
                             pass
                     if "lavfi.r128.true_peak" in md:
                         try:
-                            tp_lin = float(md["lavfi.r128.true_peak"])
-                            if not math.isfinite(tp_lin) or tp_lin < 0.0:
-                                non_finite_audio = True
+                            tp_l = float(md["lavfi.r128.true_peak"])
+                            if not math.isfinite(tp_l) or tp_l < 0.0:
+                                non_fin = True
                             else:
-                                max_tp_lin = tp_lin if max_tp_lin is None else max(max_tp_lin, tp_lin)
+                                max_tp_lin = tp_l if max_tp_lin is None else max(max_tp_lin, tp_l)
                         except ValueError:
-                            non_finite_audio = True
+                            non_fin = True
 
-            def _push_ebur(rframe: Any, *, update_i: bool = True) -> None:
-                nonlocal next_pts, filter_error
-                if graph is None or abuf is None or asink is None:
+            def _push(rf: Any, *, upd_i: bool = True) -> None:
+                nonlocal next_pts, ferr
+                if not (graph and abuf and asink):
                     return
                 try:
-                    rframe.pts = next_pts
-                    rframe.time_base = Fraction(1, 48000)
-                    next_pts += rframe.samples
-                    abuf.push(rframe)
-                    _pull_ebur_frames(update_i=update_i)
+                    rf.pts, rf.time_base = next_pts, Fraction(1, 48000)
+                    next_pts += rf.samples
+                    abuf.push(rf)
+                    _pull(upd_i=upd_i)
                 except Exception as exc:
-                    if filter_error is None:
-                        filter_error = f"ebur128 runtime error: {exc}"
+                    if ferr is None:
+                        ferr = f"ebur128 runtime error: {exc}"
 
-            native_peak_resampler = None
-            for aframe in container.decode(as_stream):
-                sr_f = float(aframe.sample_rate or 0)
-                if sr_f > 0:
-                    audio_total_dur_s += float(aframe.samples) / sr_f
-                if audio_first_pts_s is None and aframe.pts is not None:
-                    af_tb = float(aframe.time_base) if aframe.time_base else (1.0 / sr_f if sr_f > 0 else 0.0)
-                    if af_tb > 0:
-                        audio_first_pts_s = float(aframe.pts) * af_tb
-
-                if aframe.format.name in ("flt", "fltp", "dbl", "dblp", "s16", "s16p", "s32", "s32p"):
-                    if np_mod is not None:
-                        arr_nat = aframe.to_ndarray()
-                        if arr_nat.size:
-                            scale = 32768.0 if aframe.format.name.startswith("s16") else (
-                                2147483648.0 if aframe.format.name.startswith("s32") else 1.0
-                            )
-                            arr_f64 = arr_nat.astype(np_mod.float64)
-                            if not bool(np_mod.all(np_mod.isfinite(arr_f64))):
-                                non_finite_audio = True
-                            else:
-                                sample_peak = max(sample_peak, float(np_mod.max(np_mod.abs(arr_f64))) / scale)
-                    else:
-                        fpk = _sample_peak_from_pyav_frame(aframe)
-                        if not math.isfinite(fpk):
-                            non_finite_audio = True
+            def _upd_peak(af: Any, scale: float) -> None:
+                nonlocal sample_peak, non_fin
+                if np_mod is not None:
+                    arr = af.to_ndarray()
+                    if arr.size:
+                        a64 = arr.astype(np_mod.float64)
+                        if not bool(np_mod.all(np_mod.isfinite(a64))):
+                            non_fin = True
                         else:
-                            sample_peak = max(sample_peak, fpk)
+                            sample_peak = max(sample_peak, float(np_mod.max(np_mod.abs(a64))) / scale)
                 else:
-                    if native_peak_resampler is None:
-                        native_peak_resampler = av.AudioResampler(
-                            format="flt", layout=aframe.layout.name, rate=aframe.sample_rate
-                        )
-                    for nf in native_peak_resampler.resample(aframe):
-                        if np_mod is not None:
-                            arr_nat = nf.to_ndarray()
-                            if arr_nat.size:
-                                if not bool(np_mod.all(np_mod.isfinite(arr_nat))):
-                                    non_finite_audio = True
-                                else:
-                                    sample_peak = max(sample_peak, float(np_mod.max(np_mod.abs(arr_nat))))
-                        else:
-                            fpk = _sample_peak_from_pyav_frame(nf)
-                            if not math.isfinite(fpk):
-                                non_finite_audio = True
-                            else:
-                                sample_peak = max(sample_peak, fpk)
+                    fpk = _sample_peak_from_pyav_frame(af)
+                    if not math.isfinite(fpk):
+                        non_fin = True
+                    else:
+                        sample_peak = max(sample_peak, fpk)
 
-                for rframe in resampler.resample(aframe):
-                    _push_ebur(rframe, update_i=True)
-
+            nat_res = None
+            for af in container.decode(as_s):
+                srf = float(af.sample_rate or 0)
+                if srf > 0:
+                    a_dur += float(af.samples) / srf
+                if a_first is None and af.pts is not None:
+                    aftb = float(af.time_base) if af.time_base else (1.0 / srf if srf > 0 else 0.0)
+                    if aftb > 0:
+                        a_first = float(af.pts) * aftb
+                fn = af.format.name
+                if fn in ("flt", "fltp", "dbl", "dblp", "s16", "s16p", "s32", "s32p"):
+                    _upd_peak(af, 32768.0 if fn.startswith("s16") else (2147483648.0 if fn.startswith("s32") else 1.0))
+                else:
+                    nat_res = nat_res or av.AudioResampler(format="flt", layout=af.layout.name, rate=af.sample_rate)
+                    for nf in nat_res.resample(af):
+                        _upd_peak(nf, 1.0)
+                for rf in resampler.resample(af):
+                    _push(rf, upd_i=True)
             try:
-                for rframe in resampler.resample(None):
-                    _push_ebur(rframe, update_i=True)
+                for rf in resampler.resample(None):
+                    _push(rf, upd_i=True)
             except Exception:
                 pass
-
-            if graph is not None and abuf is not None and asink is not None and filter_error is None:
+            if graph and abuf and asink and ferr is None:
                 try:
-                    pad_samples = 4800
-                    pad = av.AudioFrame(format="flt", layout="stereo", samples=pad_samples)
+                    pad = av.AudioFrame(format="flt", layout="stereo", samples=4800)
                     pad.sample_rate = 48000
-                    for plane in pad.planes:
-                        plane.update(bytes(plane.buffer_size))
-                    _push_ebur(pad, update_i=False)
+                    for pl in pad.planes:
+                        pl.update(bytes(pl.buffer_size))
+                    _push(pad, upd_i=False)
                     abuf.push(None)
-                    _pull_ebur_frames(update_i=False)
+                    _pull(upd_i=False)
                 except Exception as exc:
-                    if filter_error is None:
-                        filter_error = f"ebur128 flush error: {exc}"
+                    ferr = ferr or f"ebur128 flush error: {exc}"
 
-            if non_finite_audio:
-                raw_tp_dbtp = None
-                true_peak_dbtp = None
-                sample_peak_out = None
-                audio_info["measurement_status"] = "ERROR: NON_FINITE_AUDIO_SAMPLES"
+            if non_fin:
+                raw_tp, tp_out, sp_out, audio_info["measurement_status"] = None, None, None, "ERROR: NON_FINITE_AUDIO_SAMPLES"
             else:
-                raw_tp_dbtp = 20.0 * math.log10(max(max_tp_lin, 1e-12)) if max_tp_lin is not None else None
-                if raw_tp_dbtp is not None and sample_peak > 0:
-                    raw_sp_dbfs = 20.0 * math.log10(sample_peak)
-                    if raw_tp_dbtp < raw_sp_dbfs:
-                        raw_tp_dbtp = raw_sp_dbfs
-                if raw_tp_dbtp is not None and not math.isfinite(raw_tp_dbtp):
-                    raw_tp_dbtp = None
-                    audio_info["measurement_status"] = "ERROR: NON_FINITE_AUDIO_SAMPLES"
-                true_peak_dbtp = round(raw_tp_dbtp, 3) if raw_tp_dbtp is not None else None
-                sample_peak_out = round(sample_peak, 6)
-
-                if filter_error is not None:
-                    audio_info["measurement_status"] = f"ERROR: {filter_error}"
-                elif audio_info["measurement_status"] == "OK" and (
-                    last_i is None or (true_peak_dbtp is None and not (silent_pdp and sample_peak < 1e-6))
-                ):
+                raw_tp = 20.0 * math.log10(max(max_tp_lin, 1e-12)) if max_tp_lin is not None else None
+                if raw_tp is not None and sample_peak > 0:
+                    raw_tp = max(raw_tp, 20.0 * math.log10(sample_peak))
+                if raw_tp is not None and not math.isfinite(raw_tp):
+                    raw_tp, audio_info["measurement_status"] = None, "ERROR: NON_FINITE_AUDIO_SAMPLES"
+                tp_out, sp_out = (round(raw_tp, 3) if raw_tp is not None else None), round(sample_peak, 6)
+                if ferr is not None:
+                    audio_info["measurement_status"] = f"ERROR: {ferr}"
+                elif audio_info["measurement_status"] == "OK" and (last_i is None or (tp_out is None and not (silent_pdp and sample_peak < 1e-6))):
                     audio_info["measurement_status"] = "INCOMPLETE_AUDIO_METRICS"
-
-            vid_dur = float(stats["duration_s"])
-            if audio_first_pts_s is None and as_stream.start_time is not None and as_stream.time_base:
-                audio_first_pts_s = float(as_stream.start_time) * float(as_stream.time_base)
-            audio_start_s = round(audio_first_pts_s - v_base_t, 4) if audio_first_pts_s is not None else None
-            audio_duration_s = round(audio_total_dur_s, 4)
-            audio_coverage_ratio = round(audio_duration_s / vid_dur, 4) if vid_dur > 0 else None
-
-            audio_info.update(
-                {
-                    "sample_peak": sample_peak_out,
-                    "integrated_lufs": round(last_i, 3) if (last_i is not None and not non_finite_audio) else None,
-                    "true_peak_dbtp": true_peak_dbtp,
-                    "true_peak_dbtp_raw": raw_tp_dbtp,
-                    "audio_start_s": audio_start_s,
-                    "audio_duration_s": audio_duration_s,
-                    "audio_coverage_ratio": audio_coverage_ratio,
-                }
-            )
+            if a_first is None and as_s.start_time is not None and as_s.time_base:
+                a_first = float(as_s.start_time) * float(as_s.time_base)
+            vdur = float(stats["duration_s"])
+            audio_info.update({
+                "sample_peak": sp_out, "integrated_lufs": round(last_i, 3) if (last_i is not None and not non_fin) else None,
+                "true_peak_dbtp": tp_out, "true_peak_dbtp_raw": raw_tp,
+                "audio_start_s": round(a_first - v_base, 4) if a_first is not None else None,
+                "audio_duration_s": round(a_dur, 4), "audio_coverage_ratio": round(a_dur / vdur, 4) if vdur > 0 else None,
+            })
     finally:
         container.close()
 
-    fp_res = _probe_framing_padding_impl(
-        media_path,
-        exempt_ranges=exempt_ranges,
-        screen_recording=screen_recording,
-        backend="pyav",
-    )
-
-    return _evaluate_probe_metrics(
-        backend="pyav",
-        width=width,
-        height=height,
-        fps=round(fps, 3),
-        pix_fmt=pix_fmt,
-        stats=stats,
-        exempt_ranges=exempt_ranges,
-        audio_info=audio_info,
-        silent_pdp=silent_pdp,
-        screen_recording=screen_recording,
-        black_profile=black_profile,
-        spec_obj=spec_obj,
-        planned_spec=planned_spec,
-        color_info=color_info,
-        motion_profile=motion_profile,
-        framing_padding=fp_res,
-    )
+    fp_res = _probe_framing_padding_impl(media_path, exempt_ranges=exempt_ranges, screen_recording=screen_recording, backend="pyav")
+    return _evaluate_probe_metrics(backend="pyav", width=width, height=height, fps=round(fps, 3), pix_fmt=pix_fmt, stats=stats, exempt_ranges=exempt_ranges, audio_info=audio_info, silent_pdp=silent_pdp, screen_recording=screen_recording, black_profile=black_profile, spec_obj=spec_obj, planned_spec=planned_spec, color_info=color_info, motion_profile=motion_profile, framing_padding=fp_res)
 
 
 def _read_exact_stream(stdout: Any, n_bytes: int) -> bytes:
@@ -2162,462 +1295,193 @@ def _read_exact_stream(stdout: Any, n_bytes: int) -> bytes:
     return bytes(buf)
 
 
-def _probe_with_ffmpeg_cli(
-    media_path: Path,
-    ffmpeg_bin: str,
-    ffprobe_bin: str,
-    exempt_ranges: list[tuple[float, float]],
-    silent_pdp: bool,
-    screen_recording: bool,
-    black_profile: str,
-    spec_obj: dict[str, Any] | None = None,
-    planned_spec: dict[str, Any] | None = None,
-    color_info: dict[str, str] | None = None,
-    web_recording_ranges: list[tuple[float, float]] | None = None,
-    motion_profile: str = "standard",
-) -> dict[str, Any]:
-    fp_res = subprocess.run(
-        [ffprobe_bin, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(media_path)],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=30,
-        check=True,
-    )
-    meta = json.loads(fp_res.stdout)
+def _probe_with_ffmpeg_cli(media_path: Path, ffmpeg_bin: str, ffprobe_bin: str, exempt_ranges: list[tuple[float, float]], silent_pdp: bool, screen_recording: bool, black_profile: str, spec_obj: dict[str, Any] | None = None, planned_spec: dict[str, Any] | None = None, color_info: dict[str, str] | None = None, web_recording_ranges: list[tuple[float, float]] | None = None, motion_profile: str = "standard") -> dict[str, Any]:
+    meta = json.loads(subprocess.run([ffprobe_bin, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(media_path)], capture_output=True, text=True, encoding="utf-8", timeout=30, check=True).stdout)
     streams = meta.get("streams", [])
-    vstreams = [s for s in streams if s.get("codec_type") == "video"]
-    astreams = [s for s in streams if s.get("codec_type") == "audio"]
+    vstreams, astreams = [s for s in streams if s.get("codec_type") == "video"], [s for s in streams if s.get("codec_type") == "audio"]
     if not vstreams:
-        return {
-            "status": "FAIL",
-            "backend": "ffmpeg_cli",
-            "pass": False,
-            "hard_fails": ["No video stream found."],
-            "warnings": [],
-            "layer1_coverage_complete": False,
-        }
-
+        return {"status": "FAIL", "backend": "ffmpeg_cli", "pass": False, "hard_fails": ["No video stream found."], "warnings": [], "layer1_coverage_complete": False}
     vs = vstreams[0]
-    width = int(vs.get("width", 0) or 0)
-    height = int(vs.get("height", 0) or 0)
-    pix_fmt = str(vs.get("pix_fmt", ""))
-    color_info = {
-        "color_space": _norm_color_tag(vs.get("color_space")),
-        "color_trc": _norm_color_tag(vs.get("color_transfer")),
-        "color_primaries": _norm_color_tag(vs.get("color_primaries")),
-    }
+    width, height, pix_fmt = int(vs.get("width", 0) or 0), int(vs.get("height", 0) or 0), str(vs.get("pix_fmt", ""))
+    color_info = {"color_space": _norm_color_tag(vs.get("color_space")), "color_trc": _norm_color_tag(vs.get("color_transfer")), "color_primaries": _norm_color_tag(vs.get("color_primaries"))}
     fps = _parse_fps_candidates(vs.get("avg_frame_rate"), vs.get("r_frame_rate")) or 0.0
-    duration_meta = _safe_float(meta.get("format", {}).get("duration") or vs.get("duration")) or 0.0
+    dur_meta = _safe_float(meta.get("format", {}).get("duration") or vs.get("duration")) or 0.0
 
     frame_pts: list[float] = []
     try:
-        pts_res = subprocess.run(
-            [
-                ffprobe_bin,
-                "-v",
-                "quiet",
-                "-select_streams",
-                "v:0",
-                "-show_frames",
-                "-show_entries",
-                "frame=pts_time",
-                "-print_format",
-                "json",
-                str(media_path),
-            ],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=30,
-            check=False,
-        )
-        if pts_res.returncode == 0 and pts_res.stdout.strip():
-            pts_meta = json.loads(pts_res.stdout)
-            for frm in pts_meta.get("frames", []) or []:
-                t_val = _safe_float(frm.get("pts_time"))
-                if t_val is not None:
-                    frame_pts.append(t_val)
+        pr = subprocess.run([ffprobe_bin, "-v", "quiet", "-select_streams", "v:0", "-show_frames", "-show_entries", "frame=pts_time", "-print_format", "json", str(media_path)], capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
+        if pr.returncode == 0 and pr.stdout.strip():
+            frame_pts = [tv for f in (json.loads(pr.stdout).get("frames") or []) if (tv := _safe_float(f.get("pts_time"))) is not None]
     except Exception:
         frame_pts = []
-
     if fps <= 0:
         if len(frame_pts) >= 2 and frame_pts[-1] > frame_pts[0]:
             fps = (len(frame_pts) - 1) / (frame_pts[-1] - frame_pts[0])
         else:
-            return {
-                "status": "INCOMPLETE",
-                "backend": "ffmpeg_cli",
-                "pass": False,
-                "hard_fails": ["Could not determine valid positive video FPS from ffprobe metadata."],
-                "warnings": [],
-                "layer1_coverage_complete": False,
-            }
+            return {"status": "INCOMPLETE", "backend": "ffmpeg_cli", "pass": False, "hard_fails": ["Could not determine valid positive video FPS from ffprobe metadata."], "warnings": [], "layer1_coverage_complete": False}
 
-    w4, h4 = max(16, width // 4), max(16, height // 4)
-    w8, h8 = max(8, width // 8), max(8, height // 8)
+    w4, h4, w8, h8 = max(16, width // 4), max(16, height // 4), max(8, width // 8), max(8, height // 8)
     sz4, sz8 = w4 * h4, w8 * h8
+    p4 = subprocess.Popen([ffmpeg_bin, "-v", "error", "-i", str(media_path), "-fps_mode", "passthrough", "-vf", f"scale={w4}:{h4}:flags=area,format=gray", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p8 = subprocess.Popen([ffmpeg_bin, "-v", "error", "-i", str(media_path), "-fps_mode", "passthrough", "-vf", f"scale={w8}:{h8}:flags=area,format=gray", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    e4_buf, e8_buf = [], []
+    t4 = threading.Thread(target=lambda: e4_buf.append(p4.stderr.read() if p4.stderr else b""), daemon=True)
+    t8 = threading.Thread(target=lambda: e8_buf.append(p8.stderr.read() if p8.stderr else b""), daemon=True)
+    t4.start(); t8.start()
 
-    p4 = subprocess.Popen(
-        [
-            ffmpeg_bin,
-            "-v",
-            "error",
-            "-i",
-            str(media_path),
-            "-fps_mode",
-            "passthrough",
-            "-vf",
-            f"scale={w4}:{h4}:flags=area,format=gray",
-            "-f",
-            "rawvideo",
-            "-",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    p8 = subprocess.Popen(
-        [
-            ffmpeg_bin,
-            "-v",
-            "error",
-            "-i",
-            str(media_path),
-            "-fps_mode",
-            "passthrough",
-            "-vf",
-            f"scale={w8}:{h8}:flags=area,format=gray",
-            "-f",
-            "rawvideo",
-            "-",
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-
-    err4_buf: list[bytes] = []
-    err8_buf: list[bytes] = []
-    t_err4 = threading.Thread(target=lambda: err4_buf.append(p4.stderr.read() if p4.stderr else b""), daemon=True)
-    t_err8 = threading.Thread(target=lambda: err8_buf.append(p8.stderr.read() if p8.stderr else b""), daemon=True)
-    t_err4.start()
-    t_err8.start()
-
-    acc = _FrameDiffAccumulator(
-        fps=fps,
-        exempt_ranges=exempt_ranges,
-        black_profile=black_profile,
-        web_recording_ranges=web_recording_ranges,
-    )
-    prev4: bytes | None = None
-    prev8: bytes | None = None
-    stream_mismatch = False
-    truncated_tail = False
+    acc = _FrameDiffAccumulator(fps=fps, exempt_ranges=exempt_ranges, black_profile=black_profile, web_recording_ranges=web_recording_ranges)
+    prev4 = prev8 = None
+    mismatch = trunc = False
     idx = 0
-
     try:
         while True:
-            b4 = _read_exact_stream(p4.stdout, sz4)
-            b8 = _read_exact_stream(p8.stdout, sz8)
+            b4, b8 = _read_exact_stream(p4.stdout, sz4), _read_exact_stream(p8.stdout, sz8)
             if not b4 and not b8:
                 break
             if len(b4) != sz4 or len(b8) != sz8:
-                if (b4 and len(b4) != sz4) or (b8 and len(b8) != sz8):
-                    truncated_tail = True
-                else:
-                    stream_mismatch = True
+                trunc = bool((b4 and len(b4) != sz4) or (b8 and len(b8) != sz8))
+                mismatch = not trunc
                 break
             t_s = frame_pts[idx] if idx < len(frame_pts) else (idx / fps)
-            luma_mean = _mean_gray_py(b4)
-            mad4 = _mad_gray_py(b4, prev4) if prev4 is not None else None
-            mad8 = _mad_gray_py(b8, prev8) if prev8 is not None else None
-            frame_sig = _zscore_grid_8x8_py(b8, w8, h8)
-            struct_mad8 = _struct_mad_gray_py(b8, prev8) if prev8 is not None else None
-            acc.push_frame(t_s, luma_mean, mad4, mad8, frame_sig=frame_sig, struct_mad8=struct_mad8)
+            acc.push_frame(t_s, _mean_gray_py(b4), _mad_gray_py(b4, prev4) if prev4 is not None else None, _mad_gray_py(b8, prev8) if prev8 is not None else None, frame_sig=_zscore_grid_8x8_py(b8, w8, h8), struct_mad8=_struct_mad_gray_py(b8, prev8) if prev8 is not None else None)
             prev4, prev8 = b4, b8
             idx += 1
     finally:
         for proc in (p4, p8):
             if proc.stdout:
                 proc.stdout.close()
-        rc4 = p4.wait(timeout=60)
-        rc8 = p8.wait(timeout=60)
-        t_err4.join(timeout=5)
-        t_err8.join(timeout=5)
+        rc4, rc8 = p4.wait(timeout=60), p8.wait(timeout=60)
+        t4.join(timeout=5); t8.join(timeout=5)
 
     stats = acc.summary()
-    stats["pts_incomplete"] = (stats["frame_count"] > 0 and len(frame_pts) != stats["frame_count"])
-    if duration_meta > 0 and stats["duration_s"] <= 0:
-        stats["duration_s"] = round(duration_meta, 4)
-
-    extra_fails: list[str] = []
+    stats["pts_incomplete"] = stats["frame_count"] > 0 and len(frame_pts) != stats["frame_count"]
+    if dur_meta > 0 and stats["duration_s"] <= 0:
+        stats["duration_s"] = round(dur_meta, 4)
+    extra_fails = []
     if rc4 != 0 or rc8 != 0:
-        e4 = (err4_buf[0] if err4_buf else b"").decode("utf-8", errors="replace").strip()
-        e8 = (err8_buf[0] if err8_buf else b"").decode("utf-8", errors="replace").strip()
-        extra_fails.append(f"ffmpeg video decode failed (rc={rc4},{rc8}): {e4 or e8}")
-    if stream_mismatch or truncated_tail:
+        extra_fails.append(f"ffmpeg video decode failed (rc={rc4},{rc8}): {((e4_buf or [b''])[0] or (e8_buf or [b''])[0]).decode('utf-8', errors='replace').strip()}")
+    if mismatch or trunc:
         extra_fails.append("ffmpeg dual-scale decode produced mismatched or truncated frame output.")
 
-    has_audio = len(astreams) > 0
-    audio_info: dict[str, Any] = {
-        "has_audio": has_audio,
-        "skipped_by_silent_pdp": False,
-        "measurement_status": "OK" if has_audio else "SKIPPED",
-    }
+    has_audio = bool(astreams)
+    audio_info: dict[str, Any] = {"has_audio": has_audio, "skipped_by_silent_pdp": False, "measurement_status": "OK" if has_audio else "SKIPPED"}
     if has_audio:
         as_meta = astreams[0]
-        eb = subprocess.run(
-            [
-                ffmpeg_bin,
-                "-nostats",
-                "-i",
-                str(media_path),
-                "-vn",
-                "-af",
-                "ebur128=metadata=1:peak=true,ametadata=mode=print:file=-",
-                "-f",
-                "null",
-                "-",
-            ],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=60,
-            check=False,
-        )
+        eb = subprocess.run([ffmpeg_bin, "-nostats", "-i", str(media_path), "-vn", "-af", "ebur128=metadata=1:peak=true,ametadata=mode=print:file=-", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False)
         if eb.returncode != 0 and "ametadata" in eb.stderr.lower():
-            eb = subprocess.run(
-                [ffmpeg_bin, "-nostats", "-i", str(media_path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=60,
-                check=False,
-            )
-        eb_summary = eb.stderr.split("Summary:")[-1] if "Summary:" in eb.stderr else eb.stderr
-        m_i = re.search(r"Integrated loudness:\s*(?:\r?\n\s*)?I:\s*([+-]?\d+(?:\.\d+)?|[+-]?inf|nan)\s*LUFS", eb_summary, re.IGNORECASE)
-        m_tp = re.search(r"True peak:\s*(?:\r?\n\s*)?Peak:\s*([+-]?\d+(?:\.\d+)?|[+-]?inf|nan)\s*dBFS", eb_summary, re.IGNORECASE)
-
-        non_finite_audio = False
-        max_tp_lin_cli: float | None = None
-        last_i_cli: float | None = None
-        for m_meta_tp in re.finditer(r"lavfi\.r128\.true_peak=([^\s]+)", eb.stdout or ""):
+            eb = subprocess.run([ffmpeg_bin, "-nostats", "-i", str(media_path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False)
+        eb_sum = eb.stderr.split("Summary:")[-1] if "Summary:" in eb.stderr else eb.stderr
+        m_i = re.search(r"Integrated loudness:\s*(?:\r?\n\s*)?I:\s*([+-]?\d+(?:\.\d+)?|[+-]?inf|nan)\s*LUFS", eb_sum, re.IGNORECASE)
+        m_tp = re.search(r"True peak:\s*(?:\r?\n\s*)?Peak:\s*([+-]?\d+(?:\.\d+)?|[+-]?inf|nan)\s*dBFS", eb_sum, re.IGNORECASE)
+        non_fin, max_tp_lin, last_i = False, None, None
+        for mt in re.finditer(r"lavfi\.r128\.true_peak=([^\s]+)", eb.stdout or ""):
             try:
-                v_tp = float(m_meta_tp.group(1))
+                vt = float(mt.group(1))
+                if not math.isfinite(vt) or vt < 0.0:
+                    non_fin = True
+                else:
+                    max_tp_lin = vt if max_tp_lin is None else max(max_tp_lin, vt)
             except ValueError:
-                non_finite_audio = True
-                continue
-            if not math.isfinite(v_tp) or v_tp < 0.0:
-                non_finite_audio = True
-            else:
-                max_tp_lin_cli = v_tp if max_tp_lin_cli is None else max(max_tp_lin_cli, v_tp)
-        for m_meta_i in re.finditer(r"lavfi\.r128\.I=([^\s]+)", eb.stdout or ""):
+                non_fin = True
+        for mi in re.finditer(r"lavfi\.r128\.I=([^\s]+)", eb.stdout or ""):
             try:
-                v_i = float(m_meta_i.group(1))
+                vi = float(mi.group(1))
+                if math.isnan(vi) or vi == float("inf"):
+                    non_fin = True
+                elif math.isfinite(vi):
+                    last_i = vi
             except ValueError:
-                continue
-            if math.isnan(v_i) or v_i == float("inf"):
-                non_finite_audio = True
-            elif math.isfinite(v_i):
-                last_i_cli = v_i
+                pass
+        if (m_i and m_i.group(1).lower() in ("nan", "inf", "+inf")) or (m_tp and m_tp.group(1).lower() in ("nan", "inf", "+inf")):
+            non_fin = True
+        int_lufs = last_i if last_i is not None else (_safe_float(m_i.group(1)) if m_i else None)
+        tp_neginf = bool(m_tp and m_tp.group(1).lower() == "-inf")
+        tp_dbtp = (20.0 * math.log10(max(max_tp_lin, 1e-12))) if max_tp_lin is not None else (_safe_float(m_tp.group(1)) if m_tp else None)
 
-        if m_i and m_i.group(1).lower() in ("nan", "inf", "+inf"):
-            non_finite_audio = True
-        if m_tp and m_tp.group(1).lower() in ("nan", "inf", "+inf"):
-            non_finite_audio = True
-
-        integrated_lufs = last_i_cli if last_i_cli is not None else (_safe_float(m_i.group(1)) if m_i else None)
-        summary_tp_dbtp = _safe_float(m_tp.group(1)) if m_tp else None
-        tp_is_neginf = bool(m_tp and m_tp.group(1).lower() == "-inf")
-        if max_tp_lin_cli is not None:
-            true_peak_dbtp = 20.0 * math.log10(max(max_tp_lin_cli, 1e-12))
-        else:
-            true_peak_dbtp = summary_tp_dbtp
-
-        sample_peak = 0.0
-        total_f32_samples = 0
-        pcm_proc = subprocess.Popen(
-            [ffmpeg_bin, "-v", "error", "-i", str(media_path), "-vn", "-acodec", "pcm_f32le", "-f", "f32le", "-"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        pcm_err: list[bytes] = []
-        t_perr = threading.Thread(target=lambda: pcm_err.append(pcm_proc.stderr.read() if pcm_proc.stderr else b""), daemon=True)
-        t_perr.start()
+        sample_peak, total_f32 = 0.0, 0
+        pcm_p = subprocess.Popen([ffmpeg_bin, "-v", "error", "-i", str(media_path), "-vn", "-acodec", "pcm_f32le", "-f", "f32le", "-"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        t_pe = threading.Thread(target=lambda: pcm_p.stderr.read() if pcm_p.stderr else b"", daemon=True)
+        t_pe.start()
         try:
             rem = b""
-            while True:
-                chunk = pcm_proc.stdout.read(65536)  # type: ignore[union-attr]
-                if not chunk:
-                    break
+            while chunk := pcm_p.stdout.read(65536):  # type: ignore[union-attr]
                 data = rem + chunk
-                aligned = (len(data) // 4) * 4
-                rem = data[aligned:]
-                if aligned:
+                al = (len(data) // 4) * 4
+                rem = data[al:]
+                if al:
                     arr = array.array("f")
-                    arr.frombytes(data[:aligned])
-                    total_f32_samples += len(arr)
+                    arr.frombytes(data[:al])
+                    total_f32 += len(arr)
                     for v in arr:
                         if not math.isfinite(v):
-                            non_finite_audio = True
+                            non_fin = True
                             break
-                        av_v = abs(v)
-                        if av_v > sample_peak:
-                            sample_peak = av_v
+                        if abs(v) > sample_peak:
+                            sample_peak = abs(v)
         finally:
-            if pcm_proc.stdout:
-                pcm_proc.stdout.close()
-            pcm_rc = pcm_proc.wait(timeout=60)
-            t_perr.join(timeout=5)
+            if pcm_p.stdout:
+                pcm_p.stdout.close()
+            pcm_rc = pcm_p.wait(timeout=60)
+            t_pe.join(timeout=5)
 
-        if non_finite_audio:
-            audio_info["measurement_status"] = "ERROR: NON_FINITE_AUDIO_SAMPLES"
-            raw_tp_dbtp = None
-            sample_peak_out = None
+        if non_fin:
+            audio_info["measurement_status"], raw_tp, sp_out = "ERROR: NON_FINITE_AUDIO_SAMPLES", None, None
         elif eb.returncode != 0 or pcm_rc != 0:
-            audio_info["measurement_status"] = f"ERROR: ffmpeg audio rc=({eb.returncode},{pcm_rc})"
-            raw_tp_dbtp = None
-            sample_peak_out = None
+            audio_info["measurement_status"], raw_tp, sp_out = f"ERROR: ffmpeg audio rc=({eb.returncode},{pcm_rc})", None, None
         else:
-            raw_tp_dbtp = true_peak_dbtp
-            if raw_tp_dbtp is not None and sample_peak > 0:
-                raw_sp_dbfs = 20.0 * math.log10(sample_peak)
-                if raw_tp_dbtp < raw_sp_dbfs:
-                    raw_tp_dbtp = raw_sp_dbfs
-            if raw_tp_dbtp is not None and not math.isfinite(raw_tp_dbtp):
-                raw_tp_dbtp = None
-                audio_info["measurement_status"] = "ERROR: NON_FINITE_AUDIO_SAMPLES"
-            elif integrated_lufs is None or (raw_tp_dbtp is None and not (silent_pdp and (tp_is_neginf or sample_peak < 1e-6))):
+            raw_tp = max(tp_dbtp, 20.0 * math.log10(sample_peak)) if (tp_dbtp is not None and sample_peak > 0) else tp_dbtp
+            if raw_tp is not None and not math.isfinite(raw_tp):
+                raw_tp, audio_info["measurement_status"] = None, "ERROR: NON_FINITE_AUDIO_SAMPLES"
+            elif int_lufs is None or (raw_tp is None and not (silent_pdp and (tp_neginf or sample_peak < 1e-6))):
                 audio_info["measurement_status"] = "INCOMPLETE_AUDIO_METRICS"
-            sample_peak_out = round(sample_peak, 6)
+            sp_out = round(sample_peak, 6)
 
-        v_start_s = frame_pts[0] if frame_pts else (_safe_float(vs.get("start_time")) or 0.0)
-        a_start_raw = _safe_float(as_meta.get("start_time"))
-        a_dur_raw = _safe_float(as_meta.get("duration"))
-        a_ch = int(as_meta.get("channels") or 0)
-        a_sr = int(as_meta.get("sample_rate") or 0)
-        pcm_dur_s = (total_f32_samples / float(a_ch * a_sr)) if (pcm_rc == 0 and a_ch > 0 and a_sr > 0) else 0.0
-        vid_dur = float(stats["duration_s"])
-        audio_start_s = round(a_start_raw - v_start_s, 4) if a_start_raw is not None else None
-        audio_duration_s = round(pcm_dur_s if pcm_dur_s > 0 else (a_dur_raw or 0.0), 4)
-        audio_coverage_ratio = round(audio_duration_s / vid_dur, 4) if vid_dur > 0 else None
+        v_st = frame_pts[0] if frame_pts else (_safe_float(vs.get("start_time")) or 0.0)
+        a_st, a_ch, a_sr = _safe_float(as_meta.get("start_time")), int(as_meta.get("channels") or 0), int(as_meta.get("sample_rate") or 0)
+        pcm_d = (total_f32 / float(a_ch * a_sr)) if (pcm_rc == 0 and a_ch > 0 and a_sr > 0) else 0.0
+        a_dur = round(pcm_d if pcm_d > 0 else (_safe_float(as_meta.get("duration")) or 0.0), 4)
+        vdur = float(stats["duration_s"])
+        audio_info.update({
+            "sample_peak": sp_out, "integrated_lufs": round(int_lufs, 3) if (int_lufs is not None and not non_fin) else None,
+            "true_peak_dbtp": round(raw_tp, 3) if raw_tp is not None else None, "true_peak_dbtp_raw": raw_tp,
+            "audio_start_s": round(a_st - v_st, 4) if a_st is not None else None,
+            "audio_duration_s": a_dur, "audio_coverage_ratio": round(a_dur / vdur, 4) if vdur > 0 else None,
+        })
 
-        audio_info.update(
-            {
-                "sample_peak": sample_peak_out,
-                "integrated_lufs": round(integrated_lufs, 3) if (integrated_lufs is not None and not non_finite_audio) else None,
-                "true_peak_dbtp": round(raw_tp_dbtp, 3) if raw_tp_dbtp is not None else None,
-                "true_peak_dbtp_raw": raw_tp_dbtp,
-                "audio_start_s": audio_start_s,
-                "audio_duration_s": audio_duration_s,
-                "audio_coverage_ratio": audio_coverage_ratio,
-            }
-        )
-
-    if media_path.is_file():
-        fp_res = _probe_framing_padding_impl(
-            media_path,
-            exempt_ranges=exempt_ranges,
-            screen_recording=screen_recording,
-            backend="ffmpeg",
-            ffmpeg_bin=ffmpeg_bin,
-            ffprobe_bin=ffprobe_bin,
-        )
-    else:
-        fp_res = _fp_make_incomplete_result(
-            backend="ffmpeg",
-            reason_codes=["MEDIA_NOT_FOUND", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"Media file unavailable for ffmpeg framing probe: {media_path.name}"],
-            screen_recording=screen_recording,
-        )
-
-    res = _evaluate_probe_metrics(
-        backend="ffmpeg_cli",
-        width=width,
-        height=height,
-        fps=round(fps, 3),
-        pix_fmt=pix_fmt,
-        stats=stats,
-        exempt_ranges=exempt_ranges,
-        audio_info=audio_info,
-        silent_pdp=silent_pdp,
-        screen_recording=screen_recording,
-        black_profile=black_profile,
-        spec_obj=spec_obj,
-        planned_spec=planned_spec,
-        color_info=color_info,
-        motion_profile=motion_profile,
-        framing_padding=fp_res,
-    )
+    fp_res = _probe_framing_padding_impl(media_path, exempt_ranges=exempt_ranges, screen_recording=screen_recording, backend="ffmpeg", ffmpeg_bin=ffmpeg_bin, ffprobe_bin=ffprobe_bin) if media_path.is_file() else _fp_make_incomplete_result(backend="ffmpeg", reason_codes=["MEDIA_NOT_FOUND", "FRAMING_PROBE_INCOMPLETE"], notes=[f"Media file unavailable for ffmpeg framing probe: {media_path.name}"], screen_recording=screen_recording)
+    res = _evaluate_probe_metrics(backend="ffmpeg_cli", width=width, height=height, fps=round(fps, 3), pix_fmt=pix_fmt, stats=stats, exempt_ranges=exempt_ranges, audio_info=audio_info, silent_pdp=silent_pdp, screen_recording=screen_recording, black_profile=black_profile, spec_obj=spec_obj, planned_spec=planned_spec, color_info=color_info, motion_profile=motion_profile, framing_padding=fp_res)
     if extra_fails:
         res["hard_fails"].extend(extra_fails)
-        res["pass"] = False
-        res["status"] = "FAIL"
+        res["pass"], res["status"] = False, "FAIL"
     return res
 
 
-def _evaluate_probe_metrics(
-    *,
-    backend: str,
-    width: int,
-    height: int,
-    fps: float,
-    pix_fmt: str,
-    stats: dict[str, Any],
-    exempt_ranges: list[tuple[float, float]],
-    audio_info: dict[str, Any],
-    silent_pdp: bool,
-    screen_recording: bool,
-    black_profile: str,
-    spec_obj: dict[str, Any] | None = None,
-    planned_spec: dict[str, Any] | None = None,
-    color_info: dict[str, str] | None = None,
-    motion_profile: str = "standard",
-    framing_padding: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+def _evaluate_probe_metrics(*, backend: str, width: int, height: int, fps: float, pix_fmt: str, stats: dict[str, Any], exempt_ranges: list[tuple[float, float]], audio_info: dict[str, Any], silent_pdp: bool, screen_recording: bool, black_profile: str, spec_obj: dict[str, Any] | None = None, planned_spec: dict[str, Any] | None = None, color_info: dict[str, str] | None = None, motion_profile: str = "standard", framing_padding: dict[str, Any] | None = None) -> dict[str, Any]:
     hard_fails: list[str] = []
     warnings: list[str] = []
     incomplete = False
 
-    frame_count = int(stats["frame_count"])
-    duration_s = float(stats["duration_s"])
-    black_hard: list[float] = stats["black_hard"]
-    black_warn: list[float] = stats["black_warn"]
-    total_pairs = int(stats["total_pairs"])
-    active_pairs = int(stats["active_pairs"])
-    raw_dup_ratio = float(stats["raw_dup_ratio"])
-    active_dup_ratio = float(stats["active_dup_ratio"])
-    raw_freeze_max = float(stats["raw_freeze_max"])
-    active_freeze_max = float(stats["active_freeze_max"])
+    fc, dur_s = int(stats["frame_count"]), float(stats["duration_s"])
+    bh, bw = stats["black_hard"], stats["black_warn"]
+    tot_p, act_p = int(stats["total_pairs"]), int(stats["active_pairs"])
+    raw_dup, act_dup = float(stats["raw_dup_ratio"]), float(stats["active_dup_ratio"])
+    raw_frz, act_frz = float(stats["raw_freeze_max"]), float(stats["active_freeze_max"])
 
-    if width > 0 and height > 0 and width * 16 == height * 9 and (width < 720 or height < 1280):
-        hard_fails.append(f"9:16 video resolution {width}x{height} is below minimum 720x1280.")
-    elif (
-        screen_recording
-        and width > 0
-        and height > 0
-        and height > width
-        and width * 16 != height * 9
-        and (width < 720 or height < 1280)
-    ):
-        warnings.append(
-            f"Portrait non-9:16 screen_recording resolution {width}x{height} is below 720x1280 "
-            "(capture mobile web recordings at >=2x DPR such as 780x1688 or 1170x2532)."
-        )
-    if frame_count < 2 or duration_s <= 0:
-        hard_fails.append(f"Video has insufficient frames/duration (frame_count={frame_count}, duration_s={duration_s}).")
+    if width > 0 and height > 0:
+        if width * 16 == height * 9 and (width < 720 or height < 1280):
+            hard_fails.append(f"9:16 video resolution {width}x{height} is below minimum 720x1280.")
+        elif screen_recording and height > width and width * 16 != height * 9 and (width < 720 or height < 1280):
+            warnings.append(f"Portrait non-9:16 screen_recording resolution {width}x{height} is below 720x1280.")
+    if fc < 2 or dur_s <= 0:
+        hard_fails.append(f"Video has insufficient frames/duration (frame_count={fc}, duration_s={dur_s}).")
     if stats.get("pts_incomplete"):
         incomplete = True
         hard_fails.append("Video frame PTS timestamps incomplete/missing; monotonic PTS check could not complete.")
     if stats.get("non_monotonic_pts"):
         hard_fails.append("Non-monotonic video PTS detected.")
     if stats.get("vfr_detected"):
-        hard_fails.append(
-            f"Variable frame rate (VFR) jitter detected (irregular_ratio={stats.get('vfr_irregular_ratio', 0):.2%}, "
-            f"max_dt_dev_ms={stats.get('max_dt_dev_ms', 0):.2f}ms)."
-        )
-    if total_pairs > 0 and active_pairs == 0:
+        hard_fails.append(f"Variable frame rate (VFR) jitter detected (irregular_ratio={stats.get('vfr_irregular_ratio', 0):.2%}, max_dt_dev_ms={stats.get('max_dt_dev_ms', 0):.2f}ms).")
+    if tot_p > 0 and act_p == 0:
         hard_fails.append("INSUFFICIENT_ACTIVE_FRAMES: 0 unexempted frame pairs remain (full-clip exemption invalid).")
     elif spec_obj is None and exempt_ranges:
         if len(exempt_ranges) > 1:
@@ -2625,226 +1489,133 @@ def _evaluate_probe_metrics(
         else:
             et0, et1 = exempt_ranges[0]
             tol = max(0.15, 2.0 / (fps if fps > 0 else 24.0))
-            if (et1 - et0) > 3.0 + 1e-6 or (duration_s > 0 and abs(et1 - duration_s) > tol):
-                hard_fails.append(
-                    f"Bare --exempt range ({et0}..{et1}) must be a single terminal static end-card <= 3.0s ending at clip end ({duration_s:.3f}s)."
-                )
+            if (et1 - et0) > 3.0 + 1e-6 or (dur_s > 0 and abs(et1 - dur_s) > tol):
+                hard_fails.append(f"Bare --exempt range ({et0}..{et1}) must be a single terminal static end-card <= 3.0s ending at clip end ({dur_s:.3f}s).")
             else:
-                warnings.append(
-                    f"Bare --exempt applied to terminal range ({et0}..{et1}) without --spec; visually confirm it is a standalone static card."
-                )
+                warnings.append(f"Bare --exempt applied to terminal range ({et0}..{et1}) without --spec; visually confirm standalone static card.")
 
-    black_hard_thresh = 8.0 if black_profile == "strict" else 5.0
-    black_warn_thresh = 12.0 if black_profile == "strict" else 8.0
-    if black_hard:
-        hard_fails.append(f"Black frames (mean < {black_hard_thresh:.1f}, profile={black_profile}) at {black_hard[:10]}s")
-    if black_warn:
-        warnings.append(f"Near-black frames (mean < {black_warn_thresh:.1f}, profile={black_profile}) at {black_warn[:10]}s")
+    bh_t, bw_t = (8.0, 12.0) if black_profile == "strict" else (5.0, 8.0)
+    if bh:
+        hard_fails.append(f"Black frames (mean < {bh_t:.1f}, profile={black_profile}) at {bh[:10]}s")
+    if bw:
+        warnings.append(f"Near-black frames (mean < {bw_t:.1f}, profile={black_profile}) at {bw[:10]}s")
 
-    if active_freeze_max >= 1.5 - 1e-6:
+    if act_frz >= 1.5 - 1e-6:
         if motion_profile == "stop_motion_replica" and not screen_recording:
-            if active_freeze_max >= 3.0 - 1e-6:
-                hard_fails.append(
-                    f"Stop-motion beat freeze streak {active_freeze_max:.4f}s >= 3.0s limit (raw={raw_freeze_max:.4f}s)"
-                )
+            if act_frz >= 3.0 - 1e-6:
+                hard_fails.append(f"Stop-motion beat freeze streak {act_frz:.4f}s >= 3.0s limit (raw={raw_frz:.4f}s)")
         elif motion_profile == "screen_rec":
-            if active_freeze_max >= 3.5 - 1e-6:
-                hard_fails.append(
-                    f"Screen-recording static pause {active_freeze_max:.4f}s >= 3.5s limit (raw={raw_freeze_max:.4f}s)"
-                )
+            if act_frz >= 3.5 - 1e-6:
+                hard_fails.append(f"Screen-recording static pause {act_frz:.4f}s >= 3.5s limit (raw={raw_frz:.4f}s)")
         else:
-            hard_fails.append(f"Active freeze streak {active_freeze_max:.4f}s >= 1.5s hard limit (raw={raw_freeze_max:.4f}s)")
-    elif active_freeze_max >= 0.6 - 1e-6 and motion_profile not in ("stop_motion_replica", "screen_rec"):
-        warnings.append(f"Active freeze streak {active_freeze_max:.4f}s >= 0.6s warning")
+            hard_fails.append(f"Active freeze streak {act_frz:.4f}s >= 1.5s hard limit (raw={raw_frz:.4f}s)")
+    elif act_frz >= 0.6 - 1e-6 and motion_profile not in ("stop_motion_replica", "screen_rec"):
+        warnings.append(f"Active freeze streak {act_frz:.4f}s >= 0.6s warning")
 
-    web_rec_pairs = int(stats.get("web_rec_pairs", 0))
-    web_rec_dup_ratio = float(stats.get("web_recording_dup_ratio", 0.0))
-    if web_rec_pairs > 0 and web_rec_dup_ratio > 0.01:
-        hard_fails.append(
-            f"web_recording segment duplicate frame ratio {web_rec_dup_ratio:.2%} > 1% limit ({web_rec_pairs} pairs)."
-        )
+    wr_p, wr_dup = int(stats.get("web_rec_pairs", 0)), float(stats.get("web_recording_dup_ratio", 0.0))
+    if wr_p > 0 and wr_dup > 0.01:
+        hard_fails.append(f"web_recording segment duplicate frame ratio {wr_dup:.2%} > 1% limit ({wr_p} pairs).")
 
-    active_jump_count = int(stats.get("active_jump_count", 0))
-    unique_visual_states = int(stats.get("unique_visual_states", 0))
-    state_revisit_ratio = float(stats.get("state_revisit_ratio", 0.0))
-    ping_pong_detected = bool(stats.get("ping_pong_detected", False))
-    luminance_flicker_events = int(stats.get("luminance_flicker_events", 0))
-    structural_evidence_available = bool(stats.get("structural_evidence_available", False))
-
+    aj, uvs, srr = int(stats.get("active_jump_count", 0)), int(stats.get("unique_visual_states", 0)), float(stats.get("state_revisit_ratio", 0.0))
+    pp_det, lfe, sea = bool(stats.get("ping_pong_detected", False)), int(stats.get("luminance_flicker_events", 0)), bool(stats.get("structural_evidence_available", False))
     if motion_profile == "stop_motion_replica" and not screen_recording:
-        min_jumps = max(2, int(duration_s * 0.5))
-        if active_jump_count < min_jumps:
-            hard_fails.append(
-                f"stop_motion_replica requires >= {min_jumps} distinct coalesced structural beat transitions "
-                f"(detected {active_jump_count}); static slideshow or single crossfade rejected."
-            )
-        if active_dup_ratio > 0.96:
-            hard_fails.append(
-                f"stop_motion_replica duplicate frame ratio {active_dup_ratio:.2%} > 96% ceiling (raw={raw_dup_ratio:.2%})."
-            )
-        if ping_pong_detected or (structural_evidence_available and unique_visual_states < 3):
-            hard_fails.append(
-                f"stop_motion_replica detected ping-pong or low visual diversity "
-                f"(unique_visual_states={unique_visual_states}, state_revisit_ratio={state_revisit_ratio:.2%}); requires >= 3 distinct beat states."
-            )
-        if luminance_flicker_events >= 2 and active_jump_count < min_jumps:
-            hard_fails.append(
-                f"stop_motion_replica detected global luminance flicker ({luminance_flicker_events} events) without structural subject change."
-            )
-        if not structural_evidence_available:
-            hard_fails.append(
-                "stop_motion_replica requires structural pixel evidence (frame_sig/struct_mad8) to rule out ping-pong loops or brightness flicker; manual visual verification required."
-            )
+        min_j = max(2, int(dur_s * 0.5))
+        if aj < min_j:
+            hard_fails.append(f"stop_motion_replica requires >= {min_j} distinct coalesced structural beat transitions (detected {aj}).")
+        if act_dup > 0.96:
+            hard_fails.append(f"stop_motion_replica duplicate frame ratio {act_dup:.2%} > 96% ceiling.")
+        if pp_det or (sea and uvs < 3):
+            hard_fails.append(f"stop_motion_replica detected ping-pong or low visual diversity (unique_visual_states={uvs}, revisit={srr:.2%}).")
+        if lfe >= 2 and aj < min_j:
+            hard_fails.append(f"stop_motion_replica detected global luminance flicker ({lfe} events) without structural change.")
+        if not sea:
+            hard_fails.append("stop_motion_replica requires structural pixel evidence (frame_sig/struct_mad8).")
         elif not hard_fails:
-            warnings.append(
-                "stop_motion_replica passed automated structural beat checks; confirm authentic subject motion via beat-by-beat human review."
-            )
+            warnings.append("stop_motion_replica passed automated structural beat checks; confirm authentic motion via human review.")
     elif motion_profile == "screen_rec":
-        if active_dup_ratio > 0.985 or (structural_evidence_available and unique_visual_states < 2):
-            hard_fails.append(
-                f"screen_rec appears static without real UI transitions (dup_ratio={active_dup_ratio:.2%}, unique_visual_states={unique_visual_states})."
-            )
+        if act_dup > 0.985 or (sea and uvs < 2):
+            hard_fails.append(f"screen_rec appears static without real UI transitions (dup_ratio={act_dup:.2%}, unique_visual_states={uvs}).")
     else:
-        dup_hard_limit = 0.01 if screen_recording else 0.10
-        if active_dup_ratio > dup_hard_limit:
-            hard_fails.append(
-                f"Active duplicate frame ratio {active_dup_ratio:.2%} > {dup_hard_limit:.0%} limit (raw={raw_dup_ratio:.2%})"
-            )
-        elif not screen_recording and active_dup_ratio > 0.05:
-            warnings.append(f"Active duplicate frame ratio {active_dup_ratio:.2%} > 5% warning (raw={raw_dup_ratio:.2%})")
-        elif not screen_recording and active_dup_ratio > 0.025:
-            warnings.append(f"Active duplicate frame ratio {active_dup_ratio:.2%} > 2.5% notice (raw={raw_dup_ratio:.2%})")
+        lim = 0.01 if screen_recording else 0.10
+        if act_dup > lim:
+            hard_fails.append(f"Active duplicate frame ratio {act_dup:.2%} > {lim:.0%} limit (raw={raw_dup:.2%})")
+        elif not screen_recording and act_dup > 0.025:
+            warnings.append(f"Active duplicate frame ratio {act_dup:.2%} > {'5% warning' if act_dup > 0.05 else '2.5% notice'} (raw={raw_dup:.2%})")
 
     if silent_pdp:
         if audio_info.get("has_audio"):
-            mstat = str(audio_info.get("measurement_status", "OK"))
-            sp = audio_info.get("sample_peak")
-            lufs = audio_info.get("integrated_lufs")
+            mstat, sp, lufs = str(audio_info.get("measurement_status", "OK")), audio_info.get("sample_peak"), audio_info.get("integrated_lufs")
             if mstat != "OK" or not _is_num(sp) or not _is_num(lufs):
                 incomplete = True
                 hard_fails.append(f"silent_pdp audio stream metrics unavailable ({mstat}).")
             elif float(sp) >= 1e-6 or float(lufs) > -70.0:
-                hard_fails.append(
-                    f"silent_pdp media contains non-silent audio stream (sample_peak={float(sp):.6f}, integrated_lufs={float(lufs):.2f} LUFS)."
-                )
+                hard_fails.append(f"silent_pdp media contains non-silent audio stream (sample_peak={float(sp):.6f}, integrated_lufs={float(lufs):.2f} LUFS).")
             else:
-                warnings.append(
-                    "silent_pdp mode enabled with pure digital-silence audio stream present (prefer stripping audio track)."
-                )
+                warnings.append("silent_pdp mode enabled with pure digital-silence audio stream present (prefer stripping audio track).")
     else:
         if not audio_info.get("has_audio"):
             hard_fails.append("Audio stream missing for non-silent_pdp media.")
         else:
-            mstat = str(audio_info.get("measurement_status", "OK"))
-            sp = audio_info.get("sample_peak")
-            tp = audio_info.get("true_peak_dbtp")
-            lufs = audio_info.get("integrated_lufs")
+            mstat, sp, tp, lufs = str(audio_info.get("measurement_status", "OK")), audio_info.get("sample_peak"), audio_info.get("true_peak_dbtp"), audio_info.get("integrated_lufs")
             if mstat != "OK" or not _is_num(sp) or not _is_num(tp) or not _is_num(lufs):
                 incomplete = True
                 hard_fails.append(f"Required audio metrics unavailable ({mstat}).")
             else:
-                sp_f = float(sp)
-                lufs_f = float(lufs)
-                if sp_f < 1e-6 or lufs_f <= -70.0:
-                    hard_fails.append(
-                        f"Audio track is pure digital silence (sample_peak={sp_f:.6f}, integrated_lufs={lufs_f:.2f} LUFS) for non-silent_pdp media."
-                    )
-                if sp_f >= 0.995:
-                    hard_fails.append(f"Audio sample clipping detected (sample_peak={sp_f:.4f} >= 0.995).")
-                tp_eval = audio_info.get("true_peak_dbtp_raw")
-                if tp_eval is None:
-                    tp_eval = tp
+                if float(sp) < 1e-6 or float(lufs) <= -70.0:
+                    hard_fails.append(f"Audio track is pure digital silence (sample_peak={float(sp):.6f}, integrated_lufs={float(lufs):.2f} LUFS).")
+                if float(sp) >= 0.995:
+                    hard_fails.append(f"Audio sample clipping detected (sample_peak={float(sp):.4f} >= 0.995).")
+                tp_eval = audio_info.get("true_peak_dbtp_raw") if audio_info.get("true_peak_dbtp_raw") is not None else tp
                 if not _is_num(tp_eval):
                     incomplete = True
                     hard_fails.append(f"Audio true peak value is non-finite ({tp_eval!r}).")
                 elif float(tp_eval) > -2.0:
                     hard_fails.append(f"Audio true peak {float(tp_eval):.4f} dBTP exceeds -2.0 dBTP hard ceiling.")
-                if not (-20.0 <= lufs_f <= -12.0):
-                    warnings.append(f"Integrated loudness {lufs_f:.2f} LUFS outside [-20.0, -12.0] LUFS warning window.")
-            a_start = audio_info.get("audio_start_s")
-            a_dur = audio_info.get("audio_duration_s")
-            a_cov = audio_info.get("audio_coverage_ratio")
-            expected_dur = (
-                float(planned_spec["total_dur_s"])
-                if (planned_spec and planned_spec.get("total_dur_s", 0) > 0)
-                else duration_s
-            )
-            if a_start is not None:
-                if a_start > 0.25 + 1e-6:
-                    hard_fails.append(f"Audio start delay {a_start:.3f}s exceeds 0.25s limit.")
-                elif a_start < -0.10 - 1e-6:
-                    hard_fails.append(
-                        f"Audio start offset {a_start:.3f}s leads video by more than 0.10s AAC priming allowance."
-                    )
-            if a_dur is not None and expected_dur > 0:
-                min_dur = expected_dur - max(0.25, 0.05 * duration_s)
-                if a_dur < min_dur - 1e-6 or (a_cov is not None and a_cov < 0.85 - 1e-6):
-                    hard_fails.append(
-                        f"Audio coverage too short (audio_duration_s={a_dur:.3f}s, expected>={min_dur:.3f}s, "
-                        f"coverage_ratio={a_cov if a_cov is not None else 0:.2%})."
-                    )
+                if not (-20.0 <= float(lufs) <= -12.0):
+                    warnings.append(f"Integrated loudness {float(lufs):.2f} LUFS outside [-20.0, -12.0] LUFS warning window.")
+            a_st, a_dur, a_cov = audio_info.get("audio_start_s"), audio_info.get("audio_duration_s"), audio_info.get("audio_coverage_ratio")
+            exp_d = float(planned_spec["total_dur_s"]) if (planned_spec and planned_spec.get("total_dur_s", 0) > 0) else dur_s
+            if a_st is not None:
+                if a_st > 0.25 + 1e-6:
+                    hard_fails.append(f"Audio start delay {a_st:.3f}s exceeds 0.25s limit.")
+                elif a_st < -0.10 - 1e-6:
+                    hard_fails.append(f"Audio start offset {a_st:.3f}s leads video by more than 0.10s AAC priming allowance.")
+            if a_dur is not None and exp_d > 0:
+                min_d = exp_d - max(0.25, 0.05 * dur_s)
+                if a_dur < min_d - 1e-6 or (a_cov is not None and a_cov < 0.85 - 1e-6):
+                    hard_fails.append(f"Audio coverage too short (audio_duration_s={a_dur:.3f}s, expected>={min_d:.3f}s, coverage_ratio={a_cov or 0:.2%}).")
 
-    checks_run = [
-        "black_frames",
-        "active_freeze",
-        "active_dup_ratio",
-        "cfr_timing",
-    ]
-    checks_missing = [
-        "rotation_sar",
-        "ransac_pseudo_static",
-        "cut_flash_jump",
-        "whisper_phantom_speech",
-        "audio_sine_hum_spectrum",
-        "subject_framing_margin",
-    ]
+    checks_run = ["black_frames", "active_freeze", "active_dup_ratio", "cfr_timing"]
+    checks_missing = ["rotation_sar", "ransac_pseudo_static", "cut_flash_jump", "whisper_phantom_speech", "audio_sine_hum_spectrum", "subject_framing_margin"]
     ci = color_info or {}
-    c_space = ci.get("color_space", "")
-    c_trc = ci.get("color_trc", "")
-    c_prim = ci.get("color_primaries", "")
-    is_hdr_stream = c_trc in ("smpte2084", "arib-std-b67") or c_prim.startswith("bt2020") or c_space.startswith("bt2020")
+    c_sp, c_trc, c_pr = ci.get("color_space", ""), ci.get("color_trc", ""), ci.get("color_primaries", "")
     spec_cs = str((spec_obj.get("output") or {}).get("color_space") or "").strip().lower() if isinstance(spec_obj, dict) else ""
-    if is_hdr_stream:
+    if c_trc in ("smpte2084", "arib-std-b67") or c_pr.startswith("bt2020") or c_sp.startswith("bt2020"):
         checks_run.append("color_space_sdr")
-        hard_fails.append(f"HDR/wide-gamut stream detected (space={c_space or 'unset'}, trc={c_trc or 'unset'}, primaries={c_prim or 'unset'}); expected BT.709 SDR.")
-    elif c_space or c_trc or c_prim:
+        hard_fails.append(f"HDR/wide-gamut stream detected (space={c_sp or 'unset'}, trc={c_trc or 'unset'}, primaries={c_pr or 'unset'}); expected BT.709 SDR.")
+    elif c_sp or c_trc or c_pr:
         checks_run.append("color_space_sdr")
-        if spec_cs and c_space and c_space != spec_cs:
-            warnings.append(f"Output color_space '{c_space}' != spec output.color_space '{spec_cs}'.")
+        if spec_cs and c_sp and c_sp != spec_cs:
+            warnings.append(f"Output color_space '{c_sp}' != spec output.color_space '{spec_cs}'.")
     else:
         checks_missing.append("color_space_sdr")
     if not silent_pdp:
         checks_run.extend(["audio_sample_peak", "audio_true_peak_dbtp", "audio_integrated_lufs", "audio_coverage_sync"])
 
     if framing_padding is not None:
-        fp_status = str(framing_padding.get("status") or "INCOMPLETE")
-        fp_reasons = [str(r) for r in (framing_padding.get("reason_codes") or [])]
-        if fp_status == "PASS":
+        fp_st = str(framing_padding.get("status") or "INCOMPLETE")
+        fp_r = [str(r) for r in (framing_padding.get("reason_codes") or [])]
+        if fp_st in ("PASS", "WARN", "HARD_FAIL"):
             checks_run.append("framing_padding")
-        elif fp_status == "WARN":
-            checks_run.append("framing_padding")
-            warnings.append(
-                f"Framing padding suspect ({', '.join(fp_reasons) or 'BLUR_PAD_SUSPECT'}): "
-                f"scores={framing_padding.get('scores')}."
-            )
-        elif fp_status == "HARD_FAIL":
-            checks_run.append("framing_padding")
-            hard_fails.append(
-                f"Framing padding detected ({', '.join(fp_reasons) or 'FRAMING_PADDING'}): "
-                f"scores={framing_padding.get('scores')}."
-            )
+            if fp_st == "WARN":
+                warnings.append(f"Framing padding suspect ({', '.join(fp_r) or 'BLUR_PAD_SUSPECT'}): scores={framing_padding.get('scores')}.")
+            elif fp_st == "HARD_FAIL":
+                hard_fails.append(f"Framing padding detected ({', '.join(fp_r) or 'FRAMING_PADDING'}): scores={framing_padding.get('scores')}.")
         else:
             checks_missing.append("framing_padding")
-            all_exempt_only = (
-                total_pairs > 0
-                and active_pairs == 0
-                and "ALL_EXEMPT_FRAMES" in fp_reasons
-            )
-            if not all_exempt_only:
+            if not (tot_p > 0 and act_p == 0 and "ALL_EXEMPT_FRAMES" in fp_r):
                 incomplete = True
-            hard_fails.append(
-                f"Framing padding probe incomplete ({', '.join(fp_reasons) or 'FRAMING_PROBE_INCOMPLETE'})."
-            )
+            hard_fails.append(f"Framing padding probe incomplete ({', '.join(fp_r) or 'FRAMING_PROBE_INCOMPLETE'}).")
     else:
         checks_missing.append("framing_padding")
 
@@ -2854,66 +1625,36 @@ def _evaluate_probe_metrics(
         if not planned_spec.get("valid", False):
             hard_fails.append(f"Provided --spec failed plan validation: {planned_spec.get('errors')}")
         if isinstance(out, dict):
-            ew, eh, efps = out.get("width"), out.get("height"), out.get("fps")
-            epix = out.get("pix_fmt")
+            ew, eh, efps, epix = out.get("width"), out.get("height"), out.get("fps"), out.get("pix_fmt")
             if _is_int(ew) and _is_int(eh) and (width != ew or height != eh):
                 hard_fails.append(f"Output dimensions {width}x{height} != spec output {ew}x{eh}.")
             if _is_int(efps) and fps > 0 and abs(fps - float(efps)) > 0.05:
                 hard_fails.append(f"Output fps {fps} != spec output.fps {efps}.")
             if isinstance(epix, str) and epix and pix_fmt and pix_fmt != epix:
                 warnings.append(f"Output pix_fmt '{pix_fmt}' != spec output.pix_fmt '{epix}'.")
-        edur = planned_spec.get("total_dur_s", 0.0)
-        if edur > 0 and duration_s > 0:
-            tol = max(0.15, 2.0 / (fps if fps > 0 else 24.0))
-            if abs(duration_s - edur) > tol:
-                hard_fails.append(f"Output duration {duration_s:.3f}s != planned spec duration {edur:.3f}s (tol={tol:.3f}s).")
-        eframes = planned_spec.get("total_frames")
-        if _is_int(eframes) and eframes > 0 and frame_count != eframes:
-            hard_fails.append(f"Output frame_count {frame_count} != planned spec total_frames {eframes}.")
+        edur, efrm = planned_spec.get("total_dur_s", 0.0), planned_spec.get("total_frames")
+        if edur > 0 and dur_s > 0 and abs(dur_s - edur) > max(0.15, 2.0 / (fps if fps > 0 else 24.0)):
+            hard_fails.append(f"Output duration {dur_s:.3f}s != planned spec duration {edur:.3f}s.")
+        if _is_int(efrm) and efrm > 0 and fc != efrm:
+            hard_fails.append(f"Output frame_count {fc} != planned spec total_frames {efrm}.")
 
-    passed = (len(hard_fails) == 0) and (not incomplete)
-    status = "INCOMPLETE" if incomplete else ("PASS" if passed else "FAIL")
+    passed = (not hard_fails) and (not incomplete)
     return {
-        "status": status,
-        "backend": backend,
-        "black_profile": black_profile,
-        "motion_profile": motion_profile,
-        "pass": passed,
-        "layer1_coverage_complete": False,
-        "checks_run": checks_run,
-        "checks_missing": checks_missing,
+        "status": "INCOMPLETE" if incomplete else ("PASS" if passed else "FAIL"),
+        "backend": backend, "black_profile": black_profile, "motion_profile": motion_profile,
+        "pass": passed, "layer1_coverage_complete": False, "checks_run": checks_run, "checks_missing": checks_missing,
         "video": {
-            "width": width,
-            "height": height,
-            "fps": fps,
-            "pix_fmt": pix_fmt,
-            "color_space": c_space,
-            "color_trc": c_trc,
-            "color_primaries": c_prim,
-            "frame_count": frame_count,
-            "duration_s": duration_s,
-            "black_frames_hard_s": black_hard,
-            "black_frames_warn_s": black_warn,
-            "raw_dup_ratio": raw_dup_ratio,
-            "active_dup_ratio": active_dup_ratio,
-            "active_jump_count": active_jump_count,
-            "unique_visual_states": unique_visual_states,
-            "state_revisit_ratio": state_revisit_ratio,
-            "ping_pong_detected": ping_pong_detected,
-            "luminance_flicker_events": luminance_flicker_events,
-            "structural_evidence_available": structural_evidence_available,
-            "web_recording_dup_ratio": web_rec_dup_ratio,
-            "raw_max_freeze_s": raw_freeze_max,
-            "active_max_freeze_s": active_freeze_max,
-            "vfr_detected": bool(stats.get("vfr_detected", False)),
-            "vfr_irregular_ratio": stats.get("vfr_irregular_ratio", 0.0),
-            "max_dt_dev_ms": stats.get("max_dt_dev_ms", 0.0),
-            "exempt_ranges_s": [list(r) for r in exempt_ranges],
+            "width": width, "height": height, "fps": fps, "pix_fmt": pix_fmt,
+            "color_space": c_sp, "color_trc": c_trc, "color_primaries": c_pr,
+            "frame_count": fc, "duration_s": dur_s, "black_frames_hard_s": bh, "black_frames_warn_s": bw,
+            "raw_dup_ratio": raw_dup, "active_dup_ratio": act_dup, "active_jump_count": aj,
+            "unique_visual_states": uvs, "state_revisit_ratio": srr, "ping_pong_detected": pp_det,
+            "luminance_flicker_events": lfe, "structural_evidence_available": sea, "web_recording_dup_ratio": wr_dup,
+            "raw_max_freeze_s": raw_frz, "active_max_freeze_s": act_frz,
+            "vfr_detected": bool(stats.get("vfr_detected", False)), "vfr_irregular_ratio": stats.get("vfr_irregular_ratio", 0.0),
+            "max_dt_dev_ms": stats.get("max_dt_dev_ms", 0.0), "exempt_ranges_s": [list(r) for r in exempt_ranges],
         },
-        "audio": audio_info,
-        "framing_padding": framing_padding,
-        "hard_fails": hard_fails,
-        "warnings": warnings,
+        "audio": audio_info, "framing_padding": framing_padding, "hard_fails": hard_fails, "warnings": warnings,
     }
 
 
@@ -2923,12 +1664,12 @@ def cmd_env(_args: argparse.Namespace) -> int:
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
-    spec_path = Path(args.spec)
-    if not spec_path.exists():
-        print(_dump_json({"valid": False, "errors": [f"File not found: {spec_path}"]}))
+    sp = Path(args.spec)
+    if not sp.exists():
+        print(_dump_json({"valid": False, "errors": [f"File not found: {sp}"]}))
         return 1
     try:
-        spec = load_json_strict(spec_path.read_text(encoding="utf-8"))
+        spec = load_json_strict(sp.read_text(encoding="utf-8"))
     except (ValueError, json.JSONDecodeError, OSError) as exc:
         print(_dump_json({"valid": False, "errors": [f"Invalid JSON: {exc}"]}))
         return 1
@@ -2939,134 +1680,62 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
 def cmd_probe(args: argparse.Namespace) -> int:
     try:
-        media_path = Path(args.media)
-        if not media_path.exists():
-            print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": [f"Media not found: {media_path}"]}))
+        mp = Path(args.media)
+        if not mp.exists():
+            print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": [f"Media not found: {mp}"]}))
             return 2
-
-        exempt_ranges: list[tuple[float, float]] = []
-        web_recording_ranges: list[tuple[float, float]] = []
-        silent_pdp = bool(args.silent_pdp)
-        spec_obj: dict[str, Any] | None = None
-        planned_spec: dict[str, Any] | None = None
-
+        exempts, web_r, silent_pdp = [], [], bool(args.silent_pdp)
+        spec_obj = planned = None
         if args.spec:
             if args.exempt:
-                print(
-                    _dump_json(
-                        {
-                            "status": "FAIL",
-                            "pass": False,
-                            "hard_fails": ["Cannot combine --exempt with --spec; declare static_exempt_ranges inside assembly_spec.json."],
-                        }
-                    )
-                )
+                print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": ["Cannot combine --exempt with --spec; declare static_exempt_ranges inside assembly_spec.json."]}))
                 return 2
-            spec_path = Path(args.spec)
-            if not spec_path.exists():
-                print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": [f"Spec not found: {spec_path}"]}))
+            sp = Path(args.spec)
+            if not sp.exists():
+                print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": [f"Spec not found: {sp}"]}))
                 return 2
-            spec_obj = load_json_strict(spec_path.read_text(encoding="utf-8"))
+            spec_obj = load_json_strict(sp.read_text(encoding="utf-8"))
             if not isinstance(spec_obj, dict):
                 print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": ["Spec root must be JSON object."]}))
                 return 2
-            planned_spec = analyze_assembly_spec(spec_obj, allow_post_exec=True)
-            spec_audio_mode = spec_obj.get("audio_mode")
-            if args.silent_pdp and spec_audio_mode != "silent_pdp":
-                print(
-                    _dump_json(
-                        {
-                            "status": "FAIL",
-                            "pass": False,
-                            "hard_fails": [
-                                f"Conflicting --silent-pdp flag with --spec audio_mode={spec_audio_mode!r}."
-                            ],
-                        }
-                    )
-                )
+            planned = analyze_assembly_spec(spec_obj, allow_post_exec=True)
+            sam = spec_obj.get("audio_mode")
+            if args.silent_pdp and sam != "silent_pdp":
+                print(_dump_json({"status": "FAIL", "pass": False, "hard_fails": [f"Conflicting --silent-pdp flag with --spec audio_mode={sam!r}."]}))
                 return 2
-            if spec_audio_mode == "silent_pdp":
+            if sam == "silent_pdp":
                 silent_pdp = True
             for ex in spec_obj.get("static_exempt_ranges", []) or []:
                 if isinstance(ex, dict) and _is_num(ex.get("t0")) and _is_num(ex.get("t1")) and float(ex["t1"]) > float(ex["t0"]):
-                    exempt_ranges.append((float(ex["t0"]), float(ex["t1"])))
-            segs_list = spec_obj.get("segments") or []
-            tl_list = (planned_spec or {}).get("timeline") or []
-            for idx, seg in enumerate(segs_list):
-                if isinstance(seg, dict) and seg.get("source_type") == "web_recording" and idx < len(tl_list):
-                    rec = tl_list[idx]
-                    r0, r1 = rec.get("out_t0"), rec.get("out_t1")
+                    exempts.append((float(ex["t0"]), float(ex["t1"])))
+            tl = (planned or {}).get("timeline") or []
+            for idx, seg in enumerate(spec_obj.get("segments") or []):
+                if isinstance(seg, dict) and seg.get("source_type") == "web_recording" and idx < len(tl):
+                    r0, r1 = tl[idx].get("out_t0"), tl[idx].get("out_t1")
                     if _is_num(r0) and _is_num(r1) and float(r1) > float(r0):
-                        web_recording_ranges.append((float(r0), float(r1)))
-
+                        web_r.append((float(r0), float(r1)))
         for raw_ex in args.exempt or []:
-            exempt_ranges.append(_parse_exempt_arg(raw_ex))
+            exempts.append(_parse_exempt_arg(raw_ex))
 
-        backend = args.backend
-        ffmpeg_bin = shutil.which("ffmpeg")
-        ffprobe_bin = shutil.which("ffprobe")
-        has_pyav = _has_mod("av")
+        mprof = args.motion_profile
+        if spec_obj and isinstance(spec_obj.get("motion_profile"), str) and spec_obj["motion_profile"].strip() in VALID_MOTION_PROFILES and mprof == "standard":
+            mprof = spec_obj["motion_profile"].strip()
 
-        motion_profile = args.motion_profile
-        if spec_obj is not None and isinstance(spec_obj.get("motion_profile"), str):
-            spec_mp = spec_obj["motion_profile"].strip()
-            if spec_mp in VALID_MOTION_PROFILES and motion_profile == "standard":
-                motion_profile = spec_mp
-
-        if backend == "pyav" or (backend == "auto" and has_pyav):
-            if not has_pyav:
+        ff_bin, fp_bin, has_av = shutil.which("ffmpeg"), shutil.which("ffprobe"), _has_mod("av")
+        if args.backend == "pyav" or (args.backend == "auto" and has_av):
+            if not has_av:
                 print(_dump_json({"status": "SKIPPED_NO_MEDIA_BACKEND", "pass": None, "reason": "Requested backend 'pyav' is not installed."}))
                 return 2
-            res = _probe_with_pyav(
-                media_path,
-                exempt_ranges,
-                silent_pdp,
-                bool(args.screen_recording),
-                args.black_profile,
-                spec_obj=spec_obj,
-                planned_spec=planned_spec,
-                web_recording_ranges=web_recording_ranges,
-                motion_profile=motion_profile,
-            )
-            print(_dump_json(res))
-            if res.get("status") == "INCOMPLETE":
-                return 2
-            return 0 if res["pass"] else 1
-
-        if backend in ("auto", "ffmpeg_cli") and ffmpeg_bin and ffprobe_bin:
-            res = _probe_with_ffmpeg_cli(
-                media_path,
-                ffmpeg_bin,
-                ffprobe_bin,
-                exempt_ranges,
-                silent_pdp,
-                bool(args.screen_recording),
-                args.black_profile,
-                spec_obj=spec_obj,
-                planned_spec=planned_spec,
-                web_recording_ranges=web_recording_ranges,
-                motion_profile=motion_profile,
-            )
-            print(_dump_json(res))
-            if res.get("status") == "INCOMPLETE":
-                return 2
-            return 0 if res["pass"] else 1
-
-        print(
-            _dump_json(
-                {
-                    "status": "SKIPPED_NO_MEDIA_BACKEND",
-                    "pass": None,
-                    "reason": "Neither PyAV nor ffmpeg+ffprobe was found in the current Python/OS environment.",
-                }
-            )
-        )
-        return 2
-    except (ValueError, OSError, subprocess.SubprocessError) as exc:
-        print(_dump_json({"status": "ERROR", "pass": False, "hard_fails": [f"Probe input/execution error: {exc}"]}))
-        return 2
+            res = _probe_with_pyav(mp, exempts, silent_pdp, bool(args.screen_recording), args.black_profile, spec_obj=spec_obj, planned_spec=planned, web_recording_ranges=web_r, motion_profile=mprof)
+        elif args.backend in ("auto", "ffmpeg_cli") and ff_bin and fp_bin:
+            res = _probe_with_ffmpeg_cli(mp, ff_bin, fp_bin, exempts, silent_pdp, bool(args.screen_recording), args.black_profile, spec_obj=spec_obj, planned_spec=planned, web_recording_ranges=web_r, motion_profile=mprof)
+        else:
+            print(_dump_json({"status": "SKIPPED_NO_MEDIA_BACKEND", "pass": None, "reason": "Neither PyAV nor ffmpeg+ffprobe was found."}))
+            return 2
+        print(_dump_json(res))
+        return 2 if res.get("status") == "INCOMPLETE" else (0 if res["pass"] else 1)
     except Exception as exc:
-        print(_dump_json({"status": "ERROR", "pass": False, "hard_fails": [f"Probe unexpected media error: {exc}"]}))
+        print(_dump_json({"status": "ERROR", "pass": False, "hard_fails": [f"Probe error: {exc}"]}))
         return 2
 
 
@@ -3082,50 +1751,21 @@ def _bicubic_resize_1d(arr: Any, out_len: int, axis: int, np_mod: Any) -> Any:
     in_len = int(arr.shape[axis])
     if in_len == out_len:
         return arr
-    dst = np_mod.arange(out_len, dtype=np_mod.float64)
-    src = (dst + 0.5) * (in_len / float(out_len)) - 0.5
+    src = (np_mod.arange(out_len, dtype=np_mod.float64) + 0.5) * (in_len / float(out_len)) - 0.5
     i0 = np_mod.floor(src).astype(np_mod.int64)
-    frac = src - i0
-    a = -0.5
-
-    t_m1 = 1.0 + frac
-    w_m1 = a * (t_m1 ** 3) - 5.0 * a * (t_m1 ** 2) + 8.0 * a * t_m1 - 4.0 * a
-    t_0 = frac
-    w_0 = (a + 2.0) * (t_0 ** 3) - (a + 3.0) * (t_0 ** 2) + 1.0
-    t_1 = 1.0 - frac
-    w_1 = (a + 2.0) * (t_1 ** 3) - (a + 3.0) * (t_1 ** 2) + 1.0
-    t_2 = 2.0 - frac
-    w_2 = a * (t_2 ** 3) - 5.0 * a * (t_2 ** 2) + 8.0 * a * t_2 - 4.0 * a
-
-    w_sum = w_m1 + w_0 + w_1 + w_2
-    w_m1 = (w_m1 / w_sum).astype(np_mod.float32)
-    w_0 = (w_0 / w_sum).astype(np_mod.float32)
-    w_1 = (w_1 / w_sum).astype(np_mod.float32)
-    w_2 = (w_2 / w_sum).astype(np_mod.float32)
-
-    idx_m1 = np_mod.clip(i0 - 1, 0, in_len - 1)
-    idx_0 = np_mod.clip(i0, 0, in_len - 1)
-    idx_1 = np_mod.clip(i0 + 1, 0, in_len - 1)
-    idx_2 = np_mod.clip(i0 + 2, 0, in_len - 1)
-
+    f, a = src - i0, -0.5
+    tm1, t0, t1, t2 = 1.0 + f, f, 1.0 - f, 2.0 - f
+    ws = [a * (tm1 ** 3) - 5.0 * a * (tm1 ** 2) + 8.0 * a * tm1 - 4.0 * a, (a + 2.0) * (t0 ** 3) - (a + 3.0) * (t0 ** 2) + 1.0, (a + 2.0) * (t1 ** 3) - (a + 3.0) * (t1 ** 2) + 1.0, a * (t2 ** 3) - 5.0 * a * (t2 ** 2) + 8.0 * a * t2 - 4.0 * a]
+    wsum = sum(ws)
+    wn = [(w / wsum).astype(np_mod.float32) for w in ws]
+    idxs = [np_mod.clip(i0 + off, 0, in_len - 1) for off in (-1, 0, 1, 2)]
     if axis == 1:
-        return (
-            arr[:, idx_m1] * w_m1[None, :]
-            + arr[:, idx_0] * w_0[None, :]
-            + arr[:, idx_1] * w_1[None, :]
-            + arr[:, idx_2] * w_2[None, :]
-        )
-    return (
-        arr[idx_m1, :] * w_m1[:, None]
-        + arr[idx_0, :] * w_0[:, None]
-        + arr[idx_1, :] * w_1[:, None]
-        + arr[idx_2, :] * w_2[:, None]
-    )
+        return sum(arr[:, ix] * w[None, :] for ix, w in zip(idxs, wn))
+    return sum(arr[ix, :] * w[:, None] for ix, w in zip(idxs, wn))
 
 
 def _bicubic_resize_plane(plane: Any, out_h: int, out_w: int, np_mod: Any) -> Any:
-    tmp = _bicubic_resize_1d(plane.astype(np_mod.float32), out_w, 1, np_mod)
-    return _bicubic_resize_1d(tmp, out_h, 0, np_mod)
+    return _bicubic_resize_1d(_bicubic_resize_1d(plane.astype(np_mod.float32), out_w, 1, np_mod), out_h, 0, np_mod)
 
 
 def _rotation_from_display_matrix(raw_bytes: bytes) -> int | None:
@@ -3135,64 +1775,45 @@ def _rotation_from_display_matrix(raw_bytes: bytes) -> int | None:
         m = struct.unpack("9i", raw_bytes[:36])
     except struct.error:
         return None
-    s0 = math.hypot(float(m[0]), float(m[3]))
-    s1 = math.hypot(float(m[1]), float(m[4]))
+    s0, s1 = math.hypot(float(m[0]), float(m[3])), math.hypot(float(m[1]), float(m[4]))
     if s0 <= 1e-6 or s1 <= 1e-6:
         return None
-    ccw_deg = -math.degrees(math.atan2(float(m[1]) / s1, float(m[0]) / s0))
-    if not math.isfinite(ccw_deg):
-        return None
-    return (int(round((-ccw_deg) / 90.0)) * 90) % 360
+    ccw = -math.degrees(math.atan2(float(m[1]) / s1, float(m[0]) / s0))
+    return (int(round((-ccw) / 90.0)) * 90) % 360 if math.isfinite(ccw) else None
 
 
 def _extract_side_data_rotation(side_data: Any) -> int | None:
     if not side_data:
         return None
-    items: list[tuple[str, Any]] = []
-    if hasattr(side_data, "keys"):
-        for k in side_data.keys():
-            items.append((str(k), side_data[k]))
-    else:
-        for entry in side_data:
-            tname = str(getattr(entry, "type", "") or getattr(entry, "name", "") or entry)
-            items.append((tname, entry))
+    items = [(str(k), side_data[k]) for k in side_data.keys()] if hasattr(side_data, "keys") else [(str(getattr(e, "type", "") or getattr(e, "name", "") or e), e) for e in side_data]
     for kname, val in items:
         if "DISPLAYMATRIX" not in kname.upper() and "ROTAT" not in kname.upper():
             continue
-        rot_attr = getattr(val, "rotation", None)
-        if _is_num(rot_attr):
-            return (int(round((-float(rot_attr)) / 90.0)) * 90) % 360
+        if _is_num(ra := getattr(val, "rotation", None)):
+            return (int(round((-float(ra)) / 90.0)) * 90) % 360
         try:
             raw = bytes(val)
         except Exception:
             raw = b""
-        if len(raw) >= 36:
-            parsed = _rotation_from_display_matrix(raw)
-            if parsed is not None:
-                return parsed
+        if len(raw) >= 36 and (p := _rotation_from_display_matrix(raw)) is not None:
+            return p
     return None
 
 
 def _extract_stream_rotation(stream: Any, frame: Any = None) -> int:
     if frame is not None:
-        frot = getattr(frame, "rotation", None)
-        if _is_num(frot) and abs(float(frot)) > 1e-3:
-            return (int(round((-float(frot)) / 90.0)) * 90) % 360
-        sd_rot = _extract_side_data_rotation(getattr(frame, "side_data", None))
-        if sd_rot is not None and sd_rot != 0:
-            return sd_rot
-    stream_sd_rot = _extract_side_data_rotation(getattr(stream, "side_data", None))
-    if stream_sd_rot is not None and stream_sd_rot != 0:
-        return stream_sd_rot
+        if _is_num(fr := getattr(frame, "rotation", None)) and abs(float(fr)) > 1e-3:
+            return (int(round((-float(fr)) / 90.0)) * 90) % 360
+        if (sr := _extract_side_data_rotation(getattr(frame, "side_data", None))):
+            return sr
+    if (ssr := _extract_side_data_rotation(getattr(stream, "side_data", None))):
+        return ssr
     for obj in (stream, frame):
-        md = getattr(obj, "metadata", None) or {}
-        if isinstance(md, dict):
+        if isinstance(md := getattr(obj, "metadata", None), dict):
             for k, v in md.items():
                 if isinstance(k, str) and k.strip().lower() == "rotate":
-                    try:
-                        return (int(round(float(v) / 90.0)) * 90) % 360
-                    except (TypeError, ValueError):
-                        pass
+                    if (fv := _safe_float(v)) is not None:
+                        return (int(round(fv / 90.0)) * 90) % 360
     return 0
 
 
@@ -3201,45 +1822,33 @@ def _parse_sar_ratio(raw_sar: object) -> float:
         return 1.0
     if isinstance(raw_sar, (int, float, Fraction)):
         try:
-            val = float(raw_sar)
-            return val if (math.isfinite(val) and val > 0.0) else 1.0
-        except (TypeError, ValueError, ZeroDivisionError):
+            v = float(raw_sar)
+            return v if (math.isfinite(v) and v > 0.0) else 1.0
+        except Exception:
             return 1.0
     s = str(raw_sar).strip()
     if not s or s.upper() == "N/A":
         return 1.0
     for sep in (":", "/"):
         if sep in s:
-            parts = s.split(sep, 1)
             try:
-                num = float(parts[0].strip())
-                den = float(parts[1].strip())
-                if num > 0.0 and den > 0.0 and math.isfinite(num / den):
-                    return num / den
-            except (ValueError, ZeroDivisionError):
+                n, d = (float(p.strip()) for p in s.split(sep, 1))
+                return (n / d) if (n > 0 and d > 0 and math.isfinite(n / d)) else 1.0
+            except Exception:
                 return 1.0
-            return 1.0
-    val_f = _safe_float(s)
-    return val_f if (val_f is not None and val_f > 0.0) else 1.0
+    v = _safe_float(s)
+    return v if (v is not None and v > 0.0) else 1.0
 
 
 def _extract_ffprobe_rotation(stream_meta: dict[str, Any]) -> int:
     for entry in stream_meta.get("side_data_list") or []:
-        if not isinstance(entry, dict):
-            continue
-        sd_type = str(entry.get("side_data_type") or "").upper()
-        if "DISPLAY MATRIX" not in sd_type and "ROTAT" not in sd_type:
-            continue
-        rot_val = _safe_float(entry.get("rotation"))
-        if rot_val is not None and abs(rot_val) > 1e-3:
-            return (int(round((-rot_val) / 90.0)) * 90) % 360
-    tags = stream_meta.get("tags") or {}
-    if isinstance(tags, dict):
+        if isinstance(entry, dict) and any(tok in str(entry.get("side_data_type") or "").upper() for tok in ("DISPLAY MATRIX", "ROTAT")):
+            if (rv := _safe_float(entry.get("rotation"))) is not None and abs(rv) > 1e-3:
+                return (int(round((-rv) / 90.0)) * 90) % 360
+    if isinstance(tags := stream_meta.get("tags"), dict):
         for k, v in tags.items():
-            if isinstance(k, str) and k.strip().lower() == "rotate":
-                rot_val = _safe_float(v)
-                if rot_val is not None:
-                    return (int(round(rot_val / 90.0)) * 90) % 360
+            if isinstance(k, str) and k.strip().lower() == "rotate" and (rv := _safe_float(v)) is not None:
+                return (int(round(rv / 90.0)) * 90) % 360
     return 0
 
 
@@ -3248,139 +1857,72 @@ def _compute_display_dims(width: int, height: int, sar: float, rotation_deg: int
         return (0, 0)
     dw, dh = int(width), int(height)
     if math.isfinite(sar) and sar > 0.0 and abs(sar - 1.0) > 1e-3:
-        if sar > 1.0:
-            dw = max(1, int(round(dw * sar)))
-        else:
-            dh = max(1, int(round(dh / sar)))
-    if rotation_deg in (90, 270):
-        return (dh, dw)
-    return (dw, dh)
+        dw, dh = (max(1, int(round(dw * sar))), dh) if sar > 1.0 else (dw, max(1, int(round(dh / sar))))
+    return (dh, dw) if rotation_deg in (90, 270) else (dw, dh)
 
 
 def _compute_pre_rot_work_dims(width: int, height: int, sar: float, max_dim: int = FRAMING_PROBE_WORK_MAX_DIM) -> tuple[int, int]:
     if width <= 0 or height <= 0:
         return (0, 0)
-    w_sar, h_sar = int(width), int(height)
-    if math.isfinite(sar) and sar > 0.0 and abs(sar - 1.0) > 1e-3:
-        if sar > 1.0:
-            w_sar = max(1, int(round(w_sar * sar)))
-        else:
-            h_sar = max(1, int(round(h_sar / sar)))
-    longest = max(w_sar, h_sar)
-    if longest <= max_dim:
-        return (w_sar, h_sar)
-    scale = max_dim / float(longest)
-    tw = max(16, int(round(w_sar * scale)))
-    th = max(16, int(round(h_sar * scale)))
-    if tw % 2 != 0 and tw > 16:
-        tw -= 1
-    if th % 2 != 0 and th > 16:
-        th -= 1
-    return (tw, th)
+    ws, hs = _compute_display_dims(width, height, sar, 0)
+    if max(ws, hs) <= max_dim:
+        return (ws, hs)
+    sc = max_dim / float(max(ws, hs))
+    tw, th = max(16, int(round(ws * sc))), max(16, int(round(hs * sc)))
+    return (tw - (tw % 2 if tw > 16 else 0), th - (th % 2 if th > 16 else 0))
 
 
 def _rotate_ndarray(arr: Any, rotation_deg: int, np_mod: Any) -> Any:
-    if rotation_deg == 90:
-        return np_mod.rot90(arr, k=-1)
-    if rotation_deg == 180:
-        return np_mod.rot90(arr, k=2)
-    if rotation_deg == 270:
-        return np_mod.rot90(arr, k=1)
-    return arr
+    return np_mod.rot90(arr, k={90: -1, 180: 2, 270: 1}[rotation_deg]) if rotation_deg in (90, 180, 270) else arr
 
 
-def _fp_empty_scores() -> dict[str, float]:
+def _fp_make_incomplete_result(*, backend: str, reason_codes: list[str], notes: list[str], screen_recording: bool = False, display_width: int = 0, display_height: int = 0, rotation_deg: int = 0, sar: float = 1.0, duration_s: float = 0.0, sampled_timestamps_s: list[float] | None = None, valid_frame_count: int = 0, skipped_dark_frames: int = 0) -> dict[str, Any]:
+    codes = list(dict.fromkeys([*reason_codes, "FRAMING_PROBE_INCOMPLETE"]))
     return {
-        "letterbox_ratio": 0.0,
-        "pillarbox_ratio": 0.0,
-        "blur_pad_ratio": 0.0,
-        "blur_pad_feather_ratio": 0.0,
-        "max_border_depth_ratio": 0.0,
-    }
-
-
-def _fp_make_incomplete_result(
-    *,
-    backend: str,
-    reason_codes: list[str],
-    notes: list[str],
-    screen_recording: bool = False,
-    display_width: int = 0,
-    display_height: int = 0,
-    rotation_deg: int = 0,
-    sar: float = 1.0,
-    duration_s: float = 0.0,
-    sampled_timestamps_s: list[float] | None = None,
-    valid_frame_count: int = 0,
-    skipped_dark_frames: int = 0,
-) -> dict[str, Any]:
-    dedup_codes: list[str] = []
-    for c in reason_codes:
-        if c not in dedup_codes:
-            dedup_codes.append(c)
-    if "FRAMING_PROBE_INCOMPLETE" not in dedup_codes:
-        dedup_codes.append("FRAMING_PROBE_INCOMPLETE")
-    return {
-        "algorithm_version": FRAMING_PROBE_ALGORITHM_VERSION,
-        "status": "INCOMPLETE",
-        "verdict": "INCOMPLETE",
-        "backend": backend,
-        "screen_recording_context": bool(screen_recording),
-        "reason_codes": dedup_codes,
-        "display_width": int(display_width),
-        "display_height": int(display_height),
-        "rotation_deg": int(rotation_deg),
+        "algorithm_version": FRAMING_PROBE_ALGORITHM_VERSION, "status": "INCOMPLETE", "verdict": "INCOMPLETE",
+        "backend": backend, "screen_recording_context": bool(screen_recording), "reason_codes": codes,
+        "display_width": int(display_width), "display_height": int(display_height), "rotation_deg": int(rotation_deg),
         "sar": round(float(sar) if (math.isfinite(sar) and sar > 0.0) else 1.0, 6),
         "duration_s": round(float(duration_s) if math.isfinite(duration_s) else 0.0, 4),
-        "sampled_timestamps_s": list(sampled_timestamps_s or []),
-        "valid_frame_count": int(valid_frame_count),
+        "sampled_timestamps_s": list(sampled_timestamps_s or []), "valid_frame_count": int(valid_frame_count),
         "skipped_dark_frames": int(skipped_dark_frames),
-        "scores": _fp_empty_scores(),
-        "detections": [],
-        "notes": list(notes),
+        "scores": {"letterbox_ratio": 0.0, "pillarbox_ratio": 0.0, "blur_pad_ratio": 0.0, "blur_pad_feather_ratio": 0.0, "max_border_depth_ratio": 0.0},
+        "detections": [], "notes": list(notes),
     }
 
 
 def _fp_gaussian_blur_2d(arr: Any, sigma: float, np_mod: Any) -> Any:
     if sigma <= 0.3:
         return arr.astype(np_mod.float32)
-    radius = max(1, int(round(3.0 * sigma)))
-    x = np_mod.arange(-radius, radius + 1, dtype=np_mod.float32)
-    kernel = np_mod.exp(-0.5 * (x / max(sigma, 1e-3)) ** 2)
-    kernel = kernel / float(kernel.sum())
     a = arr.astype(np_mod.float32)
-    if a.ndim == 2:
-        h, w = int(a.shape[0]), int(a.shape[1])
-        pad_x = np_mod.pad(a, ((0, 0), (radius, radius)), mode="edge")
-        tmp = np_mod.zeros((h, w), dtype=np_mod.float32)
-        for i, wv in enumerate(kernel):
-            tmp += float(wv) * pad_x[:, i : i + w]
-        pad_y = np_mod.pad(tmp, ((radius, radius), (0, 0)), mode="edge")
-        out = np_mod.zeros((h, w), dtype=np_mod.float32)
-        for i, wv in enumerate(kernel):
-            out += float(wv) * pad_y[i : i + h, :]
-        return out
-    return np_mod.stack([_fp_gaussian_blur_2d(a[:, :, c], sigma, np_mod) for c in range(int(a.shape[2]))], axis=-1)
+    if a.ndim != 2:
+        return np_mod.stack([_fp_gaussian_blur_2d(a[:, :, c], sigma, np_mod) for c in range(int(a.shape[2]))], axis=-1)
+    rad = max(1, int(round(3.0 * sigma)))
+    x = np_mod.arange(-rad, rad + 1, dtype=np_mod.float32)
+    ker = np_mod.exp(-0.5 * (x / max(sigma, 1e-3)) ** 2)
+    ker /= float(ker.sum())
+    h, w = int(a.shape[0]), int(a.shape[1])
+    px = np_mod.pad(a, ((0, 0), (rad, rad)), mode="edge")
+    tmp = sum(float(wv) * px[:, i : i + w] for i, wv in enumerate(ker))
+    py = np_mod.pad(tmp, ((rad, rad), (0, 0)), mode="edge")
+    return sum(float(wv) * py[i : i + h, :] for i, wv in enumerate(ker))
 
 
 def _fp_resize_2d(arr: Any, out_h: int, out_w: int, np_mod: Any) -> Any:
     h, w = int(arr.shape[0]), int(arr.shape[1])
+    a = arr.astype(np_mod.float32)
     if h == out_h and w == out_w:
-        return arr.astype(np_mod.float32)
+        return a
+    if a.ndim != 2:
+        return np_mod.stack([_fp_resize_2d(a[:, :, c], out_h, out_w, np_mod) for c in range(int(a.shape[2]))], axis=-1)
     ys = np_mod.clip(np_mod.linspace(0.0, max(0, h - 1), out_h), 0.0, max(0, h - 1))
     xs = np_mod.clip(np_mod.linspace(0.0, max(0, w - 1), out_w), 0.0, max(0, w - 1))
-    y0 = np_mod.floor(ys).astype(np_mod.int32)
-    x0 = np_mod.floor(xs).astype(np_mod.int32)
-    y1 = np_mod.minimum(y0 + 1, max(0, h - 1))
-    x1 = np_mod.minimum(x0 + 1, max(0, w - 1))
-    wy = (ys - y0).astype(np_mod.float32)
-    wx = (xs - x0).astype(np_mod.float32)
-    a = arr.astype(np_mod.float32)
-    if a.ndim == 2:
-        top = a[y0[:, None], x0[None, :]] * (1.0 - wx[None, :]) + a[y0[:, None], x1[None, :]] * wx[None, :]
-        bot = a[y1[:, None], x0[None, :]] * (1.0 - wx[None, :]) + a[y1[:, None], x1[None, :]] * wx[None, :]
-        return top * (1.0 - wy[:, None]) + bot * wy[:, None]
-    return np_mod.stack([_fp_resize_2d(a[:, :, c], out_h, out_w, np_mod) for c in range(int(a.shape[2]))], axis=-1)
+    y0, x0 = np_mod.floor(ys).astype(np_mod.int32), np_mod.floor(xs).astype(np_mod.int32)
+    y1, x1 = np_mod.minimum(y0 + 1, max(0, h - 1)), np_mod.minimum(x0 + 1, max(0, w - 1))
+    wy, wx = (ys - y0).astype(np_mod.float32), (xs - x0).astype(np_mod.float32)
+    top = a[y0[:, None], x0[None, :]] * (1.0 - wx[None, :]) + a[y0[:, None], x1[None, :]] * wx[None, :]
+    bot = a[y1[:, None], x0[None, :]] * (1.0 - wx[None, :]) + a[y1[:, None], x1[None, :]] * wx[None, :]
+    return top * (1.0 - wy[:, None]) + bot * wy[:, None]
 
 
 def _fp_laplacian_abs(gray: Any, np_mod: Any) -> Any:
@@ -3390,15 +1932,10 @@ def _fp_laplacian_abs(gray: Any, np_mod: Any) -> Any:
 
 
 def _fp_sobel_axis(gray: Any, axis: int, np_mod: Any) -> Any:
-    g = gray.astype(np_mod.float32)
-    p = np_mod.pad(g, 1, mode="edge")
+    p = np_mod.pad(gray.astype(np_mod.float32), 1, mode="edge")
     if axis == 0:
-        return np_mod.abs(
-            (p[2:, :-2] + 2.0 * p[2:, 1:-1] + p[2:, 2:]) - (p[:-2, :-2] + 2.0 * p[:-2, 1:-1] + p[:-2, 2:])
-        )
-    return np_mod.abs(
-        (p[:-2, 2:] + 2.0 * p[1:-1, 2:] + p[2:, 2:]) - (p[:-2, :-2] + 2.0 * p[1:-1, :-2] + p[2:, :-2])
-    )
+        return np_mod.abs((p[2:, :-2] + 2.0 * p[2:, 1:-1] + p[2:, 2:]) - (p[:-2, :-2] + 2.0 * p[:-2, 1:-1] + p[:-2, 2:]))
+    return np_mod.abs((p[:-2, 2:] + 2.0 * p[1:-1, 2:] + p[2:, 2:]) - (p[:-2, :-2] + 2.0 * p[1:-1, :-2] + p[2:, :-2]))
 
 
 def _fp_dilate_mask_2d(mask: Any, ry: int, rx: int, np_mod: Any) -> Any:
@@ -3408,14 +1945,14 @@ def _fp_dilate_mask_2d(mask: Any, ry: int, rx: int, np_mod: Any) -> Any:
         px = np_mod.pad(out, ((0, 0), (rx, rx)), mode="constant", constant_values=False)
         tmp = out.copy()
         for dx in range(-rx, rx + 1):
-            if dx != 0:
+            if dx:
                 tmp |= px[:, rx + dx : rx + dx + w]
         out = tmp
     if ry > 0 and h > 0:
         py = np_mod.pad(out, ((ry, ry), (0, 0)), mode="constant", constant_values=False)
         tmp = out.copy()
         for dy in range(-ry, ry + 1):
-            if dy != 0:
+            if dy:
                 tmp |= py[ry + dy : ry + dy + h, :]
         out = tmp
     return out
@@ -3423,19 +1960,13 @@ def _fp_dilate_mask_2d(mask: Any, ry: int, rx: int, np_mod: Any) -> Any:
 
 def _fp_pearson_corr(a: Any, b: Any, np_mod: Any, min_std: float = 1.5, mask: Any = None) -> float:
     if mask is not None:
-        if a.ndim == 3 and mask.ndim == 2:
-            af = a[mask, :].ravel().astype(np_mod.float64)
-            bf = b[mask, :].ravel().astype(np_mod.float64)
-        else:
-            af = a[mask].ravel().astype(np_mod.float64)
-            bf = b[mask].ravel().astype(np_mod.float64)
+        af = (a[mask, :] if a.ndim == 3 and mask.ndim == 2 else a[mask]).ravel().astype(np_mod.float64)
+        bf = (b[mask, :] if b.ndim == 3 and mask.ndim == 2 else b[mask]).ravel().astype(np_mod.float64)
     else:
-        af = a.ravel().astype(np_mod.float64)
-        bf = b.ravel().astype(np_mod.float64)
+        af, bf = a.ravel().astype(np_mod.float64), b.ravel().astype(np_mod.float64)
     if af.size < 16 or bf.size != af.size:
         return 0.0
-    sa = float(af.std())
-    sb = float(bf.std())
+    sa, sb = float(af.std()), float(bf.std())
     if not (math.isfinite(sa) and math.isfinite(sb)) or sa < min_std or sb < min_std:
         return 0.0
     val = float(np_mod.dot(af - float(af.mean()), bf - float(bf.mean())) / (af.size * sa * sb))
@@ -3448,10 +1979,7 @@ def _fp_rgb_to_full_gray(rgb: Any, np_mod: Any) -> Any:
 
 
 def _fp_is_dark_gray(gray: Any, np_mod: Any) -> bool:
-    f_mean = float(gray.mean())
-    f_p95 = float(np_mod.percentile(gray, 95))
-    f_p98 = float(np_mod.percentile(gray, 98))
-    return (f_mean <= 10.0 and f_p95 <= 18.0) or f_p98 <= 16.0
+    return (float(gray.mean()) <= 10.0 and float(np_mod.percentile(gray, 95)) <= 18.0) or float(np_mod.percentile(gray, 98)) <= 16.0
 
 
 def _fp_extract_fast_gray(frame: Any, rot: int, np_mod: Any) -> Any | None:
@@ -3459,32 +1987,19 @@ def _fp_extract_fast_gray(frame: Any, rot: int, np_mod: Any) -> Any | None:
     if fw < 16 or fh < 16:
         return None
     fmt = getattr(frame, "format", None)
-    fmt_n = str(getattr(fmt, "name", "") or "").lower()
-    comps = getattr(fmt, "components", None) or ()
-    max_bits = max((int(getattr(c, "bits", 8) or 8) for c in comps), default=8)
-    is_high_bit = max_bits > 8 or any(tok in fmt_n for tok in ("10", "12", "14", "16", "p010", "p016", "f32"))
-    is_8bit_yuv_plane = (
-        not is_high_bit
-        and len(frame.planes) > 0
-        and fmt_n.startswith(("yuv", "nv12", "nv21", "gray"))
-        and not fmt_n.startswith(("yuyv", "uyvy"))
-    )
-    if is_8bit_yuv_plane:
+    fn = str(getattr(fmt, "name", "") or "").lower()
+    max_b = max((int(getattr(c, "bits", 8) or 8) for c in (getattr(fmt, "components", None) or ())), default=8)
+    if max_b <= 8 and not any(t in fn for t in ("10", "12", "14", "16", "p010", "p016", "f32")) and len(frame.planes) > 0 and fn.startswith(("yuv", "nv12", "nv21", "gray")) and not fn.startswith(("yuyv", "uyvy")):
         p0 = frame.planes[0]
         ls = int(p0.line_size)
         raw_y = np_mod.frombuffer(p0, dtype=np_mod.uint8)
         if raw_y.size >= fh * ls and ls >= fw:
-            y2d = raw_y[: fh * ls].reshape(fh, ls)[:, :fw]
-            sy = max(1, fh // 96)
-            sx = max(1, fw // 96)
-            sub_y = y2d[::sy, ::sx].astype(np_mod.float32)
-            if fmt_n.startswith("yuv") and not fmt_n.startswith("yuvj") and getattr(frame, "color_range", 0) != 2:
+            sub_y = raw_y[: fh * ls].reshape(fh, ls)[:fh, :fw][:: max(1, fh // 96), :: max(1, fw // 96)].astype(np_mod.float32)
+            if fn.startswith("yuv") and not fn.startswith("yuvj") and getattr(frame, "color_range", 0) != 2:
                 sub_y = np_mod.clip((sub_y - 16.0) * (255.0 / 219.0), 0.0, 255.0)
             return _rotate_ndarray(sub_y, rot, np_mod)
-    scale = min(1.0, 96.0 / float(max(fw, fh)))
-    tw = max(16, int(round(fw * scale)))
-    th = max(16, int(round(fh * scale)))
-    rf = frame.reformat(width=tw, height=th, format="rgb24", interpolation="AREA")
+    sc = min(1.0, 96.0 / float(max(fw, fh)))
+    rf = frame.reformat(width=max(16, int(round(fw * sc))), height=max(16, int(round(fh * sc))), format="rgb24", interpolation="AREA")
     return _fp_rgb_to_full_gray(_rotate_ndarray(rf.to_ndarray(), rot, np_mod), np_mod)
 
 
@@ -3494,1331 +2009,404 @@ def _fp_fast_border_anomaly(gray_small: Any, np_mod: Any) -> tuple[bool, tuple[f
         return (False, (0.0, 0.0, 1.0, 1.0))
     g = gray_small.astype(np_mod.float32)
 
-    def _strip_dark_score(strip: Any) -> float:
-        raw_df = float((strip <= 18.0).mean())
-        if raw_df >= 0.72:
-            return raw_df
-        if raw_df >= 0.45:
-            clean = strip[strip < 80.0]
-            if clean.size >= int(strip.size * 0.45):
-                return max(raw_df, float((clean <= 18.0).mean()))
-        return raw_df
+    def _sdark(strip: Any) -> float:
+        df = float((strip <= 18.0).mean())
+        if 0.45 <= df < 0.72:
+            cl = strip[strip < 80.0]
+            if cl.size >= int(strip.size * 0.45):
+                return max(df, float((cl <= 18.0).mean()))
+        return df
 
-    bd_hn = max(2, int(round(h * 0.06)))
-    bd_hw = max(3, int(round(h * 0.12)))
-    bd_wn = max(2, int(round(w * 0.06)))
-    bd_ww = max(3, int(round(w * 0.12)))
-    tb_dark = max(
-        _strip_dark_score(g[:bd_hn, :]),
-        _strip_dark_score(g[h - bd_hn :, :]),
-        _strip_dark_score(g[:bd_hw, :]),
-        _strip_dark_score(g[h - bd_hw :, :]),
-    )
-    lr_dark = max(
-        _strip_dark_score(g[:, :bd_wn]),
-        _strip_dark_score(g[:, w - bd_wn :]),
-        _strip_dark_score(g[:, :bd_ww]),
-        _strip_dark_score(g[:, w - bd_ww :]),
-    )
+    bhn, bhw, bwn, bww = max(2, int(round(h * 0.06))), max(3, int(round(h * 0.12))), max(2, int(round(w * 0.06))), max(3, int(round(w * 0.12)))
+    tb_d = max(_sdark(g[:bhn, :]), _sdark(g[h - bhn :, :]), _sdark(g[:bhw, :]), _sdark(g[h - bhw :, :]))
+    lr_d = max(_sdark(g[:, :bwn]), _sdark(g[:, w - bwn :]), _sdark(g[:, :bww]), _sdark(g[:, w - bww :]))
 
     grad = np_mod.abs(g[:-1, 1:] - g[:-1, :-1]) + np_mod.abs(g[1:, :-1] - g[:-1, :-1])
     gh, gw = int(grad.shape[0]), int(grad.shape[1])
-    g_crop = g[:gh, :gw]
-    row_wf = (g_crop >= 235.0).mean(axis=1)
-    bright_m = (g_crop >= 195.0) & (row_wf < 0.80)[:, None]
-    txt_m = _fp_dilate_mask_2d(bright_m, 1, 1, np_mod)
-    keep_m = ~txt_m
-
-    def _masked_mean(arr_g: Any, km: Any) -> float:
-        if km.any() and float(km.mean()) >= 0.20:
-            return float(arr_g[km].mean())
-        return float(arr_g.mean())
-
-    gb_h = max(2, int(round(gh * 0.10)))
-    gb_w = max(2, int(round(gw * 0.10)))
-    mid_tb = _masked_mean(grad[gh // 3 : max(gh // 3 + 2, (2 * gh) // 3), :], keep_m[gh // 3 : max(gh // 3 + 2, (2 * gh) // 3), :])
-    mid_lr = _masked_mean(grad[:, gw // 3 : max(gw // 3 + 2, (2 * gw) // 3)], keep_m[:, gw // 3 : max(gw // 3 + 2, (2 * gw) // 3)])
-    top_g = _masked_mean(grad[:gb_h, :], keep_m[:gb_h, :])
-    bot_g = _masked_mean(grad[gh - gb_h :, :], keep_m[gh - gb_h :, :])
-    lft_g = _masked_mean(grad[:, :gb_w], keep_m[:, :gb_w])
-    rgt_g = _masked_mean(grad[:, gw - gb_w :], keep_m[:, gw - gb_w :])
-    tb_blur = (min(top_g, bot_g) / mid_tb) if mid_tb >= 2.0 else 1.0
-    lr_blur = (min(lft_g, rgt_g) / mid_lr) if mid_lr >= 2.0 else 1.0
-    sig = (tb_dark, lr_dark, tb_blur, lr_blur)
-    is_anom = tb_dark >= 0.72 or lr_dark >= 0.72 or tb_blur <= 0.30 or lr_blur <= 0.30
-    return (is_anom, sig)
+    gc = g[:gh, :gw]
+    keep = ~_fp_dilate_mask_2d((gc >= 195.0) & ((gc >= 235.0).mean(axis=1) < 0.80)[:, None], 1, 1, np_mod)
+    _mm = lambda ag, km: float(ag[km].mean()) if (km.any() and float(km.mean()) >= 0.20) else float(ag.mean())
+    gbh, gbw = max(2, int(round(gh * 0.10))), max(2, int(round(gw * 0.10)))
+    mtb = _mm(grad[gh // 3 : max(gh // 3 + 2, (2 * gh) // 3), :], keep[gh // 3 : max(gh // 3 + 2, (2 * gh) // 3), :])
+    mlr = _mm(grad[:, gw // 3 : max(gw // 3 + 2, (2 * gw) // 3)], keep[:, gw // 3 : max(gw // 3 + 2, (2 * gw) // 3)])
+    tb_b = (min(_mm(grad[:gbh, :], keep[:gbh, :]), _mm(grad[gh - gbh :, :], keep[gh - gbh :, :])) / mtb) if mtb >= 2.0 else 1.0
+    lr_b = (min(_mm(grad[:, :gbw], keep[:, :gbw]), _mm(grad[:, gw - gbw :], keep[:, gw - gbw :])) / mlr) if mlr >= 2.0 else 1.0
+    return (tb_d >= 0.72 or lr_d >= 0.72 or tb_b <= 0.30 or lr_b <= 0.30), (tb_d, lr_d, tb_b, lr_b)
 
 
 def _fp_analyze_black_axis(gray: Any, max_scan_depth_ratio: float, np_mod: Any) -> dict[str, Any] | None:
     length, span = int(gray.shape[0]), int(gray.shape[1])
-    min_d = max(4, int(round(length * 0.06)))
-    max_d = min(length // 2 - 4, int(round(length * max_scan_depth_ratio)))
+    min_d, max_d = max(4, int(round(length * 0.06))), min(length // 2 - 4, int(round(length * max_scan_depth_ratio)))
     if max_d < min_d or span < 16 or length < 32:
         return None
-
-    dark_mask = gray <= 18.0
-    row_dark_frac = dark_mask.mean(axis=1)
-    row_p50 = np_mod.percentile(gray, 50, axis=1)
-    row_p90 = np_mod.percentile(gray, 90, axis=1)
+    rdf_all = (gray <= 18.0).mean(axis=1)
+    rp50_all, rp90_all = np_mod.percentile(gray, 50, axis=1), np_mod.percentile(gray, 90, axis=1)
     margin = max(2, int(round(span * 0.06)))
 
-    def _row_text_masked_dark(g_arr: Any, rdf_arr: Any, r_idx: int) -> tuple[bool, float]:
-        row_vals = g_arr[r_idx, :]
-        df = float(rdf_arr[r_idx])
+    def _row_txt_dark(g_arr: Any, rdf_a: Any, r_idx: int) -> tuple[bool, float]:
+        rv, df = g_arr[r_idx, :], float(rdf_a[r_idx])
         if df < 0.14:
             return (False, df)
-        m_px = np_mod.concatenate([row_vals[:margin], row_vals[span - margin :]])
-        margins_pure_black = float(m_px.mean()) <= 8.0 and float(m_px.std()) <= 4.5 and float((m_px <= 18.0).mean()) >= 0.94
-        left_m = float(row_vals[:margin].mean())
-        right_m = float(row_vals[span - margin :].mean())
-        margins_dark = left_m <= 14.0 and right_m <= 14.0
-        dk_all = row_vals[row_vals <= 18.0]
-        if not margins_pure_black:
-            if dk_all.size == 0 or float(dk_all.mean()) > 9.0 or float(dk_all.std()) > 4.5:
-                return (False, df)
-        if margins_dark and df >= 0.55 and float(np_mod.percentile(row_vals, 50)) <= 12.0:
-            if margins_pure_black or (dk_all.size > 0 and float(dk_all.mean()) <= 9.0 and float(dk_all.std()) <= 4.5):
-                return (True, max(df, 0.92))
-        if not (df >= 0.85 or margins_dark):
+        mpx = np_mod.concatenate([rv[:margin], rv[span - margin :]])
+        mpure = float(mpx.mean()) <= 8.0 and float(mpx.std()) <= 4.5 and float((mpx <= 18.0).mean()) >= 0.94
+        mdark = float(rv[:margin].mean()) <= 14.0 and float(rv[span - margin :].mean()) <= 14.0
+        dk_all = rv[rv <= 18.0]
+        if not mpure and (dk_all.size == 0 or float(dk_all.mean()) > 9.0 or float(dk_all.std()) > 4.5):
             return (False, df)
-        mid_row = row_vals[margin : span - margin]
-        thr_txt = (
-            max(8.0, float(m_px.mean()) + 6.0)
-            if (margins_pure_black and mid_row.size > 0 and float(mid_row.max()) >= 22.0)
-            else (18.0 if margins_pure_black else (22.0 if margins_dark else 50.0))
-        )
-        bright_row = row_vals > thr_txt
-        if r_idx > 0 and float(rdf_arr[r_idx - 1]) >= 0.14:
-            prev_vals = g_arr[r_idx - 1, :]
-            if float(prev_vals[:margin].mean()) <= 14.0 and float(prev_vals[span - margin :].mean()) <= 14.0:
-                bright_row = bright_row | (prev_vals > thr_txt)
-        if r_idx + 1 < max_d and float(rdf_arr[r_idx + 1]) >= 0.14:
-            nxt_vals = g_arr[r_idx + 1, :]
-            if float(nxt_vals[:margin].mean()) <= 14.0 and float(nxt_vals[span - margin :].mean()) <= 14.0:
-                bright_row = bright_row | (nxt_vals > thr_txt)
-        if margins_dark:
-            bright_row = bright_row.copy()
-            bright_row[:margin] = False
-            bright_row[span - margin :] = False
-        txt_1d = _fp_dilate_mask_2d(bright_row[None, :], 0, 1, np_mod)[0]
-        clean = row_vals[~txt_1d]
-        if clean.size < max(8, int(span * 0.14)):
+        if mdark and df >= 0.55 and float(np_mod.percentile(rv, 50)) <= 12.0 and (mpure or (dk_all.size > 0 and float(dk_all.mean()) <= 9.0 and float(dk_all.std()) <= 4.5)):
+            return (True, max(df, 0.92))
+        if not (df >= 0.85 or mdark):
             return (False, df)
-        clean_df = float((clean <= 18.0).mean())
-        clean_p50 = float(np_mod.percentile(clean, 50))
-        dk = clean[clean <= 18.0]
-        if dk.size == 0:
-            return (False, clean_df)
-        ok_row = (
-            clean_df >= 0.90
-            and clean_p50 <= 12.0
-            and float(dk.mean()) <= 9.5
-            and float(dk.std()) <= 5.0
-        )
-        return (ok_row, clean_df)
+        mid_r = rv[margin : span - margin]
+        thr = max(8.0, float(mpx.mean()) + 6.0) if (mpure and mid_r.size > 0 and float(mid_r.max()) >= 22.0) else (18.0 if mpure else (22.0 if mdark else 50.0))
+        br = rv > thr
+        for nr in (r_idx - 1, r_idx + 1):
+            if 0 <= nr < max_d and float(rdf_a[nr]) >= 0.14:
+                nv = g_arr[nr, :]
+                if float(nv[:margin].mean()) <= 14.0 and float(nv[span - margin :].mean()) <= 14.0:
+                    br = br | (nv > thr)
+        if mdark:
+            br = br.copy()
+            br[:margin] = br[span - margin :] = False
+        cl = rv[~_fp_dilate_mask_2d(br[None, :], 0, 1, np_mod)[0]]
+        if cl.size < max(8, int(span * 0.14)):
+            return (False, df)
+        cdf, dk = float((cl <= 18.0).mean()), cl[cl <= 18.0]
+        return (bool(dk.size and cdf >= 0.90 and float(np_mod.percentile(cl, 50)) <= 12.0 and float(dk.mean()) <= 9.5 and float(dk.std()) <= 5.0), cdf)
 
     def _scan_side(from_end: bool) -> dict[str, Any] | None:
-        g = gray[::-1, :] if from_end else gray
-        rdf = row_dark_frac[::-1] if from_end else row_dark_frac
-        rp50 = row_p50[::-1] if from_end else row_p50
-        rp90 = row_p90[::-1] if from_end else row_p90
-
-        d = 0
-        row_clean_dfs: list[float] = []
+        g, rdf, rp50, rp90 = (gray[::-1, :], rdf_all[::-1], rp50_all[::-1], rp90_all[::-1]) if from_end else (gray, rdf_all, rp50_all, rp90_all)
+        d, rcdf = 0, []
         while d < max_d:
             df = float(rdf[d])
-            p50 = float(rp50[d])
-            p90 = float(rp90[d])
-            if df >= 0.94 and p50 <= 12.0 and p90 <= 18.0:
-                row_clean_dfs.append(df)
-                d += 1
-                continue
-            ok_txt, cdf = _row_text_masked_dark(g, rdf, d)
-            if ok_txt:
-                row_clean_dfs.append(cdf)
-                d += 1
-                continue
+            if df >= 0.94 and float(rp50[d]) <= 12.0 and float(rp90[d]) <= 18.0:
+                rcdf.append(df); d += 1; continue
+            ok_t, cdf = _row_txt_dark(g, rdf, d)
+            if ok_t:
+                rcdf.append(cdf); d += 1; continue
             break
-
-        while d > 0 and row_clean_dfs[d - 1] < 0.75:
+        while d > 0 and rcdf[d - 1] < 0.75:
             d -= 1
         if d < min_d:
             return None
-
         band = g[:d, :]
-        raw_band_dark_frac = float((band <= 18.0).mean())
-        raw_bright_frac = float((band >= 50.0).mean())
-        band_txt_mask = np_mod.zeros(band.shape, dtype=bool)
-        if raw_band_dark_frac >= 0.40 and 0.0 < raw_bright_frac <= 0.55:
-            band_txt_mask = _fp_dilate_mask_2d(band >= 50.0, 1, 1, np_mod)
-        if raw_band_dark_frac >= 0.40:
+        raw_df, raw_bf = float((band <= 18.0).mean()), float((band >= 50.0).mean())
+        btm = _fp_dilate_mask_2d(band >= 50.0, 1, 1, np_mod) if (raw_df >= 0.40 and 0.0 < raw_bf <= 0.55) else np_mod.zeros(band.shape, dtype=bool)
+        if raw_df >= 0.40:
             for br in range(d):
                 rv = band[br, :]
-                m_row = np_mod.concatenate([rv[:margin], rv[span - margin :]])
-                if (
-                    float((rv <= 18.0).mean()) >= 0.14
-                    and float(m_row.mean()) <= 14.0
-                    and float((m_row <= 18.0).mean()) >= 0.90
-                ):
-                    mid_slice = rv[margin : span - margin]
-                    m_pure = (
-                        float(m_row.mean()) <= 8.0
-                        and float(m_row.std()) <= 4.5
-                        and float((m_row <= 18.0).mean()) >= 0.94
-                    )
-                    mid_thr = (
-                        max(8.0, float(m_row.mean()) + 6.0)
-                        if (m_pure and mid_slice.size > 0 and float(mid_slice.max()) >= 22.0)
-                        else 18.0
-                    )
-                    mid_non_dark = mid_slice > mid_thr
-                    if mid_non_dark.any():
-                        band_txt_mask[br, margin : span - margin] |= _fp_dilate_mask_2d(mid_non_dark[None, :], 0, 1, np_mod)[0]
-                    elif float(m_row.mean()) <= 8.0 and float(mid_slice.mean()) > 8.0:
-                        band_txt_mask[br, margin : span - margin] = True
-        if float(band_txt_mask.mean()) > 0.65:
+                mr = np_mod.concatenate([rv[:margin], rv[span - margin :]])
+                if float((rv <= 18.0).mean()) >= 0.14 and float(mr.mean()) <= 14.0 and float((mr <= 18.0).mean()) >= 0.90:
+                    ms = rv[margin : span - margin]
+                    mp = float(mr.mean()) <= 8.0 and float(mr.std()) <= 4.5 and float((mr <= 18.0).mean()) >= 0.94
+                    mthr = max(8.0, float(mr.mean()) + 6.0) if (mp and ms.size > 0 and float(ms.max()) >= 22.0) else 18.0
+                    mnd = ms > mthr
+                    if mnd.any():
+                        btm[br, margin : span - margin] |= _fp_dilate_mask_2d(mnd[None, :], 0, 1, np_mod)[0]
+                    elif float(mr.mean()) <= 8.0 and float(ms.mean()) > 8.0:
+                        btm[br, margin : span - margin] = True
+        if float(btm.mean()) > 0.65:
             return None
-        clean_band = band[~band_txt_mask]
-        if clean_band.size < int(band.size * 0.35):
+        cb = band[~btm]
+        if cb.size < int(band.size * 0.35):
             return None
-
-        band_dark_frac = float((clean_band <= 18.0).mean())
-        band_p50 = float(np_mod.percentile(clean_band, 50))
-        band_p90 = float(np_mod.percentile(clean_band, 90))
-        dk_px = clean_band[clean_band <= 18.0]
+        bdf, dk_px = float((cb <= 18.0).mean()), cb[cb <= 18.0]
         if dk_px.size == 0:
             return None
-        dark_mean = float(dk_px.mean())
-        dark_std = float(dk_px.std())
-        if (
-            band_dark_frac < 0.90
-            or band_p50 > 12.0
-            or band_p90 > 18.0
-            or dark_mean > 9.5
-            or dark_std > 5.0
-        ):
+        dmean, dstd = float(dk_px.mean()), float(dk_px.std())
+        if bdf < 0.90 or float(np_mod.percentile(cb, 50)) > 12.0 or float(np_mod.percentile(cb, 90)) > 18.0 or dmean > 9.5 or dstd > 5.0:
             return None
-
         gap = max(2, min(8, int(round(length * 0.03))))
-        out_start = max(0, d - gap)
-        out_strip = g[out_start:d, :]
-        out_txt_strip = band_txt_mask[out_start:d, :]
-        in_strip = g[d : min(length, d + gap), :]
-        if out_strip.shape[0] == 0 or in_strip.shape[0] == 0:
+        os_, in_s = g[max(0, d - gap) : d, :], g[d : min(length, d + gap), :]
+        otm = btm[max(0, d - gap) : d, :]
+        if os_.shape[0] == 0 or in_s.shape[0] == 0:
             return None
-
-        k_slices = 8
-        out_dark_slices = 0
-        step_jump_slices = 0
-        aligned_slices = 0
-        search_lo = max(0, d - gap)
-        search_hi = min(length, d + gap + 1)
-        for ks in range(k_slices):
-            x0 = (ks * span) // k_slices
-            x1 = max(x0 + 1, ((ks + 1) * span) // k_slices)
-            o_sl = out_strip[:, x0:x1]
-            o_tm = out_txt_strip[:, x0:x1]
-            o_clean = o_sl[~o_tm] if (~o_tm).any() else o_sl.ravel()
-            i_sl = in_strip[:, x0:x1]
-            o_med = float(np_mod.median(o_clean))
-            if o_med <= 14.0:
-                out_dark_slices += 1
-                o_mean = float(o_clean.mean())
-                i_mean = float(i_sl.mean())
-                i_p80 = float(np_mod.percentile(i_sl, 80))
-                i_df = float((i_sl <= 18.0).mean())
-                if (i_mean - o_mean >= 10.0) or (i_p80 >= 26.0) or (i_df <= 0.70):
-                    step_jump_slices += 1
-                win = g[search_lo:search_hi, x0:x1].copy()
-                if search_lo < d:
-                    ov_rows = min(d, search_hi) - search_lo
-                    ov_mask = band_txt_mask[search_lo : search_lo + ov_rows, x0:x1]
-                    win[:ov_rows][ov_mask] = 0.0
-                row_means = win.mean(axis=1)
-                row_p80s = np_mod.percentile(win, 80, axis=1)
-                hits = np_mod.where((row_means > 20.0) | (row_p80s > 24.0))[0]
-                if hits.size > 0:
-                    first_y = search_lo + int(hits[0])
-                    if abs(first_y - d) <= 2:
-                        aligned_slices += 1
-
-        if out_dark_slices < 7 or step_jump_slices < 5 or aligned_slices < 4:
+        out_dk = step_j = aligned = 0
+        slo, shi = max(0, d - gap), min(length, d + gap + 1)
+        for ks in range(8):
+            x0, x1 = (ks * span) // 8, max((ks * span) // 8 + 1, ((ks + 1) * span) // 8)
+            ocl = os_[:, x0:x1][~otm[:, x0:x1]] if (~otm[:, x0:x1]).any() else os_[:, x0:x1].ravel()
+            isl = in_s[:, x0:x1]
+            if float(np_mod.median(ocl)) <= 14.0:
+                out_dk += 1
+                if (float(isl.mean()) - float(ocl.mean()) >= 10.0) or (float(np_mod.percentile(isl, 80)) >= 26.0) or (float((isl <= 18.0).mean()) <= 0.70):
+                    step_j += 1
+                win = g[slo:shi, x0:x1].copy()
+                if slo < d:
+                    ov_r = min(d, shi) - slo
+                    win[:ov_r][btm[slo : slo + ov_r, x0:x1]] = 0.0
+                hits = np_mod.where((win.mean(axis=1) > 20.0) | (np_mod.percentile(win, 80, axis=1) > 24.0))[0]
+                if hits.size > 0 and abs((slo + int(hits[0])) - d) <= 2:
+                    aligned += 1
+        if out_dk < 7 or step_j < 5 or aligned < 4:
             return None
+        has_txt = bool((float((band >= 30.0).mean()) >= 0.001 or float((band >= 90.0).mean()) >= 0.0004) and raw_df < 0.9995)
+        return {"depth": d, "depth_ratio": d / float(length), "band_dark_frac": bdf, "dark_mean": dmean, "dark_std": dstd, "step_jump_slices": step_j, "aligned_slices": aligned, "has_text_overlay": has_txt}
 
-        has_text = bool(
-            (float((band >= 30.0).mean()) >= 0.001 or float((band >= 90.0).mean()) >= 0.0004)
-            and raw_band_dark_frac < 0.9995
-        )
-        return {
-            "depth": d,
-            "depth_ratio": d / float(length),
-            "band_dark_frac": band_dark_frac,
-            "dark_mean": dark_mean,
-            "dark_std": dark_std,
-            "step_jump_slices": step_jump_slices,
-            "aligned_slices": aligned_slices,
-            "has_text_overlay": has_text,
-        }
-
-    near = _scan_side(False)
-    far = _scan_side(True)
+    near, far = _scan_side(False), _scan_side(True)
     if near is None and far is None:
         return None
-
-    d_near = near["depth"] if near is not None else 0
-    d_far = far["depth"] if far is not None else 0
-    interior = gray[d_near : length - d_far, :]
-    if interior.shape[0] < max(8, int(round(length * 0.14))):
+    interior = gray[(near["depth"] if near else 0) : length - (far["depth"] if far else 0), :]
+    if interior.shape[0] < max(8, int(round(length * 0.14))) or float(np_mod.percentile(interior, 90)) < 32.0 or (float(interior.mean()) < 20.0 and float(interior.std()) < 14.0):
         return None
-    int_mean = float(interior.mean())
-    int_std = float(interior.std())
-    int_p90 = float(np_mod.percentile(interior, 90))
-    if int_p90 < 32.0 or (int_mean < 20.0 and int_std < 14.0):
+    if near and far:
+        return {"sides": "both", "near_depth_ratio": near["depth_ratio"], "far_depth_ratio": far["depth_ratio"], "max_depth_ratio": max(near["depth_ratio"], far["depth_ratio"]), "dark_frac": 0.5 * (near["band_dark_frac"] + far["band_dark_frac"]), "has_text_overlay": bool(near["has_text_overlay"] or far["has_text_overlay"])}
+    s = near or far
+    assert s is not None
+    if (s["has_text_overlay"] and s["depth_ratio"] < 0.16) or s["depth_ratio"] < 0.10 or s["band_dark_frac"] < 0.95 or s["dark_mean"] > 7.5 or s["dark_std"] > 3.8 or s["step_jump_slices"] < 6 or s["aligned_slices"] < 6:
         return None
-
-    if near is not None and far is not None:
-        return {
-            "sides": "both",
-            "near_depth_ratio": near["depth_ratio"],
-            "far_depth_ratio": far["depth_ratio"],
-            "max_depth_ratio": max(near["depth_ratio"], far["depth_ratio"]),
-            "dark_frac": 0.5 * (near["band_dark_frac"] + far["band_dark_frac"]),
-            "has_text_overlay": bool(near["has_text_overlay"] or far["has_text_overlay"]),
-        }
-
-    single = near if near is not None else far
-    assert single is not None
-    if single["has_text_overlay"] and single["depth_ratio"] < 0.16:
-        return None
-    if (
-        single["depth_ratio"] < 0.10
-        or single["band_dark_frac"] < 0.95
-        or single["dark_mean"] > 7.5
-        or single["dark_std"] > 3.8
-        or single["step_jump_slices"] < 6
-        or single["aligned_slices"] < 6
-    ):
-        return None
-    return {
-        "sides": "near" if near is not None else "far",
-        "near_depth_ratio": single["depth_ratio"] if near is not None else 0.0,
-        "far_depth_ratio": single["depth_ratio"] if far is not None else 0.0,
-        "max_depth_ratio": single["depth_ratio"],
-        "dark_frac": single["band_dark_frac"],
-        "has_text_overlay": bool(single["has_text_overlay"]),
-    }
+    return {"sides": "near" if near else "far", "near_depth_ratio": s["depth_ratio"] if near else 0.0, "far_depth_ratio": s["depth_ratio"] if far else 0.0, "max_depth_ratio": s["depth_ratio"], "dark_frac": s["band_dark_frac"], "has_text_overlay": bool(s["has_text_overlay"])}
 
 
-def _fp_analyze_blur_axis(
-    rgb: Any,
-    gray: Any,
-    max_scan_depth_ratio: float,
-    np_mod: Any,
-) -> dict[str, Any] | None:
+def _fp_analyze_blur_axis(rgb: Any, gray: Any, max_scan_depth_ratio: float, np_mod: Any) -> dict[str, Any] | None:
     length, span = int(gray.shape[0]), int(gray.shape[1])
-    min_d = max(4, int(round(length * 0.06)))
-    max_d = min(length // 2 - 4, int(round(length * max_scan_depth_ratio)))
+    min_d, max_d = max(4, int(round(length * 0.06))), min(length // 2 - 4, int(round(length * max_scan_depth_ratio)))
     if max_d < min_d or span < 24 or length < 48:
         return None
-
-    lap = _fp_laplacian_abs(gray, np_mod)
-    rgb_f = rgb.astype(np_mod.float32)
+    lap, rgb_f = _fp_laplacian_abs(gray, np_mod), rgb.astype(np_mod.float32)
     chroma = np_mod.max(rgb_f, axis=2) - np_mod.min(rgb_f, axis=2)
-    row_p15 = np_mod.percentile(gray, 15, axis=1)
-    row_white_frac = (gray >= 235.0).mean(axis=1)
-    bright_text = (
-        ((chroma <= 55.0) & (gray >= 195.0))
-        | ((chroma <= 72.0) & (gray >= 130.0) & (gray >= row_p15[:, None] + 28.0) & (lap >= 8.0))
-    )
-    bright_text &= (row_white_frac < 0.80)[:, None]
-    text_mask = _fp_dilate_mask_2d(bright_text, 2, 2, np_mod)
-    keep_mask = ~text_mask
+    bright_txt = (((chroma <= 55.0) & (gray >= 195.0)) | ((chroma <= 72.0) & (gray >= 130.0) & (gray >= np_mod.percentile(gray, 15, axis=1)[:, None] + 28.0) & (lap >= 8.0))) & ((gray >= 235.0).mean(axis=1) < 0.80)[:, None]
+    keep_mask = ~_fp_dilate_mask_2d(bright_txt, 2, 2, np_mod)
+    kcnt, min_kr = keep_mask.sum(axis=1), max(4, int(round(span * 0.15)))
+    _masked_rows = lambda mat: np_mod.array([float(mat[r, keep_mask[r]].mean()) if int(kcnt[r]) >= min_kr else float(mat[r].mean()) for r in range(length)], dtype=np_mod.float32)
+    row_lap = _masked_rows(lap)
 
-    row_lap = np_mod.empty(length, dtype=np_mod.float32)
-    keep_counts = keep_mask.sum(axis=1)
-    min_keep_row = max(4, int(round(span * 0.15)))
-    raw_row_lap = lap.mean(axis=1)
-    for ry in range(length):
-        if int(keep_counts[ry]) >= min_keep_row:
-            row_lap[ry] = float(lap[ry, keep_mask[ry]].mean())
-        else:
-            row_lap[ry] = float(raw_row_lap[ry])
-
-    core_lo = min(length // 2 - 2, max(max_d, int(round(length * 0.42))))
-    core_hi = max(core_lo + 4, length - core_lo)
-    c_med = float(np_mod.median(row_lap[core_lo:core_hi]))
+    clo = min(length // 2 - 2, max(max_d, int(round(length * 0.42))))
+    c_med = float(np_mod.median(row_lap[clo : max(clo + 4, length - clo)]))
     if not math.isfinite(c_med) or c_med < 2.5:
         return None
+    s_lap = np_mod.convolve(np_mod.pad(row_lap, 1, mode="edge"), np_mod.array([0.25, 0.5, 0.25], dtype=np_mod.float32), mode="valid")
+    low_t, high_t, hi70_t = max(1.0, 0.22 * c_med), max(2.0, 0.45 * c_med), max(2.5, 0.70 * c_med)
 
-    k3 = np_mod.array([0.25, 0.5, 0.25], dtype=np_mod.float32)
-    s_lap = np_mod.convolve(np_mod.pad(row_lap, 1, mode="edge"), k3, mode="valid")
-    low_thr = max(1.0, 0.22 * c_med)
-    high_thr = max(2.0, 0.45 * c_med)
-    hi70_thr = max(2.5, 0.70 * c_med)
+    def _scan_low(a1: Any) -> int:
+        i = 0
+        while i < max_d and (float(a1[i]) <= low_t or (i + 2 < max_d and float(a1[i + 1]) <= low_t and float(a1[i + 2]) <= low_t)):
+            i += 1
+        return i
 
-    def _scan_low(arr_1d: Any) -> int:
-        idx = 0
-        while idx < max_d:
-            if float(arr_1d[idx]) <= low_thr:
-                idx += 1
-                continue
-            if idx + 2 < max_d and float(arr_1d[idx + 1]) <= low_thr and float(arr_1d[idx + 2]) <= low_thr:
-                idx += 1
-                continue
-            break
-        return idx
-
-    d_near_low = _scan_low(s_lap)
-    rev_s_lap = s_lap[::-1]
-    d_far_low = _scan_low(rev_s_lap)
-    near_has = d_near_low >= min_d
-    far_has = d_far_low >= min_d
+    rev_s = s_lap[::-1]
+    dn_lo_0, df_lo_0 = _scan_low(s_lap), _scan_low(rev_s)
+    near_has, far_has = dn_lo_0 >= min_d, df_lo_0 >= min_d
     if not near_has and not far_has:
         return None
-
     hi_cap = min(max_d + int(round(length * 0.14)), length // 2 - 3)
 
-    def _scan_rise(arr_1d: Any, start_idx: int, thr: float) -> int:
-        idx = start_idx
-        while idx < hi_cap and float(arr_1d[idx]) < thr:
-            idx += 1
-        return idx
+    def _rise(a1: Any, st: int, thr: float) -> int:
+        while st < hi_cap and float(a1[st]) < thr:
+            st += 1
+        return st
 
-    d_near_hi = _scan_rise(s_lap, d_near_low, high_thr) if near_has else 0
-    d_near_70 = _scan_rise(s_lap, d_near_low, hi70_thr) if near_has else 0
-    d_far_hi = _scan_rise(rev_s_lap, d_far_low, high_thr) if far_has else 0
-    d_far_70 = _scan_rise(rev_s_lap, d_far_low, hi70_thr) if far_has else 0
+    dn_hi_0, dn_70_0 = (_rise(s_lap, dn_lo_0, high_t), _rise(s_lap, dn_lo_0, hi70_t)) if near_has else (0, 0)
+    df_hi_0, df_70_0 = (_rise(rev_s, df_lo_0, high_t), _rise(rev_s, df_lo_0, hi70_t)) if far_has else (0, 0)
+    row_sob = _masked_rows(_fp_sobel_axis(gray, axis=0, np_mod=np_mod))
 
-    sob = _fp_sobel_axis(gray, axis=0, np_mod=np_mod)
-    row_sob = np_mod.empty(length, dtype=np_mod.float32)
-    raw_row_sob = sob.mean(axis=1)
-    for ry in range(length):
-        if int(keep_counts[ry]) >= min_keep_row:
-            row_sob[ry] = float(sob[ry, keep_mask[ry]].mean())
-        else:
-            row_sob[ry] = float(raw_row_sob[ry])
-
-    def _col_demeaned_corr(band_g: Any, cand_g: Any, km: Any) -> float:
-        bh, bw = int(band_g.shape[0]), int(band_g.shape[1])
-        b_res = np_mod.empty_like(band_g, dtype=np_mod.float32)
-        c_res = np_mod.empty_like(cand_g, dtype=np_mod.float32)
-        valid_2d = km.copy()
-        for cx in range(bw):
-            col_k = km[:, cx]
-            if int(col_k.sum()) >= 3:
-                b_res[:, cx] = band_g[:, cx] - float(band_g[col_k, cx].mean())
-                c_res[:, cx] = cand_g[:, cx] - float(cand_g[col_k, cx].mean())
+    def _col_demeaned_corr(bg: Any, cg: Any, km: Any) -> float:
+        bres, cres, v2d = np_mod.empty_like(bg, dtype=np_mod.float32), np_mod.empty_like(cg, dtype=np_mod.float32), km.copy()
+        for cx in range(int(bg.shape[1])):
+            ck = km[:, cx]
+            if int(ck.sum()) >= 3:
+                bres[:, cx], cres[:, cx] = bg[:, cx] - float(bg[ck, cx].mean()), cg[:, cx] - float(cg[ck, cx].mean())
             else:
-                valid_2d[:, cx] = False
-        return _fp_pearson_corr(b_res, c_res, np_mod, min_std=0.5, mask=valid_2d)
+                v2d[:, cx] = False
+        return _fp_pearson_corr(bres, cres, np_mod, min_std=0.5, mask=v2d)
 
-    def _vertical_var_ratio(band_g: Any, km: Any) -> float:
-        clean_px = band_g[km]
-        if clean_px.size < 16:
+    def _vvar(bg: Any, km: Any) -> float:
+        cpx = bg[km]
+        if cpx.size < 16 or (tv := float(cpx.var())) < 1e-6:
             return 0.0
-        tot_var = float(clean_px.var())
-        if tot_var < 1e-6:
-            return 0.0
-        sq_sum = 0.0
-        cnt = 0
-        bw = int(band_g.shape[1])
-        for cx in range(bw):
-            col_k = km[:, cx]
-            n_k = int(col_k.sum())
-            if n_k >= 3:
-                vals = band_g[col_k, cx]
-                m_c = float(vals.mean())
-                sq_sum += float(((vals - m_c) ** 2).sum())
-                cnt += n_k
-        if cnt < 16:
-            return 0.0
-        return (sq_sum / float(cnt)) / tot_var
+        sqs, cnt = 0.0, 0
+        for cx in range(int(bg.shape[1])):
+            ck = km[:, cx]
+            if (nk := int(ck.sum())) >= 3:
+                vals = bg[ck, cx]
+                sqs += float(((vals - float(vals.mean())) ** 2).sum())
+                cnt += nk
+        return 0.0 if cnt < 16 else (sqs / float(cnt)) / tv
 
     def _eval_config(use_near: bool, use_far: bool) -> dict[str, Any] | None:
         is_dual = use_near and use_far
-        dn_lo = d_near_low if use_near else 0
-        df_lo = d_far_low if use_far else 0
-        dn_hi = d_near_hi if use_near else 0
-        df_hi = d_far_hi if use_far else 0
-        dn_70 = d_near_70 if use_near else 0
-        df_70 = d_far_70 if use_far else 0
-
-        if not is_dual:
-            single_d = dn_lo if use_near else df_lo
-            if single_d < max(min_d, int(round(length * 0.10))):
-                return None
-
-        if dn_hi + df_hi >= length - 8:
+        dn_lo, df_lo = (dn_lo_0 if use_near else 0), (df_lo_0 if use_far else 0)
+        dn_hi, df_hi = (dn_hi_0 if use_near else 0), (df_hi_0 if use_far else 0)
+        dn_70, df_70 = (dn_70_0 if use_near else 0), (df_70_0 if use_far else 0)
+        if (not is_dual and (dn_lo if use_near else df_lo) < max(min_d, int(round(length * 0.10)))) or dn_hi + df_hi >= length - 8:
+            return None
+        fg_cl = row_lap[dn_hi : length - df_hi]
+        eff_c = float(np_mod.median(fg_cl)) if fg_cl.size >= 8 else c_med
+        if not math.isfinite(eff_c) or eff_c < 2.5:
             return None
 
-        fg_core_lap = row_lap[dn_hi : length - df_hi]
-        eff_c_med = float(np_mod.median(fg_core_lap)) if fg_core_lap.size >= 8 else c_med
-        if not math.isfinite(eff_c_med) or eff_c_med < 2.5:
+        sides_cfg = [(True, slice(0, dn_lo)), (False, slice(length - df_lo, length))]
+        active_sides = [(is_n, sl) for is_n, sl in sides_cfg if (dn_lo if is_n else df_lo) > 0]
+        s_stds, s_sharp, raw_parts = [], [], []
+        for _, sl in active_sides:
+            og, km = gray[sl, :], keep_mask[sl, :]
+            raw_parts.append(og.ravel())
+            if float((og <= 18.0).mean()) >= 0.85 or float((og >= 240.0).mean()) >= 0.85 or float(km.mean()) < 0.20:
+                return None
+            s_stds.append(float(og[km].std()))
+            s_sharp.append(float(row_lap[sl].mean()) / max(eff_c, 1e-6))
+        outer_raw = np_mod.concatenate(raw_parts)
+        if float((outer_raw <= 18.0).mean()) >= 0.85 or float((outer_raw >= 240.0).mean()) >= 0.85 or min(s_stds) < (2.2 if is_dual else 3.0) or max(s_stds) < 3.0:
+            return None
+        sharp_r = sum(s_sharp) / float(len(s_sharp))
+        if sharp_r > (0.22 if is_dual else 0.18) or max(s_sharp) > 0.25:
             return None
 
-        side_stds: list[float] = []
-        side_sharp_ratios: list[float] = []
-        raw_outer_parts: list[Any] = []
-        if use_near:
-            og_n = gray[:dn_lo, :]
-            km_n = keep_mask[:dn_lo, :]
-            raw_outer_parts.append(og_n.ravel())
-            if float((og_n <= 18.0).mean()) >= 0.85 or float((og_n >= 240.0).mean()) >= 0.85:
-                return None
-            if float(km_n.mean()) < 0.20:
-                return None
-            side_stds.append(float(og_n[km_n].std()))
-            side_sharp_ratios.append(float(row_lap[:dn_lo].mean()) / max(eff_c_med, 1e-6))
-        if use_far:
-            og_f = gray[length - df_lo :, :]
-            km_f = keep_mask[length - df_lo :, :]
-            raw_outer_parts.append(og_f.ravel())
-            if float((og_f <= 18.0).mean()) >= 0.85 or float((og_f >= 240.0).mean()) >= 0.85:
-                return None
-            if float(km_f.mean()) < 0.20:
-                return None
-            side_stds.append(float(og_f[km_f].std()))
-            side_sharp_ratios.append(float(row_lap[length - df_lo :].mean()) / max(eff_c_med, 1e-6))
-
-        outer_all_raw = np_mod.concatenate(raw_outer_parts)
-        if float((outer_all_raw <= 18.0).mean()) >= 0.85 or float((outer_all_raw >= 240.0).mean()) >= 0.85:
-            return None
-        if min(side_stds) < (2.2 if is_dual else 3.0) or max(side_stds) < 3.0:
-            return None
-
-        sharp_ratio = sum(side_sharp_ratios) / float(len(side_sharp_ratios))
-        if sharp_ratio > (0.22 if is_dual else 0.18) or max(side_sharp_ratios) > 0.25:
-            return None
-
-        k_slices = 6
-        slice_ok = 0
-        valid_slices = 0
-        for ks in range(k_slices):
-            x0 = (ks * span) // k_slices
-            x1 = max(x0 + 1, ((ks + 1) * span) // k_slices)
-            in_sl = lap[dn_hi : length - df_hi, x0:x1]
-            in_km = keep_mask[dn_hi : length - df_hi, x0:x1]
-            in_s = float(in_sl[in_km].mean()) if float(in_km.mean()) >= 0.15 else float(in_sl.mean())
-            out_vals: list[float] = []
-            slice_valid = True
-            if use_near:
-                o_sl = lap[:dn_lo, x0:x1]
-                o_km = keep_mask[:dn_lo, x0:x1]
-                if float(o_km.mean()) >= 0.15:
-                    out_vals.append(float(o_sl[o_km].mean()))
-            if use_far:
-                o_sl = lap[length - df_lo :, x0:x1]
-                o_km = keep_mask[length - df_lo :, x0:x1]
-                if float(o_km.mean()) >= 0.15:
-                    out_vals.append(float(o_sl[o_km].mean()))
-            if not out_vals:
+        slice_ok = valid_sl = 0
+        for ks in range(6):
+            x0, x1 = (ks * span) // 6, max((ks * span) // 6 + 1, ((ks + 1) * span) // 6)
+            ins, inkm = lap[dn_hi : length - df_hi, x0:x1], keep_mask[dn_hi : length - df_hi, x0:x1]
+            in_m = float(ins[inkm].mean()) if float(inkm.mean()) >= 0.15 else float(ins.mean())
+            ov = [float(lap[sl, x0:x1][keep_mask[sl, x0:x1]].mean()) for _, sl in active_sides if float(keep_mask[sl, x0:x1].mean()) >= 0.15]
+            if not ov:
                 continue
-            valid_slices += 1
-            out_s = sum(out_vals) / float(len(out_vals))
-            if in_s >= 2.2 and (out_s / max(in_s, 1e-6)) <= 0.25:
+            valid_sl += 1
+            if in_m >= 2.2 and (sum(ov) / len(ov)) / max(in_m, 1e-6) <= 0.25:
                 slice_ok += 1
-
-        if valid_slices < 4:
-            return None
-        min_req_slices = valid_slices if valid_slices == 4 else (valid_slices - 1)
-        if slice_ok < min_req_slices:
+        if valid_sl < 4 or slice_ok < (valid_sl if valid_sl == 4 else valid_sl - 1):
             return None
 
-        dn_mid = (dn_lo + dn_hi) // 2 if use_near else 0
-        df_mid = (df_lo + df_hi) // 2 if use_far else 0
-        fg_sob_slice = row_sob[dn_hi : length - df_hi]
-        sob_ref = max(float(np_mod.median(fg_sob_slice)) if fg_sob_slice.size else float(np_mod.median(row_sob)), 1.0)
-        w_rad = max(2, int(round(length * 0.02)))
-        sob_pks: list[float] = []
-        ramps: list[int] = []
-        r70s: list[int] = []
+        dn_mid, df_mid = ((dn_lo + dn_hi) // 2 if use_near else 0), ((df_lo + df_hi) // 2 if use_far else 0)
+        fg_sob = row_sob[dn_hi : length - df_hi]
+        sob_ref = max(float(np_mod.median(fg_sob)) if fg_sob.size else float(np_mod.median(row_sob)), 1.0)
+        wrad = max(2, int(round(length * 0.02)))
+        sob_pks, ramps, r70s = [], [], []
         if use_near:
-            sob_pks.append(float(row_sob[max(1, dn_mid - w_rad) : min(length - 1, dn_mid + w_rad + 1)].max()) / sob_ref)
-            ramps.append(dn_hi - dn_lo)
-            r70s.append(dn_70 - dn_lo)
+            sob_pks.append(float(row_sob[max(1, dn_mid - wrad) : min(length - 1, dn_mid + wrad + 1)].max()) / sob_ref)
+            ramps.append(dn_hi - dn_lo); r70s.append(dn_70 - dn_lo)
         if use_far:
-            sob_pks.append(
-                float(row_sob[max(1, length - df_mid - w_rad) : min(length - 1, length - df_mid + w_rad + 1)].max())
-                / sob_ref
-            )
-            ramps.append(df_hi - df_lo)
-            r70s.append(df_70 - df_lo)
-        min_sob_pk = min(sob_pks)
-        ramp_px = sum(ramps) / float(len(ramps))
-        max_ramp_px = max(ramps)
-        max_r70_px = max(r70s)
+            sob_pks.append(float(row_sob[max(1, length - df_mid - wrad) : min(length - 1, length - df_mid + wrad + 1)].max()) / sob_ref)
+            ramps.append(df_hi - df_lo); r70s.append(df_70 - df_lo)
+        min_sob, ramp_px, max_ramp, max_r70 = min(sob_pks), sum(ramps) / float(len(ramps)), max(ramps), max(r70s)
 
         guard = max(1, min(4, int(round(0.015 * length))))
-        dp_near = max(4, dn_lo - guard) if use_near else 0
-        dp_far = max(4, df_lo - guard) if use_far else 0
-        d_fg_near = max(min_d, min(max_d, dn_lo)) if use_near else 0
-        d_fg_far = max(min_d, min(max_d, df_lo)) if use_far else 0
-        fg_g = gray[d_fg_near : length - d_fg_far, :]
-        fg_rgb = rgb_f[d_fg_near : length - d_fg_far, :, :]
+        dp_n, dp_f = (max(4, dn_lo - guard) if use_near else 0), (max(4, df_lo - guard) if use_far else 0)
+        fg_g = gray[(max(min_d, min(max_d, dn_lo)) if use_near else 0) : length - (max(min_d, min(max_d, df_lo)) if use_far else 0), :]
+        fg_rgb = rgb_f[(max(min_d, min(max_d, dn_lo)) if use_near else 0) : length - (max(min_d, min(max_d, df_lo)) if use_far else 0), :, :]
         if fg_g.shape[0] < 8:
             return None
 
-        top_g = gray[:dp_near, :] if use_near else None
-        bot_g = gray[length - dp_far :, :] if use_far else None
-        top_rgb = rgb_f[:dp_near, :, :] if use_near else None
-        bot_rgb = rgb_f[length - dp_far :, :, :] if use_far else None
-        top_km = keep_mask[:dp_near, :] if use_near else None
-        bot_km = keep_mask[length - dp_far :, :] if use_far else None
+        band_sides = []
+        if use_near:
+            band_sides.append(("near", dp_n, gray[:dp_n, :], rgb_f[:dp_n, :, :], keep_mask[:dp_n, :]))
+        if use_far:
+            band_sides.append(("far", dp_f, gray[length - dp_f :, :], rgb_f[length - dp_f :, :, :], keep_mask[length - dp_f :, :]))
 
-        fg_chroma_std = float((fg_rgb - fg_g[:, :, None]).std())
-        out_ch_parts: list[Any] = []
-        if use_near and top_rgb is not None and top_g is not None and top_km is not None:
-            out_ch_parts.append((top_rgb - top_g[:, :, None])[top_km, :].ravel())
-        if use_far and bot_rgb is not None and bot_g is not None and bot_km is not None:
-            out_ch_parts.append((bot_rgb - bot_g[:, :, None])[bot_km, :].ravel())
-        out_chroma_std = float(np_mod.concatenate(out_ch_parts).std()) if out_ch_parts else 0.0
-        use_rgb_corr = fg_chroma_std >= 5.0 and out_chroma_std >= 3.5
+        fg_ch_std = float((fg_rgb - fg_g[:, :, None]).std())
+        out_ch_std = float(np_mod.concatenate([(br - bg[:, :, None])[km, :].ravel() for _, _, bg, br, km in band_sides]).std())
+        use_rgb = fg_ch_std >= 5.0 and out_ch_std >= 3.5
 
-        edge_strip_n = min(12, int(fg_g.shape[0]))
-        c_edge_t = 0.0
-        v_var_t = 0.0
-        if use_near and top_g is not None and top_km is not None:
-            e_t = _fp_gaussian_blur_2d(fg_g[:edge_strip_n, :], 4.0, np_mod).mean(axis=0, keepdims=True)
-            c_edge_t = _fp_pearson_corr(top_g, np_mod.broadcast_to(e_t, top_g.shape), np_mod, mask=top_km)
-            v_var_t = _vertical_var_ratio(top_g, top_km)
-        c_edge_b = 0.0
-        v_var_b = 0.0
-        if use_far and bot_g is not None and bot_km is not None:
-            e_b = _fp_gaussian_blur_2d(fg_g[-edge_strip_n:, :], 4.0, np_mod).mean(axis=0, keepdims=True)
-            c_edge_b = _fp_pearson_corr(bot_g, np_mod.broadcast_to(e_b, bot_g.shape), np_mod, mask=bot_km)
-            v_var_b = _vertical_var_ratio(bot_g, bot_km)
+        esn = min(12, int(fg_g.shape[0]))
+        c_edge, v_vars, act_p, act_m = {}, [], [], []
+        for sname, _, bg, _, km in band_sides:
+            eb_src = fg_g[:esn, :] if sname == "near" else fg_g[-esn:, :]
+            c_edge[sname] = _fp_pearson_corr(bg, np_mod.broadcast_to(_fp_gaussian_blur_2d(eb_src, 4.0, np_mod).mean(axis=0, keepdims=True), bg.shape), np_mod, mask=km)
+            v_vars.append(_vvar(bg, km))
+            cmed = float(np_mod.median(bg[km])) if km.any() else float(bg.mean())
+            act_p.append(_fp_resize_2d(np_mod.where(km, bg, cmed), 8, 16, np_mod).ravel())
+            act_m.append(_fp_resize_2d(km.astype(np_mod.float32), 8, 16, np_mod).ravel() >= 0.70)
+        actual_patch, patch_mask, fg_patch = np_mod.concatenate(act_p), np_mod.concatenate(act_m), _fp_resize_2d(fg_g, 12, 16, np_mod).ravel()
 
-        def _patch_and_mask(band_g: Any, km: Any) -> tuple[Any, Any]:
-            clean_med = float(np_mod.median(band_g[km])) if km.any() else float(band_g.mean())
-            filled = np_mod.where(km, band_g, clean_med)
-            p_arr = _fp_resize_2d(filled, 8, 16, np_mod).ravel()
-            m_arr = _fp_resize_2d(km.astype(np_mod.float32), 8, 16, np_mod).ravel() >= 0.70
-            return (p_arr, m_arr)
+        cw = max(8, int(round(span * fg_g.shape[0] / float(length))))
+        cx0 = max(0, (span - cw) // 2)
+        cx1 = min(span, cx0 + cw)
+        st_bg, zc_bg = _fp_resize_2d(fg_g, length, span, np_mod), _fp_resize_2d(fg_g[:, cx0:cx1], length, span, np_mod)
+        rf_g = {s: ((fg_g[:dp, :][::-1, :] if s == "near" else fg_g[-dp:, :][::-1, :]) if fg_g.shape[0] >= dp else _fp_resize_2d(fg_g[::-1, :], dp, span, np_mod)) for s, dp, _, _, _ in band_sides}
+        st_bc = _fp_resize_2d(fg_rgb, length, span, np_mod) if use_rgb else None
+        zc_bc = _fp_resize_2d(fg_rgb[:, cx0:cx1, :], length, span, np_mod) if use_rgb else None
+        rf_c = ({s: ((fg_rgb[:dp, :, :][::-1, :, :] if s == "near" else fg_rgb[-dp:, :, :][::-1, :, :]) if fg_rgb.shape[0] >= dp else _fp_resize_2d(fg_rgb[::-1, :, :], dp, span, np_mod)) for s, dp, _, _, _ in band_sides} if use_rgb else {})
 
-        act_parts: list[Any] = []
-        act_mask_parts: list[Any] = []
-        if use_near and top_g is not None and top_km is not None:
-            pa, ma = _patch_and_mask(top_g, top_km)
-            act_parts.append(pa)
-            act_mask_parts.append(ma)
-        if use_far and bot_g is not None and bot_km is not None:
-            pa, ma = _patch_and_mask(bot_g, bot_km)
-            act_parts.append(pa)
-            act_mask_parts.append(ma)
-        actual_patch = np_mod.concatenate(act_parts)
-        patch_mask = np_mod.concatenate(act_mask_parts)
-        fg_patch = _fp_resize_2d(fg_g, 12, 16, np_mod).ravel()
-
-        sigmas = (max(3.5, length * 0.022), max(7.5, length * 0.048))
-        crop_w = max(8, int(round(span * fg_g.shape[0] / float(length))))
-        crop_x0 = max(0, (span - crop_w) // 2)
-        crop_x1 = min(span, crop_x0 + crop_w)
-
-        st_base_g = _fp_resize_2d(fg_g, length, span, np_mod)
-        zc_base_g = _fp_resize_2d(fg_g[:, crop_x0:crop_x1], length, span, np_mod)
-        rf_t_src_g = (
-            (fg_g[:dp_near, :][::-1, :] if fg_g.shape[0] >= dp_near else _fp_resize_2d(fg_g[::-1, :], dp_near, span, np_mod))
-            if use_near
-            else None
-        )
-        rf_b_src_g = (
-            (fg_g[-dp_far:, :][::-1, :] if fg_g.shape[0] >= dp_far else _fp_resize_2d(fg_g[::-1, :], dp_far, span, np_mod))
-            if use_far
-            else None
-        )
-
-        if use_rgb_corr:
-            st_base_rgb = _fp_resize_2d(fg_rgb, length, span, np_mod)
-            zc_base_rgb = _fp_resize_2d(fg_rgb[:, crop_x0:crop_x1, :], length, span, np_mod)
-            rf_t_src_rgb = (
-                (
-                    fg_rgb[:dp_near, :, :][::-1, :, :]
-                    if fg_rgb.shape[0] >= dp_near
-                    else _fp_resize_2d(fg_rgb[::-1, :, :], dp_near, span, np_mod)
-                )
-                if use_near
-                else None
-            )
-            rf_b_src_rgb = (
-                (
-                    fg_rgb[-dp_far:, :, :][::-1, :, :]
-                    if fg_rgb.shape[0] >= dp_far
-                    else _fp_resize_2d(fg_rgb[::-1, :, :], dp_far, span, np_mod)
-                )
-                if use_far
-                else None
-            )
-        else:
-            st_base_rgb = zc_base_rgb = rf_t_src_rgb = rf_b_src_rgb = None
-
-        best_corr = -1.0
-        best_min_corr = -1.0
-        best_mode = "none"
-        best_mapped_patch: Any = None
-        best_max_gain = -1.0
-        best_max_c2d = -1.0
-        best_max_vvar = max(v_var_t if use_near else 0.0, v_var_b if use_far else 0.0)
-
-        for sig in sigmas:
-            st_g = _fp_gaussian_blur_2d(st_base_g, sig, np_mod)
-            zc_g = _fp_gaussian_blur_2d(zc_base_g, sig, np_mod)
-            rf_tg = _fp_gaussian_blur_2d(rf_t_src_g, sig, np_mod) if rf_t_src_g is not None else None
-            rf_bg = _fp_gaussian_blur_2d(rf_b_src_g, sig, np_mod) if rf_b_src_g is not None else None
-
-            if use_rgb_corr and st_base_rgb is not None and zc_base_rgb is not None:
-                st_c = _fp_gaussian_blur_2d(st_base_rgb, sig, np_mod)
-                zc_c = _fp_gaussian_blur_2d(zc_base_rgb, sig, np_mod)
-                rf_tc = _fp_gaussian_blur_2d(rf_t_src_rgb, sig, np_mod) if rf_t_src_rgb is not None else None
-                rf_bc = _fp_gaussian_blur_2d(rf_b_src_rgb, sig, np_mod) if rf_b_src_rgb is not None else None
-                candidates = [
-                    ("stretch", st_g[:dp_near, :] if use_near else None, st_g[length - dp_far :, :] if use_far else None, st_c[:dp_near, :, :] if use_near else None, st_c[length - dp_far :, :, :] if use_far else None),
-                    ("zoom_cover", zc_g[:dp_near, :] if use_near else None, zc_g[length - dp_far :, :] if use_far else None, zc_c[:dp_near, :, :] if use_near else None, zc_c[length - dp_far :, :, :] if use_far else None),
-                    ("reflect", rf_tg, rf_bg, rf_tc, rf_bc),
-                ]
-            else:
-                candidates = [
-                    ("stretch", st_g[:dp_near, :] if use_near else None, st_g[length - dp_far :, :] if use_far else None, None, None),
-                    ("zoom_cover", zc_g[:dp_near, :] if use_near else None, zc_g[length - dp_far :, :] if use_far else None, None, None),
-                    ("reflect", rf_tg, rf_bg, None, None),
-                ]
-
-            for m_name, m_tg, m_bg, m_tc, m_bc in candidates:
-                side_corrs: list[float] = []
-                side_gains: list[float] = []
-                side_c2ds: list[float] = []
-                mp_parts: list[Any] = []
-                if use_near and top_g is not None and top_km is not None and m_tg is not None:
-                    cy_t = _fp_pearson_corr(top_g, m_tg, np_mod, mask=top_km)
-                    if use_rgb_corr and top_rgb is not None and m_tc is not None:
-                        cc_t = _fp_pearson_corr(top_rgb, m_tc, np_mod, mask=top_km)
-                        ct = 0.65 * cy_t + 0.35 * cc_t
-                    else:
-                        ct = cy_t
-                    side_corrs.append(ct)
-                    side_gains.append(cy_t - c_edge_t)
-                    side_c2ds.append(_col_demeaned_corr(top_g, m_tg, top_km))
-                    mp_parts.append(_fp_resize_2d(m_tg, 8, 16, np_mod).ravel())
-                if use_far and bot_g is not None and bot_km is not None and m_bg is not None:
-                    cy_b = _fp_pearson_corr(bot_g, m_bg, np_mod, mask=bot_km)
-                    if use_rgb_corr and bot_rgb is not None and m_bc is not None:
-                        cc_b = _fp_pearson_corr(bot_rgb, m_bc, np_mod, mask=bot_km)
-                        cb = 0.65 * cy_b + 0.35 * cc_b
-                    else:
-                        cb = cy_b
-                    side_corrs.append(cb)
-                    side_gains.append(cy_b - c_edge_b)
-                    side_c2ds.append(_col_demeaned_corr(bot_g, m_bg, bot_km))
-                    mp_parts.append(_fp_resize_2d(m_bg, 8, 16, np_mod).ravel())
-                if not side_corrs:
-                    continue
-                avg_c = sum(side_corrs) / float(len(side_corrs))
-                min_c = min(side_corrs)
+        best_corr = best_min = best_gain = best_c2d = -1.0
+        best_mode, best_mp, best_vvar = "none", None, max(v_vars)
+        for sig in (max(3.5, length * 0.022), max(7.5, length * 0.048)):
+            st_g, zc_g = _fp_gaussian_blur_2d(st_bg, sig, np_mod), _fp_gaussian_blur_2d(zc_bg, sig, np_mod)
+            rf_gb = {s: _fp_gaussian_blur_2d(arr, sig, np_mod) for s, arr in rf_g.items()}
+            st_c = _fp_gaussian_blur_2d(st_bc, sig, np_mod) if st_bc is not None else None
+            zc_c = _fp_gaussian_blur_2d(zc_bc, sig, np_mod) if zc_bc is not None else None
+            rf_cb = {s: _fp_gaussian_blur_2d(arr, sig, np_mod) for s, arr in rf_c.items()}
+            cand_maps = [
+                ("stretch", {s: (st_g[:dp, :] if s == "near" else st_g[length - dp :, :]) for s, dp, _, _, _ in band_sides}, {s: (st_c[:dp, :, :] if s == "near" else st_c[length - dp :, :, :]) for s, dp, _, _, _ in band_sides} if st_c is not None else {}),
+                ("zoom_cover", {s: (zc_g[:dp, :] if s == "near" else zc_g[length - dp :, :]) for s, dp, _, _, _ in band_sides}, {s: (zc_c[:dp, :, :] if s == "near" else zc_c[length - dp :, :, :]) for s, dp, _, _, _ in band_sides} if zc_c is not None else {}),
+                ("reflect", rf_gb, rf_cb),
+            ]
+            for mname, mg_map, mc_map in cand_maps:
+                sc, sg, sc2, mpp = [], [], [], []
+                for s, _, bg, br, km in band_sides:
+                    mg = mg_map[s]
+                    cy = _fp_pearson_corr(bg, mg, np_mod, mask=km)
+                    cval = (0.65 * cy + 0.35 * _fp_pearson_corr(br, mc_map[s], np_mod, mask=km)) if (use_rgb and s in mc_map) else cy
+                    sc.append(cval); sg.append(cy - c_edge[s]); sc2.append(_col_demeaned_corr(bg, mg, km)); mpp.append(_fp_resize_2d(mg, 8, 16, np_mod).ravel())
+                avg_c = sum(sc) / float(len(sc))
                 if avg_c > best_corr:
-                    best_corr = avg_c
-                    best_min_corr = min_c
-                    best_mode = m_name
-                    best_max_gain = max(side_gains)
-                    best_max_c2d = max(side_c2ds)
-                    best_mapped_patch = np_mod.concatenate(mp_parts)
+                    best_corr, best_min, best_mode, best_gain, best_c2d, best_mp = avg_c, min(sc), mname, max(sg), max(sc2), np_mod.concatenate(mpp)
 
-        max_hard_ramp = max(1.5, 0.012 * length)
-        has_cliff = (
-            max_ramp_px <= max(9, int(round(0.032 * length)))
-            and max_r70_px <= max(16, int(round(0.058 * length)))
-        )
-        has_2d_splice = best_max_vvar >= 0.10 and best_max_gain >= 0.08 and best_max_c2d >= 0.35
-
+        max_hr = max(1.5, 0.012 * length)
+        has_cliff = max_ramp <= max(9, int(round(0.032 * length))) and max_r70 <= max(16, int(round(0.058 * length)))
+        has_2d = best_vvar >= 0.10 and best_gain >= 0.08 and best_c2d >= 0.35
         if is_dual:
-            is_hard = (
-                has_2d_splice
-                and sharp_ratio <= 0.18
-                and min_sob_pk >= 1.35
-                and ramp_px <= max_hard_ramp
-                and best_corr >= 0.55
-                and best_min_corr >= 0.35
-            ) or (
-                has_2d_splice
-                and sharp_ratio <= 0.15
-                and slice_ok == valid_slices
-                and min_sob_pk >= 1.75
-                and ramp_px <= max_hard_ramp
-                and best_corr >= 0.50
-                and best_min_corr >= 0.32
-            )
-            is_feathered = (
-                not is_hard
-                and has_cliff
-                and has_2d_splice
-                and (
-                    (sharp_ratio <= 0.18 and best_corr >= 0.60 and best_min_corr >= 0.42)
-                    or (
-                        sharp_ratio <= 0.12
-                        and slice_ok == valid_slices
-                        and best_max_vvar >= 0.30
-                        and best_max_gain >= 0.25
-                        and best_max_c2d >= 0.45
-                        and best_corr >= 0.50
-                        and best_min_corr >= 0.40
-                    )
-                )
-            )
-            is_suspect = (
-                not is_hard
-                and not is_feathered
-                and has_cliff
-                and has_2d_splice
-                and sharp_ratio <= 0.14
-                and slice_ok == valid_slices
-                and best_corr >= 0.48
-                and best_min_corr >= 0.35
-                and (min_sob_pk >= 1.25 or best_corr >= 0.54)
-            )
+            is_hard = has_2d and ramp_px <= max_hr and ((sharp_r <= 0.18 and min_sob >= 1.35 and best_corr >= 0.55 and best_min >= 0.35) or (sharp_r <= 0.15 and slice_ok == valid_sl and min_sob >= 1.75 and best_corr >= 0.50 and best_min >= 0.32))
+            is_feath = not is_hard and has_cliff and has_2d and ((sharp_r <= 0.18 and best_corr >= 0.60 and best_min >= 0.42) or (sharp_r <= 0.12 and slice_ok == valid_sl and best_vvar >= 0.30 and best_gain >= 0.25 and best_c2d >= 0.45 and best_corr >= 0.50 and best_min >= 0.40))
+            is_susp = not is_hard and not is_feath and has_cliff and has_2d and sharp_r <= 0.14 and slice_ok == valid_sl and best_corr >= 0.48 and best_min >= 0.35 and (min_sob >= 1.25 or best_corr >= 0.54)
         else:
-            is_hard = (
-                has_2d_splice
-                and sharp_ratio <= 0.16
-                and min_sob_pk >= 1.45
-                and ramp_px <= max_hard_ramp
-                and best_corr >= 0.62
-            )
-            is_feathered = (
-                not is_hard
-                and has_cliff
-                and has_2d_splice
-                and sharp_ratio <= 0.18
-                and best_corr >= 0.66
-            )
-            is_suspect = (
-                not is_hard
-                and not is_feathered
-                and has_cliff
-                and has_2d_splice
-                and sharp_ratio <= 0.14
-                and slice_ok == valid_slices
-                and best_corr >= 0.56
-                and (min_sob_pk >= 1.35 or best_corr >= 0.62)
-            )
-
-        if not (is_hard or is_feathered or is_suspect):
+            is_hard = has_2d and sharp_r <= 0.16 and min_sob >= 1.45 and ramp_px <= max_hr and best_corr >= 0.62
+            is_feath = not is_hard and has_cliff and has_2d and sharp_r <= 0.18 and best_corr >= 0.66
+            is_susp = not is_hard and not is_feath and has_cliff and has_2d and sharp_r <= 0.14 and slice_ok == valid_sl and best_corr >= 0.56 and (min_sob >= 1.35 or best_corr >= 0.62)
+        if not (is_hard or is_feath or is_susp):
             return None
-
-        kind = "blur_pad" if is_hard else ("blur_pad_feathered" if is_feathered else "blur_pad_suspect")
-        near_r = dn_mid / float(length) if use_near else 0.0
-        far_r = df_mid / float(length) if use_far else 0.0
-        sides_lbl = "both" if is_dual else ("near" if use_near else "far")
+        nr, fr = (dn_mid / float(length) if use_near else 0.0), (df_mid / float(length) if use_far else 0.0)
         return {
-            "kind": kind,
-            "sides": sides_lbl,
-            "near_depth_ratio": near_r,
-            "far_depth_ratio": far_r,
-            "max_depth_ratio": max(near_r, far_r),
-            "sharp_ratio": sharp_ratio,
-            "slice_ok": slice_ok,
-            "min_sob_pk": min_sob_pk,
-            "ramp_px": ramp_px,
-            "best_corr": best_corr,
-            "best_min_corr": best_min_corr,
-            "mapping": best_mode,
-            "actual_patch": actual_patch,
-            "mapped_patch": best_mapped_patch,
-            "patch_mask": patch_mask,
-            "fg_patch": fg_patch,
+            "kind": "blur_pad" if is_hard else ("blur_pad_feathered" if is_feath else "blur_pad_suspect"),
+            "sides": "both" if is_dual else ("near" if use_near else "far"),
+            "near_depth_ratio": nr, "far_depth_ratio": fr, "max_depth_ratio": max(nr, fr),
+            "sharp_ratio": sharp_r, "slice_ok": slice_ok, "min_sob_pk": min_sob, "ramp_px": ramp_px,
+            "best_corr": best_corr, "best_min_corr": best_min, "mapping": best_mode,
+            "actual_patch": actual_patch, "mapped_patch": best_mp, "patch_mask": patch_mask, "fg_patch": fg_patch,
         }
 
-    if near_has and far_has:
-        dual_hit = _eval_config(True, True)
-        if dual_hit is not None:
-            return dual_hit
-
-    single_hits: list[dict[str, Any]] = []
-    if near_has:
-        h_n = _eval_config(True, False)
-        if h_n is not None:
-            single_hits.append(h_n)
-    if far_has:
-        h_f = _eval_config(False, True)
-        if h_f is not None:
-            single_hits.append(h_f)
-    if not single_hits:
-        return None
-    return max(single_hits, key=lambda r: (float(r["best_corr"]), float(r["max_depth_ratio"])))
+    if near_has and far_has and (dh := _eval_config(True, True)) is not None:
+        return dh
+    shits = [h for ok, args in ((near_has, (True, False)), (far_has, (False, True))) if ok and (h := _eval_config(*args)) is not None]
+    return max(shits, key=lambda r: (float(r["best_corr"]), float(r["max_depth_ratio"]))) if shits else None
 
 
 def _fp_compute_time_weights(timestamps_s: list[float], duration_s: float) -> list[float]:
     n = len(timestamps_s)
-    if n == 0:
-        return []
-    if n == 1:
-        return [max(duration_s, 1e-3)]
+    if n <= 1:
+        return [] if n == 0 else [max(duration_s, 1e-3)]
     end_t = max(duration_s, timestamps_s[-1])
-    weights: list[float] = []
-    for i in range(n):
-        lo = 0.0 if i == 0 else 0.5 * (timestamps_s[i - 1] + timestamps_s[i])
-        hi = end_t if i == n - 1 else 0.5 * (timestamps_s[i] + timestamps_s[i + 1])
-        weights.append(max(1e-4, hi - lo))
-    return weights
+    return [max(1e-4, (end_t if i == n - 1 else 0.5 * (timestamps_s[i] + timestamps_s[i + 1])) - (0.0 if i == 0 else 0.5 * (timestamps_s[i - 1] + timestamps_s[i]))) for i in range(n)]
 
 
 def _fp_temporal_veto_static_bg(run_records: list[dict[str, Any]], np_mod: Any) -> bool:
     if len(run_records) < 3:
         return False
-    fg_deltas: list[float] = []
-    mapped_deltas: list[float] = []
-    actual_deltas: list[float] = []
-    delta_corrs: list[float] = []
-    is_single_sided = any(str(r.get("sides") or "both") != "both" for r in run_records)
-    for i in range(1, len(run_records)):
-        prev_r = run_records[i - 1]
-        cur_r = run_records[i]
-        p_fg, c_fg = prev_r.get("fg_patch"), cur_r.get("fg_patch")
-        p_mp, c_mp = prev_r.get("mapped_patch"), cur_r.get("mapped_patch")
-        p_ac, c_ac = prev_r.get("actual_patch"), cur_r.get("actual_patch")
-        if p_fg is None or c_fg is None or p_mp is None or c_mp is None or p_ac is None or c_ac is None:
+    fg_d, mp_d, ac_d, d_c = [], [], [], []
+    is_single = any(str(r.get("sides") or "both") != "both" for r in run_records)
+    for pr, cr in zip(run_records, run_records[1:]):
+        pfg, cfg, pmp, cmp_, pac, cac = pr.get("fg_patch"), cr.get("fg_patch"), pr.get("mapped_patch"), cr.get("mapped_patch"), pr.get("actual_patch"), cr.get("actual_patch")
+        if any(x is None for x in (pfg, cfg, pmp, cmp_, pac, cac)) or pmp.size != cmp_.size or pac.size != cac.size:
             continue
-        if p_mp.size != c_mp.size or p_ac.size != c_ac.size:
+        ppm, cpm = pr.get("patch_mask"), cr.get("patch_mask")
+        vm = (ppm & cpm) if (ppm is not None and cpm is not None and ppm.size == cpm.size == pac.size) else None
+        if vm is not None and int(vm.sum()) < 16:
             continue
-        p_pm = prev_r.get("patch_mask")
-        c_pm = cur_r.get("patch_mask")
-        if p_pm is not None and c_pm is not None and p_pm.size == c_pm.size == p_ac.size:
-            vm = p_pm & c_pm
-            if int(vm.sum()) < 16:
-                continue
-        else:
-            vm = None
-        dfg = c_fg - p_fg
-        dmp = c_mp - p_mp
-        dac = c_ac - p_ac
-        fg_deltas.append(float(np_mod.abs(dfg).mean()))
-        if vm is not None:
-            mapped_deltas.append(float(np_mod.abs(dmp[vm]).mean()))
-            actual_deltas.append(float(np_mod.abs(dac[vm]).mean()))
-            delta_corrs.append(_fp_pearson_corr(dac, dmp, np_mod, min_std=0.8, mask=vm))
-        else:
-            mapped_deltas.append(float(np_mod.abs(dmp).mean()))
-            actual_deltas.append(float(np_mod.abs(dac).mean()))
-            delta_corrs.append(_fp_pearson_corr(dac, dmp, np_mod, min_std=0.8))
-    if not fg_deltas:
+        dmp, dac = cmp_ - pmp, cac - pac
+        fg_d.append(float(np_mod.abs(cfg - pfg).mean()))
+        mp_d.append(float(np_mod.abs(dmp[vm] if vm is not None else dmp).mean()))
+        ac_d.append(float(np_mod.abs(dac[vm] if vm is not None else dac).mean()))
+        d_c.append(_fp_pearson_corr(dac, dmp, np_mod, min_std=0.8, mask=vm))
+    if not fg_d:
         return False
-    med_fg = float(np_mod.median(fg_deltas))
-    med_mp = float(np_mod.median(mapped_deltas))
-    med_ac = float(np_mod.median(actual_deltas))
-    med_dc = float(np_mod.median(delta_corrs))
-    if med_fg >= 3.5 and med_mp >= 1.8:
-        if med_ac < 0.25 * med_mp and med_dc < 0.20:
-            return True
-        if is_single_sided and (med_ac < 0.25 * med_mp or med_dc < 0.22):
-            return True
-    return False
+    mfg, mmp, mac, mdc = (float(np_mod.median(v)) for v in (fg_d, mp_d, ac_d, d_c))
+    return bool(mfg >= 3.5 and mmp >= 1.8 and ((mac < 0.25 * mmp and mdc < 0.20) or (is_single and (mac < 0.25 * mmp or mdc < 0.22))))
 
 
-def _fp_check_truncation(
-    decoded_count: int,
-    declared_frames: int,
-    decoded_dur: float,
-    ref_dur: float,
-) -> str | None:
-    if declared_frames > 0:
-        min_expected = max(1, declared_frames - max(2, int(math.ceil(declared_frames * 0.15))))
-        if decoded_count < min_expected:
-            return (
-                f"Truncated media stream: decoded {decoded_count} frame(s) vs declared {declared_frames} frame(s)."
-            )
-    if ref_dur > 0.5:
-        min_dur = ref_dur - max(0.5, ref_dur * 0.20)
-        if decoded_dur < min_dur:
-            return (
-                f"Truncated media stream: decoded duration {decoded_dur:.3f}s vs declared {ref_dur:.3f}s."
-            )
+def _fp_check_truncation(decoded_count: int, declared_frames: int, decoded_dur: float, ref_dur: float) -> str | None:
+    if declared_frames > 0 and decoded_count < max(1, declared_frames - max(2, int(math.ceil(declared_frames * 0.15)))):
+        return f"Truncated media stream: decoded {decoded_count} frame(s) vs declared {declared_frames} frame(s)."
+    if ref_dur > 0.5 and decoded_dur < ref_dur - max(0.5, ref_dur * 0.20):
+        return f"Truncated media stream: decoded duration {decoded_dur:.3f}s vs declared {ref_dur:.3f}s."
     return None
-
-
-def _fp_analyze_samples(
-    *,
-    samples: list[tuple[float, Any]],
-    backend: str,
-    display_width: int,
-    display_height: int,
-    rotation_deg: int,
-    sar: float,
-    duration_s: float,
-    exempt_ranges: list[tuple[float, float]],
-    screen_recording: bool,
-    max_scan_depth_ratio: float,
-    sample_count: int,
-    np_mod: Any,
-    notes: list[str],
-    break_timestamps_s: list[float] | None = None,
-) -> dict[str, Any]:
-    dedup_samples: list[tuple[float, Any]] = []
-    last_t: float | None = None
-    for t_s, rgb_arr in sorted(samples, key=lambda item: item[0]):
-        if not math.isfinite(t_s):
-            continue
-        if last_t is not None and t_s <= last_t + 1e-6:
-            continue
-        dedup_samples.append((t_s, rgb_arr))
-        last_t = t_s
-
-    if not dedup_samples:
-        return _fp_make_incomplete_result(
-            backend=backend,
-            reason_codes=["NO_VALID_FRAMES", "FRAMING_PROBE_INCOMPLETE"],
-            notes=notes + ["No unique decodable video frames available for framing analysis."],
-            screen_recording=screen_recording,
-            display_width=display_width,
-            display_height=display_height,
-            rotation_deg=rotation_deg,
-            sar=sar,
-            duration_s=duration_s,
-        )
-
-    non_exempt_samples: list[tuple[float, Any]] = []
-    exempt_break_ts: list[float] = []
-    skipped_exempt = 0
-    for t_s, rgb_arr in dedup_samples:
-        if exempt_ranges and _is_exempt_time(t_s, exempt_ranges):
-            skipped_exempt += 1
-            exempt_break_ts.append(t_s)
-            continue
-        non_exempt_samples.append((t_s, rgb_arr))
-
-    if not non_exempt_samples:
-        return _fp_make_incomplete_result(
-            backend=backend,
-            reason_codes=["ALL_EXEMPT_FRAMES", "NO_VALID_FRAMES", "FRAMING_PROBE_INCOMPLETE"],
-            notes=notes + [f"All {skipped_exempt} sampled frames fall inside exempt_ranges."],
-            screen_recording=screen_recording,
-            display_width=display_width,
-            display_height=display_height,
-            rotation_deg=rotation_deg,
-            sar=sar,
-            duration_s=duration_s,
-            sampled_timestamps_s=[round(t, 4) for t, _ in dedup_samples],
-        )
-
-    sampled_ts_all = [round(t, 4) for t, _ in non_exempt_samples]
-    timeline_entries: list[dict[str, Any]] = []
-    valid_records: list[dict[str, Any]] = []
-    skipped_dark = 0
-
-    for t_s, rgb_arr in non_exempt_samples:
-        gray = _fp_rgb_to_full_gray(rgb_arr, np_mod)
-        if _fp_is_dark_gray(gray, np_mod):
-            skipped_dark += 1
-            timeline_entries.append({"t_s": t_s, "is_break": True, "record": None})
-            continue
-
-        lb = _fp_analyze_black_axis(gray, max_scan_depth_ratio, np_mod)
-        pb = _fp_analyze_black_axis(gray.T, max_scan_depth_ratio, np_mod)
-        blur_tb = _fp_analyze_blur_axis(rgb_arr, gray, max_scan_depth_ratio, np_mod) if lb is None else None
-        blur_lr = (
-            _fp_analyze_blur_axis(rgb_arr.transpose(1, 0, 2), gray.T, max_scan_depth_ratio, np_mod)
-            if pb is None
-            else None
-        )
-        rec = {
-            "t_s": t_s,
-            "letterbox": lb,
-            "pillarbox": pb,
-            "blur_tb": blur_tb,
-            "blur_lr": blur_lr,
-        }
-        valid_records.append(rec)
-        timeline_entries.append({"t_s": t_s, "is_break": False, "record": rec})
-
-    valid_n = len(valid_records)
-    if valid_n == 0:
-        return _fp_make_incomplete_result(
-            backend=backend,
-            reason_codes=["ALL_DARK_FRAMES", "NO_VALID_FRAMES", "FRAMING_PROBE_INCOMPLETE"],
-            notes=notes + [f"All {skipped_dark} non-exempt sampled frames were dark/black frames."],
-            screen_recording=screen_recording,
-            display_width=display_width,
-            display_height=display_height,
-            rotation_deg=rotation_deg,
-            sar=sar,
-            duration_s=duration_s,
-            sampled_timestamps_s=sampled_ts_all,
-            valid_frame_count=0,
-            skipped_dark_frames=skipped_dark,
-        )
-
-    if valid_n < 2 or (len(non_exempt_samples) >= 4 and (valid_n / float(len(non_exempt_samples))) < 0.25):
-        return _fp_make_incomplete_result(
-            backend=backend,
-            reason_codes=["INSUFFICIENT_VALID_FRAMES", "FRAMING_PROBE_INCOMPLETE"],
-            notes=notes
-            + [
-                f"Insufficient non-dark valid frames ({valid_n}/{len(non_exempt_samples)}, skipped_dark={skipped_dark})."
-            ],
-            screen_recording=screen_recording,
-            display_width=display_width,
-            display_height=display_height,
-            rotation_deg=rotation_deg,
-            sar=sar,
-            duration_s=duration_s,
-            sampled_timestamps_s=sampled_ts_all,
-            valid_frame_count=valid_n,
-            skipped_dark_frames=skipped_dark,
-        )
-
-    all_non_exempt_ts = [float(e["t_s"]) for e in timeline_entries]
-    valid_ts = [float(r["t_s"]) for r in valid_records]
-    eff_dur = max(duration_s, (all_non_exempt_ts[-1] - all_non_exempt_ts[0]) if len(all_non_exempt_ts) >= 2 else 0.0)
-    all_weights = _fp_compute_time_weights(all_non_exempt_ts, eff_dur)
-    for idx_e, entry in enumerate(timeline_entries):
-        entry["weight"] = all_weights[idx_e]
-    total_w = max(sum(float(e["weight"]) for e in timeline_entries if not e["is_break"]), 1e-6)
-
-    sorted_ext_breaks = sorted(
-        t for t in (list(break_timestamps_s or []) + exempt_break_ts) if math.isfinite(t)
-    )
-
-    def _has_ext_break_between(t_a: float, t_b: float) -> bool:
-        if not sorted_ext_breaks or t_b <= t_a + 1e-6:
-            return False
-        lo = 0
-        hi = len(sorted_ext_breaks)
-        while lo < hi:
-            mid = (lo + hi) // 2
-            if sorted_ext_breaks[mid] <= t_a + 1e-6:
-                lo = mid + 1
-            else:
-                hi = mid
-        return lo < len(sorted_ext_breaks) and sorted_ext_breaks[lo] < t_b - 1e-6
-
-    def _collect_runs(
-        axis: str,
-        kind: str,
-        extract_fn: Any,
-        *,
-        check_temporal_veto: bool = False,
-    ) -> tuple[float, list[dict[str, Any]], float]:
-        matched_w = 0.0
-        max_depth = 0.0
-        runs: list[list[tuple[float, float, dict[str, Any]]]] = []
-        cur_run: list[tuple[float, float, dict[str, Any]]] = []
-
-        for entry in timeline_entries:
-            if entry["is_break"]:
-                if cur_run:
-                    runs.append(cur_run)
-                    cur_run = []
-                continue
-            rec = entry["record"]
-            hit = extract_fn(rec)
-            if hit is None:
-                if cur_run:
-                    runs.append(cur_run)
-                    cur_run = []
-                continue
-            t_cur = float(entry["t_s"])
-            if cur_run:
-                t_prev, _w_prev, ref = cur_run[-1]
-                same_pos = (
-                    hit.get("sides") == ref.get("sides")
-                    and abs(float(hit["near_depth_ratio"]) - float(ref["near_depth_ratio"])) <= 0.045
-                    and abs(float(hit["far_depth_ratio"]) - float(ref["far_depth_ratio"])) <= 0.045
-                )
-                if not same_pos or _has_ext_break_between(t_prev, t_cur):
-                    runs.append(cur_run)
-                    cur_run = []
-            cur_run.append((t_cur, float(entry["weight"]), hit))
-        if cur_run:
-            runs.append(cur_run)
-
-        kept_runs: list[dict[str, Any]] = []
-        for run in runs:
-            if check_temporal_veto and _fp_temporal_veto_static_bg([x[2] for x in run], np_mod):
-                continue
-            run_w = sum(x[1] for x in run)
-            matched_w += run_w
-            run_frames = len(run)
-            t0 = run[0][0]
-            t1 = run[-1][0]
-            near_vals = [float(x[2]["near_depth_ratio"]) for x in run]
-            far_vals = [float(x[2]["far_depth_ratio"]) for x in run]
-            d_max = max(float(x[2]["max_depth_ratio"]) for x in run)
-            max_depth = max(max_depth, d_max)
-            run_span_s = run_w if run_frames == 1 else max(run_w, (t1 - t0))
-            kept_runs.append(
-                {
-                    "axis": axis,
-                    "kind": kind,
-                    "sides": str(run[0][2].get("sides") or "both"),
-                    "start_depth_ratio": round(float(np_mod.median(near_vals)), 4),
-                    "end_depth_ratio": round(float(np_mod.median(far_vals)), 4),
-                    "max_depth_ratio": round(d_max, 4),
-                    "matched_frames": run_frames,
-                    "valid_frames": valid_n,
-                    "frame_ratio": round(run_frames / float(valid_n), 4),
-                    "segment_ratio": round(min(1.0, run_w / total_w), 4),
-                    "max_consecutive_frames": run_frames,
-                    "consecutive_duration_s": round(run_span_s, 4),
-                    "t_start_s": round(t0, 4),
-                    "t_end_s": round(t1, 4),
-                }
-            )
-        return (min(1.0, matched_w / total_w), kept_runs, max_depth)
-
-    def _run_triggers_hard(runs: list[dict[str, Any]], total_ratio: float) -> bool:
-        if not runs:
-            return False
-        best_r = max(runs, key=lambda r: (r["consecutive_duration_s"], r["max_consecutive_frames"]))
-        c_frames = int(best_r["max_consecutive_frames"])
-        c_dur = float(best_r["consecutive_duration_s"])
-        seg_ratio = float(best_r["segment_ratio"])
-        if eff_dur <= 1.8:
-            min_short_frames = max(2, min(4, int(math.ceil(valid_n * 0.25))))
-            return total_ratio >= 0.55 and c_frames >= min_short_frames
-        if total_ratio >= 0.50 and c_frames >= 3:
-            return True
-        if c_frames >= 3 and c_dur >= 0.85:
-            return True
-        if c_frames >= 3 and seg_ratio >= 0.20 and c_dur >= 0.50:
-            return True
-        return False
-
-    lb_ratio, lb_runs, lb_max_d = _collect_runs("top_bottom", "letterbox", lambda r: r["letterbox"])
-    pb_ratio, pb_runs, pb_max_d = _collect_runs("left_right", "pillarbox", lambda r: r["pillarbox"])
-
-    bp_tb_ratio, bp_tb_runs, bp_tb_d = _collect_runs(
-        "top_bottom",
-        "blur_pad",
-        lambda r: r["blur_tb"] if (r["blur_tb"] and r["blur_tb"]["kind"] == "blur_pad") else None,
-        check_temporal_veto=True,
-    )
-    bp_lr_ratio, bp_lr_runs, bp_lr_d = _collect_runs(
-        "left_right",
-        "blur_pad",
-        lambda r: r["blur_lr"] if (r["blur_lr"] and r["blur_lr"]["kind"] == "blur_pad") else None,
-        check_temporal_veto=True,
-    )
-    bf_tb_ratio, bf_tb_runs, bf_tb_d = _collect_runs(
-        "top_bottom",
-        "blur_pad_feathered",
-        lambda r: r["blur_tb"] if (r["blur_tb"] and r["blur_tb"]["kind"] == "blur_pad_feathered") else None,
-        check_temporal_veto=True,
-    )
-    bf_lr_ratio, bf_lr_runs, bf_lr_d = _collect_runs(
-        "left_right",
-        "blur_pad_feathered",
-        lambda r: r["blur_lr"] if (r["blur_lr"] and r["blur_lr"]["kind"] == "blur_pad_feathered") else None,
-        check_temporal_veto=True,
-    )
-    bs_tb_ratio, bs_tb_runs, bs_tb_d = _collect_runs(
-        "top_bottom",
-        "blur_pad_suspect",
-        lambda r: r["blur_tb"] if (r["blur_tb"] and r["blur_tb"]["kind"] == "blur_pad_suspect") else None,
-        check_temporal_veto=True,
-    )
-    bs_lr_ratio, bs_lr_runs, bs_lr_d = _collect_runs(
-        "left_right",
-        "blur_pad_suspect",
-        lambda r: r["blur_lr"] if (r["blur_lr"] and r["blur_lr"]["kind"] == "blur_pad_suspect") else None,
-        check_temporal_veto=True,
-    )
-    ba_tb_ratio, ba_tb_runs, _ = _collect_runs(
-        "top_bottom",
-        "blur_pad_combined",
-        lambda r: r["blur_tb"] if (r["blur_tb"] and r["blur_tb"]["kind"] in ("blur_pad", "blur_pad_feathered")) else None,
-        check_temporal_veto=True,
-    )
-    ba_lr_ratio, ba_lr_runs, _ = _collect_runs(
-        "left_right",
-        "blur_pad_combined",
-        lambda r: r["blur_lr"] if (r["blur_lr"] and r["blur_lr"]["kind"] in ("blur_pad", "blur_pad_feathered")) else None,
-        check_temporal_veto=True,
-    )
-
-    reason_codes: list[str] = []
-    detections: list[dict[str, Any]] = []
-    hard_hit = False
-    warn_hit = False
-
-    if _run_triggers_hard(lb_runs, lb_ratio):
-        hard_hit = True
-        reason_codes.append("LETTERBOX_DETECTED")
-        detections.extend(lb_runs)
-    if _run_triggers_hard(pb_runs, pb_ratio):
-        hard_hit = True
-        reason_codes.append("PILLARBOX_DETECTED")
-        detections.extend(pb_runs)
-
-    feathered_hit = _run_triggers_hard(bf_tb_runs, bf_tb_ratio) or _run_triggers_hard(bf_lr_runs, bf_lr_ratio)
-    hard_blur_hit = _run_triggers_hard(bp_tb_runs, bp_tb_ratio) or _run_triggers_hard(bp_lr_runs, bp_lr_ratio)
-    combined_blur_hit = _run_triggers_hard(ba_tb_runs, ba_tb_ratio) or _run_triggers_hard(ba_lr_runs, ba_lr_ratio)
-
-    if feathered_hit:
-        hard_hit = True
-        reason_codes.append("BLUR_PAD_FEATHERED_DETECTED")
-        reason_codes.append("BLUR_PAD_DETECTED")
-        if _run_triggers_hard(bf_tb_runs, bf_tb_ratio):
-            detections.extend(bf_tb_runs)
-        if _run_triggers_hard(bf_lr_runs, bf_lr_ratio):
-            detections.extend(bf_lr_runs)
-    if hard_blur_hit:
-        hard_hit = True
-        if "BLUR_PAD_DETECTED" not in reason_codes:
-            reason_codes.append("BLUR_PAD_DETECTED")
-        if _run_triggers_hard(bp_tb_runs, bp_tb_ratio):
-            detections.extend(bp_tb_runs)
-        if _run_triggers_hard(bp_lr_runs, bp_lr_ratio):
-            detections.extend(bp_lr_runs)
-    if not feathered_hit and not hard_blur_hit and combined_blur_hit:
-        hard_hit = True
-        if bf_tb_ratio > 0.0 or bf_lr_ratio > 0.0:
-            reason_codes.append("BLUR_PAD_FEATHERED_DETECTED")
-        reason_codes.append("BLUR_PAD_DETECTED")
-        if _run_triggers_hard(ba_tb_runs, ba_tb_ratio):
-            detections.extend(ba_tb_runs)
-        if _run_triggers_hard(ba_lr_runs, ba_lr_ratio):
-            detections.extend(ba_lr_runs)
-
-    if not hard_hit:
-        suspect_hit = _run_triggers_hard(bs_tb_runs, bs_tb_ratio) or _run_triggers_hard(bs_lr_runs, bs_lr_ratio)
-        if suspect_hit:
-            warn_hit = True
-            reason_codes.append("BLUR_PAD_SUSPECT")
-            if _run_triggers_hard(bs_tb_runs, bs_tb_ratio):
-                detections.extend(bs_tb_runs)
-            if _run_triggers_hard(bs_lr_runs, bs_lr_ratio):
-                detections.extend(bs_lr_runs)
-
-    blur_feather_ratio = max(bf_tb_ratio, bf_lr_ratio)
-    blur_total_ratio = max(ba_tb_ratio, ba_lr_ratio, bp_tb_ratio, bp_lr_ratio, blur_feather_ratio)
-    max_border_depth = max(lb_max_d, pb_max_d, bp_tb_d, bp_lr_d, bf_tb_d, bf_lr_d, bs_tb_d, bs_lr_d, 0.0)
-
-    status = "HARD_FAIL" if hard_hit else ("WARN" if warn_hit else "PASS")
-    out_notes = list(notes)
-    if screen_recording:
-        out_notes.append("screen_recording_context=True (no automatic framing exemption applied).")
-
-    return {
-        "algorithm_version": FRAMING_PROBE_ALGORITHM_VERSION,
-        "status": status,
-        "verdict": status,
-        "backend": backend,
-        "screen_recording_context": bool(screen_recording),
-        "reason_codes": reason_codes,
-        "display_width": int(display_width),
-        "display_height": int(display_height),
-        "rotation_deg": int(rotation_deg),
-        "sar": round(float(sar), 6),
-        "duration_s": round(float(eff_dur), 4),
-        "sampled_timestamps_s": sampled_ts_all,
-        "valid_frame_count": valid_n,
-        "skipped_dark_frames": skipped_dark,
-        "scores": {
-            "letterbox_ratio": round(lb_ratio, 4),
-            "pillarbox_ratio": round(pb_ratio, 4),
-            "blur_pad_ratio": round(blur_total_ratio, 4),
-            "blur_pad_feather_ratio": round(blur_feather_ratio, 4),
-            "max_border_depth_ratio": round(max_border_depth, 4),
-        },
-        "detections": detections,
-        "notes": out_notes,
-    }
 
 
 def _fp_thin_buffer(buf: list[tuple[float, Any]], target_max: int) -> list[tuple[float, Any]]:
@@ -4826,762 +2414,480 @@ def _fp_thin_buffer(buf: list[tuple[float, Any]], target_max: int) -> list[tuple
         return buf
     if target_max <= 2:
         return [buf[0], buf[-1]]
-    idxs = sorted({int(round(i * (len(buf) - 1) / float(target_max - 1))) for i in range(target_max)})
-    return [buf[i] for i in idxs]
+    return [buf[i] for i in sorted({int(round(i * (len(buf) - 1) / float(target_max - 1))) for i in range(target_max)})]
 
 
-def _probe_framing_padding_pyav(
-    media_path: Path,
-    *,
-    exempt_ranges: list[tuple[float, float]],
-    screen_recording: bool,
-    max_scan_depth_ratio: float,
-    sample_count: int,
-    np_mod: Any,
-) -> dict[str, Any]:
+class _FpFrameCollector:
+    """Shared adaptive 4-buffer sampler for both PyAV and FFmpeg framing-padding probes."""
+
+    def __init__(self, est_frames: int, sample_count: int) -> None:
+        ut = max(sample_count, 16)
+        self.stride = max(1, int(math.floor(est_frames / float(ut)))) if est_frames > ut else 1
+        self.max_u, self.max_a, self.max_t, self.max_s = max(ut, 24), max(sample_count, 32), 32, 12
+        self.est_frames = est_frames
+        self.u_buf: list[tuple[float, Any]] = []
+        self.a_buf: list[tuple[float, Any]] = []
+        self.t_buf: list[tuple[float, Any]] = []
+        self.s_buf: list[tuple[float, Any]] = []
+        self.break_ts: list[float] = []
+        self.last_sample: tuple[float, Any] | None = None
+        self.prev_sig: tuple[float, float, float, float] | None = None
+        self.prev_anom = False
+
+    def classify(self, idx: int, sub_gray: Any | None, np_mod: Any) -> tuple[bool, bool, bool, bool, bool]:
+        is_u = (idx == 0) or (idx % self.stride == 0)
+        is_a = is_sh = is_dk = False
+        if sub_gray is not None:
+            if _fp_is_dark_gray(sub_gray, np_mod):
+                is_dk = True
+            else:
+                is_a, sig = _fp_fast_border_anomaly(sub_gray, np_mod)
+                if self.prev_sig is not None and max(abs(a - b) for a, b in zip(sig, self.prev_sig)) >= 0.25:
+                    is_sh = True
+                self.prev_sig = sig
+        is_tc = self.prev_anom and not is_a and not is_dk
+        self.prev_anom = is_a
+        return is_u, is_a, is_tc, is_sh, is_dk
+
+    def push_rgb(self, t_s: float, rgb_arr: Any, is_u: bool, is_a: bool, is_tc: bool, is_sh: bool, is_dk: bool) -> None:
+        if is_u:
+            self.u_buf.append((t_s, rgb_arr))
+            if len(self.u_buf) > self.max_u * 2:
+                self.u_buf = _fp_thin_buffer(self.u_buf, self.max_u)
+        if is_a:
+            self.a_buf.append((t_s, rgb_arr))
+            if len(self.a_buf) > self.max_a * 2:
+                self.a_buf = _fp_thin_buffer(self.a_buf, self.max_a)
+        if is_tc:
+            (self.t_buf.append((t_s, rgb_arr)) if len(self.t_buf) < self.max_t else self.break_ts.append(t_s))
+        if is_sh and not is_a and len(self.s_buf) < self.max_s:
+            self.s_buf.append((t_s, rgb_arr))
+        if not (is_u or is_a or is_tc or is_sh) and is_dk:
+            self.break_ts.append(t_s)
+        self.last_sample = (t_s, rgb_arr)
+
+    def merged_samples(self) -> list[tuple[float, Any]]:
+        out = _fp_thin_buffer(self.u_buf, self.max_u) + _fp_thin_buffer(self.a_buf, self.max_a) + list(self.t_buf) + list(self.s_buf)
+        if self.last_sample is not None:
+            out.append(self.last_sample)
+        return out
+
+
+def _fp_analyze_samples(*, samples: list[tuple[float, Any]], backend: str, display_width: int, display_height: int, rotation_deg: int, sar: float, duration_s: float, exempt_ranges: list[tuple[float, float]], screen_recording: bool, max_scan_depth_ratio: float, sample_count: int, np_mod: Any, notes: list[str], break_timestamps_s: list[float] | None = None) -> dict[str, Any]:
+    dedup, last_t = [], None
+    for t_s, rgb_arr in sorted(samples, key=lambda x: x[0]):
+        if math.isfinite(t_s) and (last_t is None or t_s > last_t + 1e-6):
+            dedup.append((t_s, rgb_arr))
+            last_t = t_s
+    if not dedup:
+        return _fp_make_incomplete_result(backend=backend, reason_codes=["NO_VALID_FRAMES"], notes=notes + ["No unique decodable video frames available for framing analysis."], screen_recording=screen_recording, display_width=display_width, display_height=display_height, rotation_deg=rotation_deg, sar=sar, duration_s=duration_s)
+
+    non_ex, ex_breaks = [], []
+    for t_s, rgb_arr in dedup:
+        if exempt_ranges and _is_exempt_time(t_s, exempt_ranges):
+            ex_breaks.append(t_s)
+        else:
+            non_ex.append((t_s, rgb_arr))
+    if not non_ex:
+        return _fp_make_incomplete_result(backend=backend, reason_codes=["ALL_EXEMPT_FRAMES", "NO_VALID_FRAMES"], notes=notes + [f"All {len(ex_breaks)} sampled frames fall inside exempt_ranges."], screen_recording=screen_recording, display_width=display_width, display_height=display_height, rotation_deg=rotation_deg, sar=sar, duration_s=duration_s, sampled_timestamps_s=[round(t, 4) for t, _ in dedup])
+
+    sampled_ts = [round(t, 4) for t, _ in non_ex]
+    tl_entries, valid_recs, skipped_dark = [], [], 0
+    for t_s, rgb_arr in non_ex:
+        gray = _fp_rgb_to_full_gray(rgb_arr, np_mod)
+        if _fp_is_dark_gray(gray, np_mod):
+            skipped_dark += 1
+            tl_entries.append({"t_s": t_s, "is_break": True, "record": None})
+            continue
+        lb, pb = _fp_analyze_black_axis(gray, max_scan_depth_ratio, np_mod), _fp_analyze_black_axis(gray.T, max_scan_depth_ratio, np_mod)
+        rec = {"t_s": t_s, "letterbox": lb, "pillarbox": pb, "blur_tb": _fp_analyze_blur_axis(rgb_arr, gray, max_scan_depth_ratio, np_mod) if lb is None else None, "blur_lr": _fp_analyze_blur_axis(rgb_arr.transpose(1, 0, 2), gray.T, max_scan_depth_ratio, np_mod) if pb is None else None}
+        valid_recs.append(rec)
+        tl_entries.append({"t_s": t_s, "is_break": False, "record": rec})
+
+    valid_n = len(valid_recs)
+    if valid_n == 0:
+        return _fp_make_incomplete_result(backend=backend, reason_codes=["ALL_DARK_FRAMES", "NO_VALID_FRAMES"], notes=notes + [f"All {skipped_dark} non-exempt sampled frames were dark/black frames."], screen_recording=screen_recording, display_width=display_width, display_height=display_height, rotation_deg=rotation_deg, sar=sar, duration_s=duration_s, sampled_timestamps_s=sampled_ts, valid_frame_count=0, skipped_dark_frames=skipped_dark)
+    if valid_n < 2 or (len(non_ex) >= 4 and (valid_n / float(len(non_ex))) < 0.25):
+        return _fp_make_incomplete_result(backend=backend, reason_codes=["INSUFFICIENT_VALID_FRAMES"], notes=notes + [f"Insufficient non-dark valid frames ({valid_n}/{len(non_ex)}, skipped_dark={skipped_dark})."], screen_recording=screen_recording, display_width=display_width, display_height=display_height, rotation_deg=rotation_deg, sar=sar, duration_s=duration_s, sampled_timestamps_s=sampled_ts, valid_frame_count=valid_n, skipped_dark_frames=skipped_dark)
+
+    all_ts = [float(e["t_s"]) for e in tl_entries]
+    eff_dur = max(duration_s, (all_ts[-1] - all_ts[0]) if len(all_ts) >= 2 else 0.0)
+    for e, wv in zip(tl_entries, _fp_compute_time_weights(all_ts, eff_dur)):
+        e["weight"] = wv
+    total_w = max(sum(float(e["weight"]) for e in tl_entries if not e["is_break"]), 1e-6)
+    ext_breaks = sorted(t for t in (list(break_timestamps_s or []) + ex_breaks) if math.isfinite(t))
+
+    def _has_break(ta: float, tb: float) -> bool:
+        if not ext_breaks or tb <= ta + 1e-6:
+            return False
+        lo, hi = 0, len(ext_breaks)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if ext_breaks[mid] <= ta + 1e-6:
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo < len(ext_breaks) and ext_breaks[lo] < tb - 1e-6
+
+    def _collect_runs(axis: str, kind: str, extract_fn: Any, *, check_veto: bool = False) -> tuple[float, list[dict[str, Any]], float]:
+        matched_w = max_d = 0.0
+        runs: list[list[tuple[float, float, dict[str, Any]]]] = []
+        cur: list[tuple[float, float, dict[str, Any]]] = []
+        for entry in tl_entries:
+            hit = None if entry["is_break"] else extract_fn(entry["record"])
+            if hit is None:
+                if cur:
+                    runs.append(cur); cur = []
+                continue
+            t_cur = float(entry["t_s"])
+            if cur:
+                tp, _, ref = cur[-1]
+                if not (hit.get("sides") == ref.get("sides") and abs(float(hit["near_depth_ratio"]) - float(ref["near_depth_ratio"])) <= 0.045 and abs(float(hit["far_depth_ratio"]) - float(ref["far_depth_ratio"])) <= 0.045) or _has_break(tp, t_cur):
+                    runs.append(cur); cur = []
+            cur.append((t_cur, float(entry["weight"]), hit))
+        if cur:
+            runs.append(cur)
+        kept = []
+        for run in runs:
+            if check_veto and _fp_temporal_veto_static_bg([x[2] for x in run], np_mod):
+                continue
+            rw = sum(x[1] for x in run)
+            matched_w += rw
+            rf, t0, t1 = len(run), run[0][0], run[-1][0]
+            dm = max(float(x[2]["max_depth_ratio"]) for x in run)
+            max_d = max(max_d, dm)
+            kept.append({
+                "axis": axis, "kind": kind, "sides": str(run[0][2].get("sides") or "both"),
+                "start_depth_ratio": round(float(np_mod.median([float(x[2]["near_depth_ratio"]) for x in run])), 4),
+                "end_depth_ratio": round(float(np_mod.median([float(x[2]["far_depth_ratio"]) for x in run])), 4),
+                "max_depth_ratio": round(dm, 4), "matched_frames": rf, "valid_frames": valid_n,
+                "frame_ratio": round(rf / float(valid_n), 4), "segment_ratio": round(min(1.0, rw / total_w), 4),
+                "max_consecutive_frames": rf, "consecutive_duration_s": round(rw if rf == 1 else max(rw, t1 - t0), 4),
+                "t_start_s": round(t0, 4), "t_end_s": round(t1, 4),
+            })
+        return min(1.0, matched_w / total_w), kept, max_d
+
+    def _trig(runs: list[dict[str, Any]], tot_r: float) -> bool:
+        if not runs:
+            return False
+        br = max(runs, key=lambda r: (r["consecutive_duration_s"], r["max_consecutive_frames"]))
+        cf, cd, sr = int(br["max_consecutive_frames"]), float(br["consecutive_duration_s"]), float(br["segment_ratio"])
+        if eff_dur <= 1.8:
+            return tot_r >= 0.55 and cf >= max(2, min(4, int(math.ceil(valid_n * 0.25))))
+        return (tot_r >= 0.50 and cf >= 3) or (cf >= 3 and cd >= 0.85) or (cf >= 3 and sr >= 0.20 and cd >= 0.50)
+
+    lb_r, lb_runs, lb_d = _collect_runs("top_bottom", "letterbox", lambda r: r["letterbox"])
+    pb_r, pb_runs, pb_d = _collect_runs("left_right", "pillarbox", lambda r: r["pillarbox"])
+    b_res: dict[tuple[str, str], tuple[float, list[dict[str, Any]], float]] = {}
+    for bkind, allowed in (("blur_pad", ("blur_pad",)), ("blur_pad_feathered", ("blur_pad_feathered",)), ("blur_pad_suspect", ("blur_pad_suspect",)), ("blur_pad_combined", ("blur_pad", "blur_pad_feathered"))):
+        for axis, fld in (("top_bottom", "blur_tb"), ("left_right", "blur_lr")):
+            b_res[(bkind, axis)] = _collect_runs(axis, bkind, lambda r, f=fld, al=allowed: r[f] if (r[f] and r[f]["kind"] in al) else None, check_veto=True)
+
+    reasons, detections, hard_hit, warn_hit = [], [], False, False
+    for code, r_pair in (("LETTERBOX_DETECTED", (lb_runs, lb_r)), ("PILLARBOX_DETECTED", (pb_runs, pb_r))):
+        if _trig(*r_pair):
+            hard_hit = True
+            reasons.append(code)
+            detections.extend(r_pair[0])
+
+    _pair_hit = lambda bk: [_trig(b_res[(bk, ax)][1], b_res[(bk, ax)][0]) for ax in ("top_bottom", "left_right")]
+    f_hits, h_hits, c_hits = _pair_hit("blur_pad_feathered"), _pair_hit("blur_pad"), _pair_hit("blur_pad_combined")
+    if any(f_hits):
+        hard_hit = True
+        reasons.extend(["BLUR_PAD_FEATHERED_DETECTED", "BLUR_PAD_DETECTED"])
+        for ax, hit in zip(("top_bottom", "left_right"), f_hits):
+            if hit:
+                detections.extend(b_res[("blur_pad_feathered", ax)][1])
+    if any(h_hits):
+        hard_hit = True
+        if "BLUR_PAD_DETECTED" not in reasons:
+            reasons.append("BLUR_PAD_DETECTED")
+        for ax, hit in zip(("top_bottom", "left_right"), h_hits):
+            if hit:
+                detections.extend(b_res[("blur_pad", ax)][1])
+    if not any(f_hits) and not any(h_hits) and any(c_hits):
+        hard_hit = True
+        if b_res[("blur_pad_feathered", "top_bottom")][0] > 0.0 or b_res[("blur_pad_feathered", "left_right")][0] > 0.0:
+            reasons.append("BLUR_PAD_FEATHERED_DETECTED")
+        reasons.append("BLUR_PAD_DETECTED")
+        for ax, hit in zip(("top_bottom", "left_right"), c_hits):
+            if hit:
+                detections.extend(b_res[("blur_pad_combined", ax)][1])
+    if not hard_hit:
+        s_hits = _pair_hit("blur_pad_suspect")
+        if any(s_hits):
+            warn_hit = True
+            reasons.append("BLUR_PAD_SUSPECT")
+            for ax, hit in zip(("top_bottom", "left_right"), s_hits):
+                if hit:
+                    detections.extend(b_res[("blur_pad_suspect", ax)][1])
+
+    bf_r = max(b_res[("blur_pad_feathered", "top_bottom")][0], b_res[("blur_pad_feathered", "left_right")][0])
+    bt_r = max(bf_r, b_res[("blur_pad_combined", "top_bottom")][0], b_res[("blur_pad_combined", "left_right")][0], b_res[("blur_pad", "top_bottom")][0], b_res[("blur_pad", "left_right")][0])
+    max_bd = max([lb_d, pb_d, 0.0] + [b_res[(bk, ax)][2] for bk in ("blur_pad", "blur_pad_feathered", "blur_pad_suspect") for ax in ("top_bottom", "left_right")])
+    status = "HARD_FAIL" if hard_hit else ("WARN" if warn_hit else "PASS")
+    out_notes = list(notes) + (["screen_recording_context=True (no automatic framing exemption applied)."] if screen_recording else [])
+    return {
+        "algorithm_version": FRAMING_PROBE_ALGORITHM_VERSION, "status": status, "verdict": status,
+        "backend": backend, "screen_recording_context": bool(screen_recording), "reason_codes": reasons,
+        "display_width": int(display_width), "display_height": int(display_height), "rotation_deg": int(rotation_deg),
+        "sar": round(float(sar), 6), "duration_s": round(float(eff_dur), 4),
+        "sampled_timestamps_s": sampled_ts, "valid_frame_count": valid_n, "skipped_dark_frames": skipped_dark,
+        "scores": {"letterbox_ratio": round(lb_r, 4), "pillarbox_ratio": round(pb_r, 4), "blur_pad_ratio": round(bt_r, 4), "blur_pad_feather_ratio": round(bf_r, 4), "max_border_depth_ratio": round(max_bd, 4)},
+        "detections": detections, "notes": out_notes,
+    }
+
+
+def _probe_framing_padding_pyav(media_path: Path, *, exempt_ranges: list[tuple[float, float]], screen_recording: bool, max_scan_depth_ratio: float, sample_count: int, np_mod: Any) -> dict[str, Any]:
     import av  # type: ignore
 
-    notes: list[str] = []
     try:
         container = av.open(str(media_path))
     except Exception as exc:
-        return _fp_make_incomplete_result(
-            backend="pyav",
-            reason_codes=["DECODE_FAILED", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"PyAV failed to open media: {exc}"],
-            screen_recording=screen_recording,
-        )
-
+        return _fp_make_incomplete_result(backend="pyav", reason_codes=["DECODE_FAILED"], notes=[f"PyAV failed to open media: {exc}"], screen_recording=screen_recording)
     try:
         vstreams = [s for s in container.streams if s.type == "video"]
         if not vstreams:
-            return _fp_make_incomplete_result(
-                backend="pyav",
-                reason_codes=["NO_VIDEO_STREAM", "FRAMING_PROBE_INCOMPLETE"],
-                notes=["No video stream found."],
-                screen_recording=screen_recording,
-            )
+            return _fp_make_incomplete_result(backend="pyav", reason_codes=["NO_VIDEO_STREAM"], notes=["No video stream found."], screen_recording=screen_recording)
         vs = vstreams[0]
-        width = int(vs.width or 0)
-        height = int(vs.height or 0)
+        width, height = int(vs.width or 0), int(vs.height or 0)
         rate = vs.average_rate or vs.guessed_rate
         fps = float(rate) if (rate and float(rate) > 0.0) else 24.0
-        time_base = float(vs.time_base) if vs.time_base else (1.0 / fps)
-        sar = _parse_sar_ratio(getattr(vs, "sample_aspect_ratio", None))
-        rot = _extract_stream_rotation(vs, None)
-
-        declared_frames = int(getattr(vs, "frames", 0) or 0)
-        stream_dur = (
-            float(vs.duration) * float(vs.time_base)
-            if (getattr(vs, "duration", None) is not None and vs.time_base and float(vs.duration) > 0)
-            else 0.0
-        )
-        container_dur = (
-            float(container.duration) / 1_000_000.0
-            if (getattr(container, "duration", None) is not None and float(container.duration) > 0)
-            else 0.0
-        )
-        ref_dur = stream_dur if stream_dur > 0.0 else container_dur
-        est_frames = declared_frames
-        if est_frames <= 0 and ref_dur > 0.0:
-            est_frames = int(round(ref_dur * fps))
-
-        uniform_target = max(sample_count, 16)
-        stride = max(1, int(math.floor(est_frames / float(uniform_target)))) if est_frames > uniform_target else 1
-        max_uniform_keep = max(uniform_target, 24)
-        max_anom_keep = max(sample_count, 32)
-        max_trans_keep = 32
-        max_shift_keep = 12
-
-        uniform_buf: list[tuple[float, Any]] = []
-        anom_buf: list[tuple[float, Any]] = []
-        trans_buf: list[tuple[float, Any]] = []
-        shift_buf: list[tuple[float, Any]] = []
-        break_ts: list[float] = []
-        last_sample: tuple[float, Any] | None = None
-        base_t: float | None = None
-        last_t = 0.0
-        prev_fast_sig: tuple[float, float, float, float] | None = None
-        prev_was_anom = False
-        decoded_count = 0
-        work_w, work_h = _compute_pre_rot_work_dims(width, height, sar)
+        tb = float(vs.time_base) if vs.time_base else (1.0 / fps)
+        sar, rot = _parse_sar_ratio(getattr(vs, "sample_aspect_ratio", None)), _extract_stream_rotation(vs, None)
+        decl_f = int(getattr(vs, "frames", 0) or 0)
+        s_dur = float(vs.duration) * tb if (getattr(vs, "duration", None) and vs.time_base and float(vs.duration) > 0) else 0.0
+        c_dur = float(container.duration) / 1_000_000.0 if (getattr(container, "duration", None) and float(container.duration) > 0) else 0.0
+        ref_dur = s_dur or c_dur
+        est_f = decl_f if decl_f > 0 else (int(round(ref_dur * fps)) if ref_dur > 0 else 0)
+        col = _FpFrameCollector(est_f, sample_count)
+        base_t, last_t, decoded, (ww, wh) = None, 0.0, 0, _compute_pre_rot_work_dims(width, height, sar)
 
         for idx, frame in enumerate(container.decode(video=0)):
-            decoded_count += 1
+            decoded += 1
             if idx == 0:
-                fr_sar = _parse_sar_ratio(getattr(frame, "sample_aspect_ratio", None))
-                if abs(fr_sar - 1.0) > 1e-3:
-                    sar = fr_sar
-                fr_rot = _extract_stream_rotation(vs, frame)
-                if fr_rot != 0:
-                    rot = fr_rot
+                if abs((fsar := _parse_sar_ratio(getattr(frame, "sample_aspect_ratio", None))) - 1.0) > 1e-3:
+                    sar = fsar
+                if (frot := _extract_stream_rotation(vs, frame)):
+                    rot = frot
                 if width <= 0 or height <= 0:
-                    width = int(frame.width or 0)
-                    height = int(frame.height or 0)
-                work_w, work_h = _compute_pre_rot_work_dims(width, height, sar)
-
+                    width, height = int(frame.width or 0), int(frame.height or 0)
+                ww, wh = _compute_pre_rot_work_dims(width, height, sar)
             if frame.pts is not None:
-                raw_pts = float(frame.pts) * time_base
+                rp = float(frame.pts) * tb
                 if base_t is None:
-                    base_t = raw_pts - (idx / fps)
-                t_s = max(0.0, raw_pts - base_t)
+                    base_t = rp - (idx / fps)
+                t_s = max(0.0, rp - base_t)
             else:
-                t_s = (last_t + (1.0 / fps)) if decoded_count > 1 else 0.0
+                t_s = (last_t + 1.0 / fps) if decoded > 1 else 0.0
             last_t = max(last_t, t_s)
-
-            is_uniform = (idx == 0) or (idx % stride == 0)
-            is_anom = False
-            is_shift = False
-            is_fast_dark = False
             try:
                 sub_y = _fp_extract_fast_gray(frame, rot, np_mod)
-                if sub_y is not None:
-                    if _fp_is_dark_gray(sub_y, np_mod):
-                        is_fast_dark = True
-                    else:
-                        is_anom, fast_sig = _fp_fast_border_anomaly(sub_y, np_mod)
-                        if prev_fast_sig is not None:
-                            sig_shift = max(abs(a - b) for a, b in zip(fast_sig, prev_fast_sig))
-                            if sig_shift >= 0.25:
-                                is_shift = True
-                        prev_fast_sig = fast_sig
             except Exception:
-                is_anom = False
-
-            is_trans_clean = prev_was_anom and (not is_anom) and (not is_fast_dark)
-            prev_was_anom = is_anom
-
-            need_full = (
-                is_uniform
-                or is_anom
-                or is_trans_clean
-                or is_shift
-                or (est_frames > 0 and idx >= est_frames - 2)
-            )
-            if need_full:
-                rf = frame.reformat(width=work_w, height=work_h, format="rgb24", interpolation="AREA")
-                rgb_arr = _rotate_ndarray(rf.to_ndarray(), rot, np_mod)
-                if is_uniform:
-                    uniform_buf.append((t_s, rgb_arr))
-                    if len(uniform_buf) > max_uniform_keep * 2:
-                        uniform_buf = _fp_thin_buffer(uniform_buf, max_uniform_keep)
-                if is_anom:
-                    anom_buf.append((t_s, rgb_arr))
-                    if len(anom_buf) > max_anom_keep * 2:
-                        anom_buf = _fp_thin_buffer(anom_buf, max_anom_keep)
-                if is_trans_clean:
-                    if len(trans_buf) < max_trans_keep:
-                        trans_buf.append((t_s, rgb_arr))
-                    else:
-                        break_ts.append(t_s)
-                if is_shift and not is_anom:
-                    if len(shift_buf) < max_shift_keep:
-                        shift_buf.append((t_s, rgb_arr))
-                last_sample = (t_s, rgb_arr)
+                sub_y = None
+            is_u, is_a, is_tc, is_sh, is_dk = col.classify(idx, sub_y, np_mod)
+            if is_u or is_a or is_tc or is_sh or (est_f > 0 and idx >= est_f - 2):
+                rgb_arr = _rotate_ndarray(frame.reformat(width=ww, height=wh, format="rgb24", interpolation="AREA").to_ndarray(), rot, np_mod)
+                col.push_rgb(t_s, rgb_arr, is_u, is_a, is_tc, is_sh, is_dk)
             else:
-                if is_fast_dark:
-                    break_ts.append(t_s)
-                last_sample = (t_s, frame)
+                if is_dk:
+                    col.break_ts.append(t_s)
+                col.last_sample = (t_s, frame)
 
-        if last_sample is not None and not hasattr(last_sample[1], "shape"):
-            rf = last_sample[1].reformat(width=work_w, height=work_h, format="rgb24", interpolation="AREA")
-            last_sample = (last_sample[0], _rotate_ndarray(rf.to_ndarray(), rot, np_mod))
-
-        disp_w, disp_h = _compute_display_dims(width, height, sar, rot)
-        if decoded_count == 0 or disp_w <= 0 or disp_h <= 0:
-            return _fp_make_incomplete_result(
-                backend="pyav",
-                reason_codes=["NO_VALID_FRAMES", "FRAMING_PROBE_INCOMPLETE"],
-                notes=["Decoded 0 video frames."],
-                screen_recording=screen_recording,
-                display_width=disp_w,
-                display_height=disp_h,
-                rotation_deg=rot,
-                sar=sar,
-            )
-
-        decoded_dur = last_t + (1.0 / fps) if decoded_count > 0 else 0.0
-        trunc_err = _fp_check_truncation(decoded_count, declared_frames, decoded_dur, ref_dur)
-        if trunc_err is not None:
-            return _fp_make_incomplete_result(
-                backend="pyav",
-                reason_codes=["TRUNCATED_MEDIA", "FRAMING_PROBE_INCOMPLETE"],
-                notes=notes + [trunc_err],
-                screen_recording=screen_recording,
-                display_width=disp_w,
-                display_height=disp_h,
-                rotation_deg=rot,
-                sar=sar,
-                duration_s=ref_dur if ref_dur > 0.0 else decoded_dur,
-                valid_frame_count=decoded_count,
-            )
-
-        uniform_final = _fp_thin_buffer(uniform_buf, max_uniform_keep)
-        anom_final = _fp_thin_buffer(anom_buf, max_anom_keep)
-        merged: list[tuple[float, Any]] = list(uniform_final) + list(anom_final) + list(trans_buf) + list(shift_buf)
-        if last_sample is not None:
-            merged.append(last_sample)
-        duration_s = max(stream_dur, decoded_dur) if stream_dur > 0.0 else decoded_dur
+        if col.last_sample is not None and not hasattr(col.last_sample[1], "shape"):
+            col.last_sample = (col.last_sample[0], _rotate_ndarray(col.last_sample[1].reformat(width=ww, height=wh, format="rgb24", interpolation="AREA").to_ndarray(), rot, np_mod))
+        dw, dh = _compute_display_dims(width, height, sar, rot)
+        if decoded == 0 or dw <= 0 or dh <= 0:
+            return _fp_make_incomplete_result(backend="pyav", reason_codes=["NO_VALID_FRAMES"], notes=["Decoded 0 video frames."], screen_recording=screen_recording, display_width=dw, display_height=dh, rotation_deg=rot, sar=sar)
+        dec_dur = last_t + 1.0 / fps
+        if terr := _fp_check_truncation(decoded, decl_f, dec_dur, ref_dur):
+            return _fp_make_incomplete_result(backend="pyav", reason_codes=["TRUNCATED_MEDIA"], notes=[terr], screen_recording=screen_recording, display_width=dw, display_height=dh, rotation_deg=rot, sar=sar, duration_s=ref_dur or dec_dur, valid_frame_count=decoded)
+        merged, dur_s = col.merged_samples(), (max(s_dur, dec_dur) if s_dur > 0 else dec_dur)
     except Exception as exc:
-        return _fp_make_incomplete_result(
-            backend="pyav",
-            reason_codes=["DECODE_FAILED", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"PyAV decode error during framing probe: {exc}"],
-            screen_recording=screen_recording,
-        )
+        return _fp_make_incomplete_result(backend="pyav", reason_codes=["DECODE_FAILED"], notes=[f"PyAV decode error during framing probe: {exc}"], screen_recording=screen_recording)
     finally:
         container.close()
-
-    return _fp_analyze_samples(
-        samples=merged,
-        backend="pyav",
-        display_width=disp_w,
-        display_height=disp_h,
-        rotation_deg=rot,
-        sar=sar,
-        duration_s=duration_s,
-        exempt_ranges=exempt_ranges,
-        screen_recording=screen_recording,
-        max_scan_depth_ratio=max_scan_depth_ratio,
-        sample_count=sample_count,
-        np_mod=np_mod,
-        notes=notes,
-        break_timestamps_s=break_ts,
-    )
+    return _fp_analyze_samples(samples=merged, backend="pyav", display_width=dw, display_height=dh, rotation_deg=rot, sar=sar, duration_s=dur_s, exempt_ranges=exempt_ranges, screen_recording=screen_recording, max_scan_depth_ratio=max_scan_depth_ratio, sample_count=sample_count, np_mod=np_mod, notes=[], break_timestamps_s=col.break_ts)
 
 
-def _probe_framing_padding_ffmpeg(
-    media_path: Path,
-    *,
-    ffmpeg_bin: str,
-    ffprobe_bin: str,
-    exempt_ranges: list[tuple[float, float]],
-    screen_recording: bool,
-    max_scan_depth_ratio: float,
-    sample_count: int,
-    np_mod: Any,
-) -> dict[str, Any]:
-    notes: list[str] = []
+def _probe_framing_padding_ffmpeg(media_path: Path, *, ffmpeg_bin: str, ffprobe_bin: str, exempt_ranges: list[tuple[float, float]], screen_recording: bool, max_scan_depth_ratio: float, sample_count: int, np_mod: Any) -> dict[str, Any]:
     try:
-        fp_res = subprocess.run(
-            [ffprobe_bin, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(media_path)],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=30,
-            check=True,
-        )
-        meta = json.loads(fp_res.stdout)
+        meta = json.loads(subprocess.run([ffprobe_bin, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(media_path)], capture_output=True, text=True, encoding="utf-8", timeout=30, check=True).stdout)
     except Exception as exc:
-        return _fp_make_incomplete_result(
-            backend="ffmpeg",
-            reason_codes=["DECODE_FAILED", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"ffprobe failed during framing probe: {exc}"],
-            screen_recording=screen_recording,
-        )
-
+        return _fp_make_incomplete_result(backend="ffmpeg", reason_codes=["DECODE_FAILED"], notes=[f"ffprobe failed during framing probe: {exc}"], screen_recording=screen_recording)
     vstreams = [s for s in (meta.get("streams") or []) if isinstance(s, dict) and s.get("codec_type") == "video"]
     if not vstreams:
-        return _fp_make_incomplete_result(
-            backend="ffmpeg",
-            reason_codes=["NO_VIDEO_STREAM", "FRAMING_PROBE_INCOMPLETE"],
-            notes=["No video stream found via ffprobe."],
-            screen_recording=screen_recording,
-        )
+        return _fp_make_incomplete_result(backend="ffmpeg", reason_codes=["NO_VIDEO_STREAM"], notes=["No video stream found via ffprobe."], screen_recording=screen_recording)
     vs = vstreams[0]
-    width = int(vs.get("width") or 0)
-    height = int(vs.get("height") or 0)
-    sar = _parse_sar_ratio(vs.get("sample_aspect_ratio"))
-    rot = _extract_ffprobe_rotation(vs)
-    disp_w, disp_h = _compute_display_dims(width, height, sar, rot)
-    if width <= 0 or height <= 0 or disp_w <= 0 or disp_h <= 0:
-        return _fp_make_incomplete_result(
-            backend="ffmpeg",
-            reason_codes=["DECODE_FAILED", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"Invalid video dimensions from ffprobe: {width}x{height}."],
-            screen_recording=screen_recording,
-        )
+    width, height, sar, rot = int(vs.get("width") or 0), int(vs.get("height") or 0), _parse_sar_ratio(vs.get("sample_aspect_ratio")), _extract_ffprobe_rotation(vs)
+    dw, dh = _compute_display_dims(width, height, sar, rot)
+    if width <= 0 or height <= 0 or dw <= 0 or dh <= 0:
+        return _fp_make_incomplete_result(backend="ffmpeg", reason_codes=["DECODE_FAILED"], notes=[f"Invalid video dimensions from ffprobe: {width}x{height}."], screen_recording=screen_recording)
 
     fps = _parse_fps_candidates(vs.get("avg_frame_rate"), vs.get("r_frame_rate")) or 24.0
-    stream_dur = _safe_float(vs.get("duration")) or 0.0
-    if stream_dur <= 0.0:
-        stream_dur = 0.0
-    container_dur = _safe_float((meta.get("format") or {}).get("duration")) or 0.0
-    if container_dur <= 0.0:
-        container_dur = 0.0
-    ref_dur = stream_dur if stream_dur > 0.0 else container_dur
-    declared_frames = int(_safe_float(vs.get("nb_frames")) or 0)
-    if declared_frames < 0:
-        declared_frames = 0
-
+    s_dur = max(0.0, _safe_float(vs.get("duration")) or 0.0)
+    c_dur = max(0.0, _safe_float((meta.get("format") or {}).get("duration")) or 0.0)
+    ref_dur, decl_f = s_dur or c_dur, max(0, int(_safe_float(vs.get("nb_frames")) or 0))
     frame_pts: list[float | None] = []
     try:
-        pts_res = subprocess.run(
-            [
-                ffprobe_bin,
-                "-v",
-                "quiet",
-                "-select_streams",
-                "v:0",
-                "-show_frames",
-                "-show_entries",
-                "frame=pts_time",
-                "-print_format",
-                "json",
-                str(media_path),
-            ],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=30,
-            check=False,
-        )
-        if pts_res.returncode == 0 and pts_res.stdout.strip():
-            pts_meta = json.loads(pts_res.stdout)
-            for frm in pts_meta.get("frames") or []:
-                tv = _safe_float(frm.get("pts_time")) if isinstance(frm, dict) else None
-                frame_pts.append(tv)
+        pr = subprocess.run([ffprobe_bin, "-v", "quiet", "-select_streams", "v:0", "-show_frames", "-show_entries", "frame=pts_time", "-print_format", "json", str(media_path)], capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
+        if pr.returncode == 0 and pr.stdout.strip():
+            frame_pts = [_safe_float(f.get("pts_time")) if isinstance(f, dict) else None for f in (json.loads(pr.stdout).get("frames") or [])]
     except Exception:
         frame_pts = []
 
-    work_w, work_h = _compute_pre_rot_work_dims(width, height, sar)
-    frame_bytes = work_w * work_h * 3
-    est_frames = declared_frames if declared_frames > 0 else (len(frame_pts) if frame_pts else (int(round(ref_dur * fps)) if ref_dur > 0.0 else 0))
-    uniform_target = max(sample_count, 16)
-    stride = max(1, int(math.floor(est_frames / float(uniform_target)))) if est_frames > uniform_target else 1
-    max_uniform_keep = max(uniform_target, 24)
-    max_anom_keep = max(sample_count, 32)
-    max_trans_keep = 32
-    max_shift_keep = 12
-
+    ww, wh = _compute_pre_rot_work_dims(width, height, sar)
+    fbytes = ww * wh * 3
+    est_f = decl_f if decl_f > 0 else (len(frame_pts) if frame_pts else (int(round(ref_dur * fps)) if ref_dur > 0 else 0))
+    col = _FpFrameCollector(est_f, sample_count)
     try:
-        proc = subprocess.Popen(
-            [
-                ffmpeg_bin,
-                "-v",
-                "error",
-                "-noautorotate",
-                "-i",
-                str(media_path),
-                "-fps_mode",
-                "passthrough",
-                "-vf",
-                f"scale={work_w}:{work_h}:flags=area,format=rgb24",
-                "-f",
-                "rawvideo",
-                "-",
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
+        proc = subprocess.Popen([ffmpeg_bin, "-v", "error", "-noautorotate", "-i", str(media_path), "-fps_mode", "passthrough", "-vf", f"scale={ww}:{wh}:flags=area,format=rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except Exception as exc:
-        return _fp_make_incomplete_result(
-            backend="ffmpeg",
-            reason_codes=["DECODE_FAILED", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"ffmpeg spawn failed: {exc}"],
-            screen_recording=screen_recording,
-            display_width=disp_w,
-            display_height=disp_h,
-            rotation_deg=rot,
-            sar=sar,
-            duration_s=ref_dur,
-        )
+        return _fp_make_incomplete_result(backend="ffmpeg", reason_codes=["DECODE_FAILED"], notes=[f"ffmpeg spawn failed: {exc}"], screen_recording=screen_recording, display_width=dw, display_height=dh, rotation_deg=rot, sar=sar, duration_s=ref_dur)
 
     err_buf: list[bytes] = []
     t_err = threading.Thread(target=lambda: err_buf.append(proc.stderr.read() if proc.stderr else b""), daemon=True)
     t_err.start()
-
-    uniform_buf: list[tuple[float, Any]] = []
-    anom_buf: list[tuple[float, Any]] = []
-    trans_buf: list[tuple[float, Any]] = []
-    shift_buf: list[tuple[float, Any]] = []
-    break_ts: list[float] = []
-    last_sample: tuple[float, Any] | None = None
-    base_t: float | None = None
-    last_t = 0.0
-    prev_fast_sig: tuple[float, float, float, float] | None = None
-    prev_was_anom = False
-    decoded_count = 0
-    truncated = False
-
+    base_t, last_t, decoded, trunc = None, 0.0, 0, False
     try:
-        while True:
-            raw = _read_exact_stream(proc.stdout, frame_bytes)
-            if not raw:
+        while raw := _read_exact_stream(proc.stdout, fbytes):
+            if len(raw) != fbytes:
+                trunc = True
                 break
-            if len(raw) != frame_bytes:
-                truncated = True
-                break
-            idx = decoded_count
-            decoded_count += 1
-            pts_val = frame_pts[idx] if idx < len(frame_pts) else None
-            if pts_val is not None:
+            idx = decoded
+            decoded += 1
+            pv = frame_pts[idx] if idx < len(frame_pts) else None
+            if pv is not None:
                 if base_t is None:
-                    base_t = pts_val - (idx / fps)
-                t_s = max(0.0, pts_val - base_t)
+                    base_t = pv - (idx / fps)
+                t_s = max(0.0, pv - base_t)
             else:
-                t_s = (last_t + (1.0 / fps)) if decoded_count > 1 else 0.0
+                t_s = (last_t + 1.0 / fps) if decoded > 1 else 0.0
             last_t = max(last_t, t_s)
-
-            arr = np_mod.frombuffer(raw, dtype=np_mod.uint8).reshape(work_h, work_w, 3).copy()
-            rgb_rot = _rotate_ndarray(arr, rot, np_mod)
-            is_uniform = (idx == 0) or (idx % stride == 0)
-            is_anom = False
-            is_shift = False
-            is_fast_dark = False
+            rgb_rot = _rotate_ndarray(np_mod.frombuffer(raw, dtype=np_mod.uint8).reshape(wh, ww, 3).copy(), rot, np_mod)
             rh, rw = int(rgb_rot.shape[0]), int(rgb_rot.shape[1])
-            sy = max(1, rh // 96)
-            sx = max(1, rw // 96)
-            sub_g = _fp_rgb_to_full_gray(rgb_rot[::sy, ::sx, :], np_mod)
-            if _fp_is_dark_gray(sub_g, np_mod):
-                is_fast_dark = True
-            else:
-                is_anom, fast_sig = _fp_fast_border_anomaly(sub_g, np_mod)
-                if prev_fast_sig is not None:
-                    if max(abs(a - b) for a, b in zip(fast_sig, prev_fast_sig)) >= 0.25:
-                        is_shift = True
-                prev_fast_sig = fast_sig
-
-            is_trans_clean = prev_was_anom and (not is_anom) and (not is_fast_dark)
-            prev_was_anom = is_anom
-
-            if is_uniform:
-                uniform_buf.append((t_s, rgb_rot))
-                if len(uniform_buf) > max_uniform_keep * 2:
-                    uniform_buf = _fp_thin_buffer(uniform_buf, max_uniform_keep)
-            if is_anom:
-                anom_buf.append((t_s, rgb_rot))
-                if len(anom_buf) > max_anom_keep * 2:
-                    anom_buf = _fp_thin_buffer(anom_buf, max_anom_keep)
-            if is_trans_clean:
-                if len(trans_buf) < max_trans_keep:
-                    trans_buf.append((t_s, rgb_rot))
-                else:
-                    break_ts.append(t_s)
-            if is_shift and not is_anom:
-                if len(shift_buf) < max_shift_keep:
-                    shift_buf.append((t_s, rgb_rot))
-            if not (is_uniform or is_anom or is_trans_clean or is_shift) and is_fast_dark:
-                break_ts.append(t_s)
-            last_sample = (t_s, rgb_rot)
+            sub_g = _fp_rgb_to_full_gray(rgb_rot[:: max(1, rh // 96), :: max(1, rw // 96), :], np_mod)
+            is_u, is_a, is_tc, is_sh, is_dk = col.classify(idx, sub_g, np_mod)
+            col.push_rgb(t_s, rgb_rot, is_u, is_a, is_tc, is_sh, is_dk)
     finally:
         if proc.stdout:
             proc.stdout.close()
         rc = proc.wait(timeout=60)
         t_err.join(timeout=5)
-
-    if rc != 0 or truncated or decoded_count == 0:
-        err_txt = (err_buf[0] if err_buf else b"").decode("utf-8", errors="replace").strip()
-        codes = ["DECODE_FAILED", "FRAMING_PROBE_INCOMPLETE"] if (rc != 0 or truncated) else ["NO_VALID_FRAMES", "FRAMING_PROBE_INCOMPLETE"]
-        return _fp_make_incomplete_result(
-            backend="ffmpeg",
-            reason_codes=codes,
-            notes=[f"ffmpeg framing decode failed (rc={rc}, truncated={truncated}, frames={decoded_count}): {err_txt}"],
-            screen_recording=screen_recording,
-            display_width=disp_w,
-            display_height=disp_h,
-            rotation_deg=rot,
-            sar=sar,
-            duration_s=ref_dur,
-        )
-
-    decoded_dur = last_t + (1.0 / fps) if decoded_count > 0 else 0.0
-    trunc_err = _fp_check_truncation(decoded_count, declared_frames, decoded_dur, ref_dur)
-    if trunc_err is not None:
-        return _fp_make_incomplete_result(
-            backend="ffmpeg",
-            reason_codes=["TRUNCATED_MEDIA", "FRAMING_PROBE_INCOMPLETE"],
-            notes=notes + [trunc_err],
-            screen_recording=screen_recording,
-            display_width=disp_w,
-            display_height=disp_h,
-            rotation_deg=rot,
-            sar=sar,
-            duration_s=ref_dur if ref_dur > 0.0 else decoded_dur,
-            valid_frame_count=decoded_count,
-        )
-
-    merged: list[tuple[float, Any]] = (
-        _fp_thin_buffer(uniform_buf, max_uniform_keep)
-        + _fp_thin_buffer(anom_buf, max_anom_keep)
-        + list(trans_buf)
-        + list(shift_buf)
-    )
-    if last_sample is not None:
-        merged.append(last_sample)
-    duration_s = max(stream_dur, decoded_dur) if stream_dur > 0.0 else decoded_dur
-    return _fp_analyze_samples(
-        samples=merged,
-        backend="ffmpeg",
-        display_width=disp_w,
-        display_height=disp_h,
-        rotation_deg=rot,
-        sar=sar,
-        duration_s=duration_s,
-        exempt_ranges=exempt_ranges,
-        screen_recording=screen_recording,
-        max_scan_depth_ratio=max_scan_depth_ratio,
-        sample_count=sample_count,
-        np_mod=np_mod,
-        notes=notes,
-        break_timestamps_s=break_ts,
-    )
+    if rc != 0 or trunc or decoded == 0:
+        return _fp_make_incomplete_result(backend="ffmpeg", reason_codes=["DECODE_FAILED" if (rc != 0 or trunc) else "NO_VALID_FRAMES"], notes=[f"ffmpeg framing decode failed (rc={rc}, truncated={trunc}, frames={decoded}): {((err_buf or [b''])[0]).decode('utf-8', errors='replace').strip()}"], screen_recording=screen_recording, display_width=dw, display_height=dh, rotation_deg=rot, sar=sar, duration_s=ref_dur)
+    dec_dur = last_t + 1.0 / fps
+    if terr := _fp_check_truncation(decoded, decl_f, dec_dur, ref_dur):
+        return _fp_make_incomplete_result(backend="ffmpeg", reason_codes=["TRUNCATED_MEDIA"], notes=[terr], screen_recording=screen_recording, display_width=dw, display_height=dh, rotation_deg=rot, sar=sar, duration_s=ref_dur or dec_dur, valid_frame_count=decoded)
+    return _fp_analyze_samples(samples=col.merged_samples(), backend="ffmpeg", display_width=dw, display_height=dh, rotation_deg=rot, sar=sar, duration_s=max(s_dur, dec_dur) if s_dur > 0 else dec_dur, exempt_ranges=exempt_ranges, screen_recording=screen_recording, max_scan_depth_ratio=max_scan_depth_ratio, sample_count=sample_count, np_mod=np_mod, notes=[], break_timestamps_s=col.break_ts)
 
 
-def _probe_framing_padding_impl(
-    video_path: str | Path,
-    *,
-    exempt_ranges: list[tuple[float, float]] | None = None,
-    screen_recording: bool = False,
-    max_scan_depth_ratio: float = 0.42,
-    sample_count: int = 16,
-    backend: str = "auto",
-    ffmpeg_bin: str | None = None,
-    ffprobe_bin: str | None = None,
-) -> dict[str, Any]:
+def _probe_framing_padding_impl(video_path: str | Path, *, exempt_ranges: list[tuple[float, float]] | None = None, screen_recording: bool = False, max_scan_depth_ratio: float = 0.42, sample_count: int = 16, backend: str = "auto", ffmpeg_bin: str | None = None, ffprobe_bin: str | None = None) -> dict[str, Any]:
     if not _is_num(max_scan_depth_ratio) or not (0.06 <= float(max_scan_depth_ratio) <= 0.48):
-        return _fp_make_incomplete_result(
-            backend="none",
-            reason_codes=["INVALID_PARAMS", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"max_scan_depth_ratio must be in [0.06, 0.48], got {max_scan_depth_ratio!r}."],
-            screen_recording=screen_recording,
-        )
+        return _fp_make_incomplete_result(backend="none", reason_codes=["INVALID_PARAMS"], notes=[f"max_scan_depth_ratio must be in [0.06, 0.48], got {max_scan_depth_ratio!r}."], screen_recording=screen_recording)
     if not _is_int(sample_count) or sample_count < 1:
-        return _fp_make_incomplete_result(
-            backend="none",
-            reason_codes=["INVALID_PARAMS", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"sample_count must be a positive integer, got {sample_count!r}."],
-            screen_recording=screen_recording,
-        )
-
-    norm_exempt: list[tuple[float, float]] = []
-    for item in exempt_ranges or []:
-        if not isinstance(item, (tuple, list)) or len(item) != 2:
-            continue
-        t0, t1 = item[0], item[1]
-        if _is_num(t0) and _is_num(t1) and float(t1) > float(t0):
-            norm_exempt.append((float(t0), float(t1)))
-
-    media_path = Path(video_path)
-    if not media_path.is_file():
-        return _fp_make_incomplete_result(
-            backend="none",
-            reason_codes=["MEDIA_NOT_FOUND", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"Media file not found: {media_path.name}"],
-            screen_recording=screen_recording,
-        )
-
+        return _fp_make_incomplete_result(backend="none", reason_codes=["INVALID_PARAMS"], notes=[f"sample_count must be a positive integer, got {sample_count!r}."], screen_recording=screen_recording)
+    norm_ex = [(float(it[0]), float(it[1])) for it in (exempt_ranges or []) if isinstance(it, (tuple, list)) and len(it) == 2 and _is_num(it[0]) and _is_num(it[1]) and float(it[1]) > float(it[0])]
+    mp = Path(video_path)
+    if not mp.is_file():
+        return _fp_make_incomplete_result(backend="none", reason_codes=["MEDIA_NOT_FOUND"], notes=[f"Media file not found: {mp.name}"], screen_recording=screen_recording)
+    req_b = "ffmpeg" if str(backend or "auto").strip().lower() == "ffmpeg_cli" else str(backend or "auto").strip().lower()
     if not _has_mod("numpy"):
-        chosen = "pyav" if (backend == "pyav" or (backend == "auto" and _has_mod("av"))) else (
-            "ffmpeg" if (backend in ("ffmpeg", "ffmpeg_cli") or (ffmpeg_bin or shutil.which("ffmpeg"))) else "none"
-        )
-        return _fp_make_incomplete_result(
-            backend=chosen,
-            reason_codes=["NUMPY_UNAVAILABLE", "FRAMING_PROBE_INCOMPLETE"],
-            notes=["NumPy is required for framing padding analysis."],
-            screen_recording=screen_recording,
-        )
+        chosen = "pyav" if (req_b == "pyav" or (req_b == "auto" and _has_mod("av"))) else ("ffmpeg" if (req_b == "ffmpeg" or ffmpeg_bin or shutil.which("ffmpeg")) else "none")
+        return _fp_make_incomplete_result(backend=chosen, reason_codes=["NUMPY_UNAVAILABLE"], notes=["NumPy is required for framing padding analysis."], screen_recording=screen_recording)
     try:
         import numpy as np_mod  # type: ignore
     except Exception as exc:
-        return _fp_make_incomplete_result(
-            backend="none",
-            reason_codes=["NUMPY_UNAVAILABLE", "FRAMING_PROBE_INCOMPLETE"],
-            notes=[f"NumPy import failed: {exc}"],
-            screen_recording=screen_recording,
-        )
-
-    req_backend = str(backend or "auto").strip().lower()
-    if req_backend == "ffmpeg_cli":
-        req_backend = "ffmpeg"
-
-    has_pyav = _has_mod("av")
-    ff_bin = ffmpeg_bin or shutil.which("ffmpeg")
-    fp_bin = ffprobe_bin or shutil.which("ffprobe")
-
-    if req_backend == "pyav" or (req_backend == "auto" and has_pyav):
-        if not has_pyav:
-            return _fp_make_incomplete_result(
-                backend="none",
-                reason_codes=["NO_MEDIA_BACKEND", "FRAMING_PROBE_INCOMPLETE"],
-                notes=["PyAV backend requested but av module is unavailable."],
-                screen_recording=screen_recording,
-            )
-        return _probe_framing_padding_pyav(
-            media_path,
-            exempt_ranges=norm_exempt,
-            screen_recording=screen_recording,
-            max_scan_depth_ratio=float(max_scan_depth_ratio),
-            sample_count=int(sample_count),
-            np_mod=np_mod,
-        )
-
-    if req_backend in ("auto", "ffmpeg") and ff_bin and fp_bin:
-        return _probe_framing_padding_ffmpeg(
-            media_path,
-            ffmpeg_bin=ff_bin,
-            ffprobe_bin=fp_bin,
-            exempt_ranges=norm_exempt,
-            screen_recording=screen_recording,
-            max_scan_depth_ratio=float(max_scan_depth_ratio),
-            sample_count=int(sample_count),
-            np_mod=np_mod,
-        )
-
-    return _fp_make_incomplete_result(
-        backend="none",
-        reason_codes=["NO_MEDIA_BACKEND", "FRAMING_PROBE_INCOMPLETE"],
-        notes=["Neither PyAV nor ffmpeg+ffprobe is available for framing padding analysis."],
-        screen_recording=screen_recording,
-    )
+        return _fp_make_incomplete_result(backend="none", reason_codes=["NUMPY_UNAVAILABLE"], notes=[f"NumPy import failed: {exc}"], screen_recording=screen_recording)
+    has_av, ff_b, fp_b = _has_mod("av"), ffmpeg_bin or shutil.which("ffmpeg"), ffprobe_bin or shutil.which("ffprobe")
+    if req_b == "pyav" or (req_b == "auto" and has_av):
+        if not has_av:
+            return _fp_make_incomplete_result(backend="none", reason_codes=["NO_MEDIA_BACKEND"], notes=["PyAV backend requested but av module is unavailable."], screen_recording=screen_recording)
+        return _probe_framing_padding_pyav(mp, exempt_ranges=norm_ex, screen_recording=screen_recording, max_scan_depth_ratio=float(max_scan_depth_ratio), sample_count=int(sample_count), np_mod=np_mod)
+    if req_b in ("auto", "ffmpeg") and ff_b and fp_b:
+        return _probe_framing_padding_ffmpeg(mp, ffmpeg_bin=ff_b, ffprobe_bin=fp_b, exempt_ranges=norm_ex, screen_recording=screen_recording, max_scan_depth_ratio=float(max_scan_depth_ratio), sample_count=int(sample_count), np_mod=np_mod)
+    return _fp_make_incomplete_result(backend="none", reason_codes=["NO_MEDIA_BACKEND"], notes=["Neither PyAV nor ffmpeg+ffprobe is available for framing padding analysis."], screen_recording=screen_recording)
 
 
-def probe_framing_padding(
-    video_path: str | Path,
-    *,
-    exempt_ranges: list[tuple[float, float]] | None = None,
-    screen_recording: bool = False,
-    max_scan_depth_ratio: float = 0.42,
-    sample_count: int = 16,
-) -> dict[str, Any]:
+def probe_framing_padding(video_path: str | Path, *, exempt_ranges: list[tuple[float, float]] | None = None, screen_recording: bool = False, max_scan_depth_ratio: float = 0.42, sample_count: int = 16) -> dict[str, Any]:
     """Probe a video file for letterbox, pillarbox, hard-seam blur-pad, and feathered blur-pad framing defects."""
-    return _probe_framing_padding_impl(
-        video_path,
-        exempt_ranges=exempt_ranges,
-        screen_recording=screen_recording,
-        max_scan_depth_ratio=max_scan_depth_ratio,
-        sample_count=sample_count,
-        backend="auto",
-    )
+    return _probe_framing_padding_impl(video_path, exempt_ranges=exempt_ranges, screen_recording=screen_recording, max_scan_depth_ratio=max_scan_depth_ratio, sample_count=sample_count, backend="auto")
 
 
-def _frame_to_review_tile(
-    frame: Any,
-    stream: Any,
-    np_mod: Any,
-    image_mod: Any,
-    color_warnings: set[str],
-) -> Any:
-    fmt_name = str(getattr(frame.format, "name", "") or "").lower()
-    if any(tok in fmt_name for tok in ("10", "12", "16", "p010", "p016", "f32")):
-        raise ValueError(f"UNSUPPORTED_BIT_DEPTH: pixel format {fmt_name!r} is >8-bit and not supported.")
-
+def _frame_to_review_tile(frame: Any, stream: Any, np_mod: Any, image_mod: Any, color_warnings: set[str]) -> Any:
+    fmt = str(getattr(frame.format, "name", "") or "").lower()
+    if any(t in fmt for t in ("10", "12", "16", "p010", "p016", "f32")):
+        raise ValueError(f"UNSUPPORTED_BIT_DEPTH: pixel format {fmt!r} is >8-bit and not supported.")
     ccx = getattr(stream, "codec_context", None)
-    c_space = _norm_color_tag(getattr(frame, "colorspace", None) or (getattr(ccx, "colorspace", None) if ccx else None))
-    c_trc = _norm_color_tag(getattr(ccx, "color_trc", None) if ccx else None)
-    c_prim = _norm_color_tag(getattr(ccx, "color_primaries", None) if ccx else None)
-    if c_trc in ("smpte2084", "arib-std-b67") or c_prim.startswith("bt2020") or c_space.startswith("bt2020"):
-        raise ValueError(
-            f"UNSUPPORTED_HDR_COLORSPACE: HDR/BT.2020 stream (space={c_space}, trc={c_trc}, primaries={c_prim}) rejected."
-        )
-    use_bt601 = c_space in ("smpte170m", "bt470bg", "bt470m", "fcc", "5", "6")
-    if use_bt601:
-        color_warnings.add(f"BT601_COLOR_SPACE_DETECTED:{c_space}")
-
+    csp = _norm_color_tag(getattr(frame, "colorspace", None) or (getattr(ccx, "colorspace", None) if ccx else None))
+    ctrc, cpr = _norm_color_tag(getattr(ccx, "color_trc", None) if ccx else None), _norm_color_tag(getattr(ccx, "color_primaries", None) if ccx else None)
+    if ctrc in ("smpte2084", "arib-std-b67") or cpr.startswith("bt2020") or csp.startswith("bt2020"):
+        raise ValueError(f"UNSUPPORTED_HDR_COLORSPACE: HDR/BT.2020 stream (space={csp}, trc={ctrc}, primaries={cpr}) rejected.")
+    use_601 = csp in ("smpte170m", "bt470bg", "bt470m", "fcc", "5", "6")
+    if use_601:
+        color_warnings.add(f"BT601_COLOR_SPACE_DETECTED:{csp}")
     w, h = int(frame.width), int(frame.height)
     if w <= 0 or h <= 0:
         raise ValueError(f"INVALID_FRAME_DIMENSIONS: {w}x{h}")
 
-    def _slice_plane(plane_obj: Any, ph: int, pw: int) -> Any:
-        ls = int(plane_obj.line_size)
-        raw = np_mod.frombuffer(plane_obj, dtype=np_mod.uint8)
+    def _slice(pl: Any, ph: int, pw: int) -> Any:
+        ls, raw = int(pl.line_size), np_mod.frombuffer(pl, dtype=np_mod.uint8)
         if raw.size < ph * ls:
             raise ValueError(f"CORRUPT_PLANE_BUFFER: expected >= {ph * ls} bytes, got {raw.size}.")
         return raw[: ph * ls].reshape(ph, ls)[:, :pw]
 
-    if fmt_name in ("yuv420p", "yuvj420p", "yuv422p", "yuvj422p", "yuv444p", "yuvj444p", "nv12"):
-        y_u8 = _slice_plane(frame.planes[0], h, w).astype(np_mod.float32)
-        if fmt_name == "nv12":
-            cw, ch = (w + 1) // 2, (h + 1) // 2
-            uv_raw = _slice_plane(frame.planes[1], ch, cw * 2)
-            u_u8 = uv_raw[:, 0::2]
-            v_u8 = uv_raw[:, 1::2]
+    if fmt in ("yuv420p", "yuvj420p", "yuv422p", "yuvj422p", "yuv444p", "yuvj444p", "nv12"):
+        y_u8 = _slice(frame.planes[0], h, w).astype(np_mod.float32)
+        if fmt == "nv12":
+            uv = _slice(frame.planes[1], (h + 1) // 2, ((w + 1) // 2) * 2)
+            u_u8, v_u8 = uv[:, 0::2], uv[:, 1::2]
         else:
-            if "420" in fmt_name:
-                cw, ch = (w + 1) // 2, (h + 1) // 2
-            elif "422" in fmt_name:
-                cw, ch = (w + 1) // 2, h
-            else:
-                cw, ch = w, h
-            u_u8 = _slice_plane(frame.planes[1], ch, cw)
-            v_u8 = _slice_plane(frame.planes[2], ch, cw)
-
-        u_up = _bicubic_resize_plane(u_u8, h, w, np_mod)
-        v_up = _bicubic_resize_plane(v_u8, h, w, np_mod)
-        is_full = fmt_name.startswith("yuvj") or getattr(frame, "color_range", 0) == 2
-        if is_full:
-            yn = y_u8 / 255.0
-            cb = (u_up - 128.0) / 255.0
-            cr = (v_up - 128.0) / 255.0
+            cw, ch = ((w + 1) // 2 if ("420" in fmt or "422" in fmt) else w), ((h + 1) // 2 if "420" in fmt else h)
+            u_u8, v_u8 = _slice(frame.planes[1], ch, cw), _slice(frame.planes[2], ch, cw)
+        u_up, v_up = _bicubic_resize_plane(u_u8, h, w, np_mod), _bicubic_resize_plane(v_u8, h, w, np_mod)
+        if fmt.startswith("yuvj") or getattr(frame, "color_range", 0) == 2:
+            yn, cb, cr = y_u8 / 255.0, (u_up - 128.0) / 255.0, (v_up - 128.0) / 255.0
         else:
-            yn = (y_u8 - 16.0) / 219.0
-            cb = (u_up - 128.0) / 224.0
-            cr = (v_up - 128.0) / 224.0
-
-        if use_bt601:
-            r = yn + 1.402 * cr
-            g = yn - 0.344136 * cb - 0.714136 * cr
-            b = yn + 1.772 * cb
-        else:
-            r = yn + 1.5748 * cr
-            g = yn - 0.187324 * cb - 0.468124 * cr
-            b = yn + 1.8556 * cb
-        rgb = np_mod.stack([r, g, b], axis=-1)
-        rgb_u8 = np_mod.clip(np_mod.rint(rgb * 255.0), 0.0, 255.0).astype(np_mod.uint8)
-        im = image_mod.fromarray(rgb_u8, mode="RGB")
-    elif fmt_name == "rgb24":
-        raw_p = _slice_plane(frame.planes[0], h, w * 3).reshape(h, w, 3).copy()
-        im = image_mod.fromarray(raw_p, mode="RGB")
-    elif fmt_name == "bgr24":
-        raw_p = _slice_plane(frame.planes[0], h, w * 3).reshape(h, w, 3)[:, :, ::-1].copy()
-        im = image_mod.fromarray(raw_p, mode="RGB")
-    elif fmt_name == "rgba":
-        raw_p = _slice_plane(frame.planes[0], h, w * 4).reshape(h, w, 4)[:, :, :3].copy()
-        im = image_mod.fromarray(raw_p, mode="RGB")
-    elif fmt_name == "gray":
-        g_p = _slice_plane(frame.planes[0], h, w)
-        im = image_mod.fromarray(np_mod.stack([g_p, g_p, g_p], axis=-1), mode="RGB")
+            yn, cb, cr = (y_u8 - 16.0) / 219.0, (u_up - 128.0) / 224.0, (v_up - 128.0) / 224.0
+        r, g, b = (yn + 1.402 * cr, yn - 0.344136 * cb - 0.714136 * cr, yn + 1.772 * cb) if use_601 else (yn + 1.5748 * cr, yn - 0.187324 * cb - 0.468124 * cr, yn + 1.8556 * cb)
+        im = image_mod.fromarray(np_mod.clip(np_mod.rint(np_mod.stack([r, g, b], axis=-1) * 255.0), 0.0, 255.0).astype(np_mod.uint8), mode="RGB")
+    elif fmt == "rgb24":
+        im = image_mod.fromarray(_slice(frame.planes[0], h, w * 3).reshape(h, w, 3).copy(), mode="RGB")
+    elif fmt == "bgr24":
+        im = image_mod.fromarray(_slice(frame.planes[0], h, w * 3).reshape(h, w, 3)[:, :, ::-1].copy(), mode="RGB")
+    elif fmt == "rgba":
+        im = image_mod.fromarray(_slice(frame.planes[0], h, w * 4).reshape(h, w, 4)[:, :, :3].copy(), mode="RGB")
+    elif fmt == "gray":
+        gp = _slice(frame.planes[0], h, w)
+        im = image_mod.fromarray(np_mod.stack([gp, gp, gp], axis=-1), mode="RGB")
     else:
-        raise ValueError(f"UNSUPPORTED_PIXEL_FORMAT: {fmt_name!r}")
+        raise ValueError(f"UNSUPPORTED_PIXEL_FORMAT: {fmt!r}")
 
     sar = getattr(frame, "sample_aspect_ratio", None) or getattr(stream, "sample_aspect_ratio", None)
     if sar is not None:
         try:
-            sar_f = float(sar)
-            if math.isfinite(sar_f) and sar_f > 0 and abs(sar_f - 1.0) > 1e-3:
-                if sar_f > 1.0:
-                    nw = max(1, int(round(im.width * sar_f)))
-                    resized = im.resize((nw, im.height), image_mod.Resampling.BICUBIC)
-                else:
-                    nh = max(1, int(round(im.height / sar_f)))
-                    resized = im.resize((im.width, nh), image_mod.Resampling.BICUBIC)
+            sf = float(sar)
+            if math.isfinite(sf) and sf > 0 and abs(sf - 1.0) > 1e-3:
+                nsz = (max(1, int(round(im.width * sf))), im.height) if sf > 1.0 else (im.width, max(1, int(round(im.height / sf))))
+                rsz = im.resize(nsz, image_mod.Resampling.BICUBIC)
                 im.close()
-                im = resized
-        except (TypeError, ValueError, ZeroDivisionError):
+                im = rsz
+        except Exception:
             pass
 
     rot = _extract_stream_rotation(stream, frame)
-    if rot == 90:
-        rot_im = im.transpose(image_mod.Transpose.ROTATE_270)
+    if rot in (90, 180, 270):
+        tmap = {90: image_mod.Transpose.ROTATE_270, 180: image_mod.Transpose.ROTATE_180, 270: image_mod.Transpose.ROTATE_90}
+        rim = im.transpose(tmap[rot])
         im.close()
-        im = rot_im
-    elif rot == 180:
-        rot_im = im.transpose(image_mod.Transpose.ROTATE_180)
-        im.close()
-        im = rot_im
-    elif rot == 270:
-        rot_im = im.transpose(image_mod.Transpose.ROTATE_90)
-        im.close()
-        im = rot_im
+        im = rim
 
-    max_w, max_h = (960, 540) if im.width >= im.height else (540, 960)
-    if im.width > max_w or im.height > max_h:
-        scale = min(max_w / float(im.width), max_h / float(im.height))
-        tw = max(1, int(round(im.width * scale)))
-        th = max(1, int(round(im.height * scale)))
-        scaled = im.resize((tw, th), image_mod.Resampling.BICUBIC)
+    mw, mh = (960, 540) if im.width >= im.height else (540, 960)
+    if im.width > mw or im.height > mh:
+        sc = min(mw / float(im.width), mh / float(im.height))
+        sim = im.resize((max(1, int(round(im.width * sc))), max(1, int(round(im.height * sc)))), image_mod.Resampling.BICUBIC)
         im.close()
-        im = scaled
+        im = sim
     return im
 
 
@@ -5589,18 +2895,14 @@ class _StreamingBenchmarkSampler:
     """Lazy forward-only benchmark video decoder; never loops or freeze-frames past benchmark EOF."""
 
     def __init__(self, path: Path, av_mod: Any, np_mod: Any, image_mod: Any) -> None:
-        self.path = path
-        self.av_mod = av_mod
-        self.np_mod = np_mod
-        self.image_mod = image_mod
+        self.path, self.av_mod, self.np_mod, self.image_mod = path, av_mod, np_mod, image_mod
         self.container = av_mod.open(str(path))
         vstreams = [s for s in self.container.streams if s.type == "video"]
         if not vstreams:
             self.container.close()
             raise ValueError(f"NO_VIDEO_STREAM: benchmark has no video stream ({path.name}).")
         self.stream = vstreams[0]
-        self.width = int(self.stream.width or 0)
-        self.height = int(self.stream.height or 0)
+        self.width, self.height = int(self.stream.width or 0), int(self.stream.height or 0)
         rate = self.stream.average_rate or self.stream.guessed_rate
         self.fps = float(rate) if (rate and float(rate) > 0) else 24.0
         self.time_base_frac = Fraction(self.stream.time_base) if self.stream.time_base else Fraction(1, int(round(self.fps)))
@@ -5608,16 +2910,13 @@ class _StreamingBenchmarkSampler:
         self._iter = iter(self.container.decode(video=0))
         self.base_pts_frac: Fraction | None = None
         self.frame_count = 0
-        self.eof = False
-        self.pts_incomplete = False
-        self.non_monotonic_pts = False
+        self.eof = self.pts_incomplete = self.non_monotonic_pts = False
         self.prev_raw_t: float | None = None
         self.last_pos_dt = 1.0 / self.fps
         self.color_warnings: set[str] = set()
         self.prev_pair: tuple[float, int, Any] | None = None
         self.cur_pair: tuple[float, int, Any] | None = None
-        self.last_t_s = 0.0
-        self.full_duration_s = 0.0
+        self.last_t_s = self.full_duration_s = 0.0
         self._advance()
         if self.cur_pair is None:
             self.close()
@@ -5632,18 +2931,16 @@ class _StreamingBenchmarkSampler:
             self.eof = True
             return False
         if frame.pts is not None:
-            raw_frac = Fraction(int(frame.pts)) * self.time_base_frac
+            rf = Fraction(int(frame.pts)) * self.time_base_frac
             if self.base_pts_frac is None:
-                self.base_pts_frac = raw_frac
-            t_s = float(raw_frac - self.base_pts_frac)
+                self.base_pts_frac = rf
+            t_s = float(rf - self.base_pts_frac)
         else:
             self.pts_incomplete = True
-            if self.base_pts_frac is None:
-                self.base_pts_frac = Fraction(0)
+            self.base_pts_frac = self.base_pts_frac or Fraction(0)
             t_s = self.frame_count / self.fps
         if self.prev_raw_t is not None:
-            dt_s = t_s - self.prev_raw_t
-            if dt_s <= 0.0:
+            if (dt_s := t_s - self.prev_raw_t) <= 0.0:
                 self.non_monotonic_pts = True
             else:
                 self.last_pos_dt = dt_s
@@ -5655,30 +2952,23 @@ class _StreamingBenchmarkSampler:
         self.full_duration_s = self.last_t_s + self.last_pos_dt
         if self.prev_pair is not None:
             self.prev_pair[2].close()
-        self.prev_pair = self.cur_pair
-        self.cur_pair = (t_s, idx, tile)
+        self.prev_pair, self.cur_pair = self.cur_pair, (t_s, idx, tile)
         return True
 
     def sample_at(self, target_t: float) -> tuple[Any | None, float | None, int | None, bool]:
         while not self.eof and self.cur_pair is not None and self.cur_pair[0] < target_t:
             if not self._advance():
                 break
-        if self.cur_pair is None:
+        if self.cur_pair is None or (self.eof and target_t > self.cur_pair[0] + 0.05):
             return None, None, None, True
-        if self.eof and target_t > self.cur_pair[0] + 0.05:
-            return None, None, None, True
-        chosen = self.cur_pair
-        if self.prev_pair is not None and abs(self.prev_pair[0] - target_t) <= abs(self.cur_pair[0] - target_t):
-            chosen = self.prev_pair
-        return chosen[2].copy(), chosen[0], chosen[1], False
+        ch = self.prev_pair if (self.prev_pair is not None and abs(self.prev_pair[0] - target_t) <= abs(self.cur_pair[0] - target_t)) else self.cur_pair
+        return ch[2].copy(), ch[0], ch[1], False
 
     def close(self) -> None:
-        if self.prev_pair is not None:
-            self.prev_pair[2].close()
-            self.prev_pair = None
-        if self.cur_pair is not None:
-            self.cur_pair[2].close()
-            self.cur_pair = None
+        for attr in ("prev_pair", "cur_pair"):
+            if (p := getattr(self, attr, None)) is not None:
+                p[2].close()
+                setattr(self, attr, None)
         if self.container is not None:
             try:
                 self.container.close()
@@ -5687,103 +2977,56 @@ class _StreamingBenchmarkSampler:
             self.container = None
 
 
-def _render_review_page(
-    entries: list[dict[str, Any]],
-    out_path: Path,
-    *,
-    has_benchmark: bool,
-    image_mod: Any,
-    draw_mod: Any,
-) -> dict[str, Any]:
-    cell_w = max(e["final_tile"].width for e in entries)
-    cell_h = max(e["final_tile"].height for e in entries)
-    if has_benchmark:
-        for e in entries:
-            if e["bench_tile"] is not None:
-                cell_w = max(cell_w, e["bench_tile"].width)
-                cell_h = max(cell_h, e["bench_tile"].height)
-
-    header_h = 28
-    pad = 8
-    pair_gap = 6
-    pair_w = (cell_w * 2 + pair_gap) if has_benchmark else cell_w
-    pair_h = header_h + cell_h
+def _render_review_page(entries: list[dict[str, Any]], out_path: Path, *, has_benchmark: bool, image_mod: Any, draw_mod: Any) -> dict[str, Any]:
+    cw = max([e["final_tile"].width for e in entries] + ([e["bench_tile"].width for e in entries if e["bench_tile"] is not None] if has_benchmark else []))
+    ch = max([e["final_tile"].height for e in entries] + ([e["bench_tile"].height for e in entries if e["bench_tile"] is not None] if has_benchmark else []))
+    hdr_h, pad, pgap = 28, 8, 6
+    pw, ph = (cw * 2 + pgap) if has_benchmark else cw, hdr_h + ch
     cols = 2 if len(entries) > 1 else 1
     rows = math.ceil(len(entries) / cols)
-    canvas_w = cols * pair_w + (cols + 1) * pad
-    canvas_h = rows * pair_h + (rows + 1) * pad
+    canvas_w, canvas_h = cols * pw + (cols + 1) * pad, rows * ph + (rows + 1) * pad
     canvas = image_mod.new("RGB", (canvas_w, canvas_h), (24, 26, 30))
     draw = draw_mod.Draw(canvas)
-
     try:
-        for pos, entry in enumerate(entries):
+        for pos, e in enumerate(entries):
             r, c = divmod(pos, cols)
-            ox = pad + c * (pair_w + pad)
-            oy = pad + r * (pair_h + pad)
-            ft = entry["actual_t_s"]
-            fidx = entry["frame_index"]
-            flags = []
-            if entry["is_tail_anchor"]:
-                flags.append("TAIL")
-            if entry["is_last_decodable"]:
-                flags.append("LAST")
+            ox, oy = pad + c * (pw + pad), pad + r * (ph + pad)
+            flags = [t for cond, t in ((e["is_tail_anchor"], "TAIL"), (e["is_last_decodable"], "LAST")) if cond]
             tag = f" [{'/'.join(flags)}]" if flags else ""
             if has_benchmark:
-                if entry["benchmark_missing"]:
-                    hdr = f"T={ft:.2f}s | L:Bench MISSING | R:Final #{fidx}{tag}"
-                else:
-                    hdr = f"T={ft:.2f}s | L:Bench #{entry['benchmark_frame_index']} ({entry['benchmark_t_s']:.2f}s) | R:Final #{fidx}{tag}"
+                hdr = f"T={e['actual_t_s']:.2f}s | L:Bench MISSING | R:Final #{e['frame_index']}{tag}" if e["benchmark_missing"] else f"T={e['actual_t_s']:.2f}s | L:Bench #{e['benchmark_frame_index']} ({e['benchmark_t_s']:.2f}s) | R:Final #{e['frame_index']}{tag}"
             else:
-                hdr = f"T={ft:.2f}s | Final #{fidx}{tag}"
-            draw.rectangle([ox, oy, ox + pair_w - 1, oy + header_h - 1], fill=(38, 42, 48))
+                hdr = f"T={e['actual_t_s']:.2f}s | Final #{e['frame_index']}{tag}"
+            draw.rectangle([ox, oy, ox + pw - 1, oy + hdr_h - 1], fill=(38, 42, 48))
             draw.text((ox + 6, oy + 7), hdr, fill=(240, 244, 248))
 
-            if has_benchmark:
-                left_box = image_mod.new("RGB", (cell_w, cell_h), (18, 18, 22))
-                btile = entry["bench_tile"]
-                if btile is not None:
-                    left_box.paste(btile, ((cell_w - btile.width) // 2, (cell_h - btile.height) // 2))
+            def _paste_tile(tile: Any, x: int, bg: tuple[int, int, int]) -> None:
+                box = image_mod.new("RGB", (cw, ch), bg)
+                if tile is not None:
+                    box.paste(tile, ((cw - tile.width) // 2, (ch - tile.height) // 2))
                 else:
-                    ldraw = draw_mod.Draw(left_box)
-                    ldraw.line([(0, 0), (cell_w - 1, cell_h - 1)], fill=(120, 45, 45), width=2)
-                    ldraw.line([(cell_w - 1, 0), (0, cell_h - 1)], fill=(120, 45, 45), width=2)
-                    ldraw.rectangle([8, max(8, cell_h // 2 - 20), max(10, cell_w - 9), min(cell_h - 8, cell_h // 2 + 20)], fill=(45, 22, 22))
-                    ldraw.text((16, max(12, cell_h // 2 - 6)), "BENCHMARK ENDED (NO FRAME)", fill=(255, 210, 210))
-                canvas.paste(left_box, (ox, oy + header_h))
-                left_box.close()
+                    ld = draw_mod.Draw(box)
+                    ld.line([(0, 0), (cw - 1, ch - 1)], fill=(120, 45, 45), width=2)
+                    ld.line([(cw - 1, 0), (0, ch - 1)], fill=(120, 45, 45), width=2)
+                    ld.rectangle([8, max(8, ch // 2 - 20), max(10, cw - 9), min(ch - 8, ch // 2 + 20)], fill=(45, 22, 22))
+                    ld.text((16, max(12, ch // 2 - 6)), "BENCHMARK ENDED (NO FRAME)", fill=(255, 210, 210))
+                canvas.paste(box, (x, oy + hdr_h))
+                box.close()
 
-                right_x = ox + cell_w + pair_gap
-                right_box = image_mod.new("RGB", (cell_w, cell_h), (12, 14, 16))
-                ftile = entry["final_tile"]
-                right_box.paste(ftile, ((cell_w - ftile.width) // 2, (cell_h - ftile.height) // 2))
-                canvas.paste(right_box, (right_x, oy + header_h))
-                right_box.close()
+            if has_benchmark:
+                _paste_tile(e["bench_tile"], ox, (18, 18, 22))
+                _paste_tile(e["final_tile"], ox + cw + pgap, (12, 14, 16))
             else:
-                single_box = image_mod.new("RGB", (cell_w, cell_h), (12, 14, 16))
-                ftile = entry["final_tile"]
-                single_box.paste(ftile, ((cell_w - ftile.width) // 2, (cell_h - ftile.height) // 2))
-                canvas.paste(single_box, (ox, oy + header_h))
-                single_box.close()
-
+                _paste_tile(e["final_tile"], ox, (12, 14, 16))
         canvas.save(out_path, format="PNG", compress_level=3)
-        page_sha = _sha256_file(out_path)
-        return {
-            "filename": out_path.name,
-            "sha256": page_sha,
-            "width": canvas_w,
-            "height": canvas_h,
-            "sample_indices": [e["index"] for e in entries],
-            "timestamps_s": [round(e["actual_t_s"], 4) for e in entries],
-        }
+        return {"filename": out_path.name, "sha256": _sha256_file(out_path), "width": canvas_w, "height": canvas_h, "sample_indices": [e["index"] for e in entries], "timestamps_s": [round(e["actual_t_s"], 4) for e in entries]}
     finally:
         canvas.close()
-        for entry in entries:
-            if entry.get("final_tile") is not None:
-                entry["final_tile"].close()
-                entry["final_tile"] = None
-            if entry.get("bench_tile") is not None:
-                entry["bench_tile"].close()
-                entry["bench_tile"] = None
+        for e in entries:
+            for k in ("final_tile", "bench_tile"):
+                if e.get(k) is not None:
+                    e[k].close()
+                    e[k] = None
 
 
 def _is_managed_review_file(name: str) -> bool:
@@ -5793,346 +3036,205 @@ def _is_managed_review_file(name: str) -> bool:
 def _commit_staged_review_dir(staging_dir: Path, out_dir_resolved: Path) -> None:
     if out_dir_resolved.exists() and not out_dir_resolved.is_dir():
         raise OSError(f"OUTPUT_DIR_ERROR: target path exists and is not a directory: {out_dir_resolved}")
-
     if not out_dir_resolved.exists():
         os.rename(staging_dir, out_dir_resolved)
         return
-
-    existing_entries = list(out_dir_resolved.iterdir())
-    all_managed = all(p.is_file() and _is_managed_review_file(p.name) for p in existing_entries)
-    backup_dir = out_dir_resolved.parent / f".review_sheet_prev_{os.getpid()}_{uuid.uuid4().hex[:8]}"
-
-    if all_managed:
-        os.rename(out_dir_resolved, backup_dir)
+    existing = list(out_dir_resolved.iterdir())
+    backup = out_dir_resolved.parent / f".review_sheet_prev_{os.getpid()}_{uuid.uuid4().hex[:8]}"
+    if all(p.is_file() and _is_managed_review_file(p.name) for p in existing):
+        os.rename(out_dir_resolved, backup)
         try:
             os.rename(staging_dir, out_dir_resolved)
         except Exception:
-            if not out_dir_resolved.exists() and backup_dir.exists():
+            if not out_dir_resolved.exists() and backup.exists():
                 try:
-                    os.rename(backup_dir, out_dir_resolved)
+                    os.rename(backup, out_dir_resolved)
                 except Exception:
                     pass
             raise
-        shutil.rmtree(backup_dir, ignore_errors=True)
+        shutil.rmtree(backup, ignore_errors=True)
         return
-
-    backup_dir.mkdir(parents=True, exist_ok=False)
-    moved_old: list[str] = []
-    moved_new: list[str] = []
+    backup.mkdir(parents=True, exist_ok=False)
+    moved_old, moved_new = [], []
     try:
-        for old_p in sorted(existing_entries, key=lambda p: p.name):
-            if old_p.is_file() and _is_managed_review_file(old_p.name):
-                os.replace(old_p, backup_dir / old_p.name)
-                moved_old.append(old_p.name)
-        for staged_p in sorted(staging_dir.iterdir(), key=lambda p: p.name):
-            os.replace(staged_p, out_dir_resolved / staged_p.name)
-            moved_new.append(staged_p.name)
+        for p in sorted(existing, key=lambda x: x.name):
+            if p.is_file() and _is_managed_review_file(p.name):
+                os.replace(p, backup / p.name)
+                moved_old.append(p.name)
+        for p in sorted(staging_dir.iterdir(), key=lambda x: x.name):
+            os.replace(p, out_dir_resolved / p.name)
+            moved_new.append(p.name)
     except Exception:
-        for new_name in moved_new:
-            np_dst = out_dir_resolved / new_name
-            if np_dst.exists():
+        for n in moved_new:
+            if (out_dir_resolved / n).exists():
                 try:
-                    np_dst.unlink()
+                    (out_dir_resolved / n).unlink()
                 except Exception:
                     pass
-        for old_name in reversed(moved_old):
-            bp_src = backup_dir / old_name
-            if bp_src.exists():
+        for n in reversed(moved_old):
+            if (backup / n).exists():
                 try:
-                    os.replace(bp_src, out_dir_resolved / old_name)
+                    os.replace(backup / n, out_dir_resolved / n)
                 except Exception:
                     pass
-        shutil.rmtree(backup_dir, ignore_errors=True)
+        shutil.rmtree(backup, ignore_errors=True)
         raise
-    shutil.rmtree(backup_dir, ignore_errors=True)
+    shutil.rmtree(backup, ignore_errors=True)
     shutil.rmtree(staging_dir, ignore_errors=True)
 
 
-def generate_review_sheets(
-    final_path: Path,
-    out_dir: Path,
-    *,
-    benchmark_path: Path | None = None,
-    interval_s: float = 1.0,
-    pairs_per_page: int = MAX_REVIEW_PAIRS_PER_PAGE,
-) -> tuple[dict[str, Any], int]:
-    if not _is_num(interval_s) or float(interval_s) <= 0.0 or float(interval_s) > 1.0:
-        return {
-            "ok": False,
-            "error_code": "INVALID_INTERVAL",
-            "message": f"interval_s must be finite and in (0, 1.0] (got {interval_s!r}).",
-        }, 2
+def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: Path | None = None, interval_s: float = 1.0, pairs_per_page: int = MAX_REVIEW_PAIRS_PER_PAGE) -> tuple[dict[str, Any], int]:
+    if not _is_num(interval_s) or not (0.0 < float(interval_s) <= 1.0):
+        return {"ok": False, "error_code": "INVALID_INTERVAL", "message": f"interval_s must be finite and in (0, 1.0] (got {interval_s!r})."}, 2
     if not _is_int(pairs_per_page) or not (1 <= pairs_per_page <= MAX_REVIEW_PAIRS_PER_PAGE):
-        return {
-            "ok": False,
-            "error_code": "INVALID_PAGE_SIZE",
-            "message": f"pairs_per_page must be int in [1, {MAX_REVIEW_PAIRS_PER_PAGE}] (got {pairs_per_page!r}).",
-        }, 2
+        return {"ok": False, "error_code": "INVALID_PAGE_SIZE", "message": f"pairs_per_page must be int in [1, {MAX_REVIEW_PAIRS_PER_PAGE}] (got {pairs_per_page!r})."}, 2
     if not final_path.is_file():
         return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Final video not found: {final_path}"}, 2
     if benchmark_path is not None and not benchmark_path.is_file():
         return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Benchmark video not found: {benchmark_path}"}, 2
-
-    missing_deps = [m for m in ("av", "numpy", "PIL") if not _has_mod(m)]
-    if missing_deps:
-        return {
-            "ok": False,
-            "error_code": "MISSING_DEPENDENCY",
-            "message": f"review-sheet requires PyAV (av), NumPy (numpy), and Pillow (PIL); missing: {missing_deps}.",
-        }, 2
+    if missing := [m for m in ("av", "numpy", "PIL") if not _has_mod(m)]:
+        return {"ok": False, "error_code": "MISSING_DEPENDENCY", "message": f"review-sheet requires av, numpy, PIL; missing: {missing}."}, 2
 
     interval_f = float(interval_s)
     staging_dir: Path | None = None
-    final_container = None
-    bench_sampler: _StreamingBenchmarkSampler | None = None
-    page_buffer: list[dict[str, Any]] = []
-    pending_regular: deque[dict[str, Any]] = deque()
+    final_container = bench_sampler = prev_item = last_item = None
+    page_buf: list[dict[str, Any]] = []
+    pend_reg: deque[dict[str, Any]] = deque()
     tail_ring: deque[tuple[float, int, Any]] = deque()
-    prev_item: tuple[float, int, Any] | None = None
-    last_item: tuple[float, int, Any] | None = None
 
-    def _cleanup_open_tiles() -> None:
+    def _cleanup() -> None:
         nonlocal prev_item, last_item
-        for entry in page_buffer:
-            if entry.get("final_tile") is not None:
-                entry["final_tile"].close()
-            if entry.get("bench_tile") is not None:
-                entry["bench_tile"].close()
-        page_buffer.clear()
-        while pending_regular:
-            pend = pending_regular.popleft()
-            if pend.get("tile") is not None:
-                pend["tile"].close()
+        for e in page_buf:
+            for k in ("final_tile", "bench_tile"):
+                if e.get(k) is not None:
+                    e[k].close()
+        page_buf.clear()
+        while pend_reg:
+            if (t := pend_reg.popleft().get("tile")) is not None:
+                t.close()
         while tail_ring:
-            _, _, tile = tail_ring.popleft()
-            tile.close()
-        if prev_item is not None:
-            prev_item[2].close()
-            prev_item = None
-        if last_item is not None:
-            last_item[2].close()
-            last_item = None
+            tail_ring.popleft()[2].close()
+        for nm in ("prev_item", "last_item"):
+            if (it := prev_item if nm == "prev_item" else last_item) is not None:
+                it[2].close()
+        prev_item = last_item = None
 
     try:
         try:
             import av  # type: ignore
             import numpy as np  # type: ignore
             from PIL import Image, ImageDraw  # type: ignore
-        except Exception as imp_exc:
-            raise ImportError(f"MISSING_DEPENDENCY: failed importing review-sheet dependency: {imp_exc}") from imp_exc
+        except Exception as exc:
+            raise ImportError(f"MISSING_DEPENDENCY: failed importing review-sheet dependency: {exc}") from exc
 
-        out_dir_resolved = out_dir.resolve()
-        if out_dir_resolved.exists() and not out_dir_resolved.is_dir():
-            raise OSError(f"OUTPUT_DIR_ERROR: out_dir exists and is not a directory: {out_dir_resolved}")
-        out_dir_resolved.parent.mkdir(parents=True, exist_ok=True)
-        staging_dir = Path(tempfile.mkdtemp(prefix=".review_sheet_stage_", dir=str(out_dir_resolved.parent)))
+        out_res = out_dir.resolve()
+        if out_res.exists() and not out_res.is_dir():
+            raise OSError(f"OUTPUT_DIR_ERROR: out_dir exists and is not a directory: {out_res}")
+        out_res.parent.mkdir(parents=True, exist_ok=True)
+        staging_dir = Path(tempfile.mkdtemp(prefix=".review_sheet_stage_", dir=str(out_res.parent)))
 
-        final_sha = _sha256_file(final_path)
-        bench_sha = _sha256_file(benchmark_path) if benchmark_path is not None else None
-
+        final_sha, bench_sha = _sha256_file(final_path), (_sha256_file(benchmark_path) if benchmark_path else None)
         final_container = av.open(str(final_path))
         vstreams = [s for s in final_container.streams if s.type == "video"]
         if not vstreams:
             raise ValueError("NO_VIDEO_STREAM: final video has no video stream.")
         vs = vstreams[0]
-        width = int(vs.width or 0)
-        height = int(vs.height or 0)
+        width, height = int(vs.width or 0), int(vs.height or 0)
         rate = vs.average_rate or vs.guessed_rate
         fps = float(rate) if (rate and float(rate) > 0) else 24.0
-        time_base_frac = Fraction(vs.time_base) if vs.time_base else Fraction(1, int(round(fps)))
-
-        est_dur = 0.0
-        if vs.duration is not None and vs.time_base:
-            est_dur = float(Fraction(int(vs.duration)) * time_base_frac)
-        elif final_container.duration is not None:
-            est_dur = float(final_container.duration) / 1_000_000.0
+        tbf = Fraction(vs.time_base) if vs.time_base else Fraction(1, int(round(fps)))
+        est_dur = float(Fraction(int(vs.duration)) * tbf) if (vs.duration is not None and vs.time_base) else (float(final_container.duration) / 1_000_000.0 if final_container.duration else 0.0)
         if est_dur > 0 and (int(math.floor(est_dur / interval_f)) + 1) > MAX_REVIEW_SAMPLES:
-            raise ValueError(
-                f"SAMPLE_LIMIT_EXCEEDED: duration {est_dur:.2f}s at interval {interval_f:.3f}s exceeds hard cap {MAX_REVIEW_SAMPLES} samples (do not coarsen interval)."
-            )
-
+            raise ValueError(f"SAMPLE_LIMIT_EXCEEDED: duration {est_dur:.2f}s at interval {interval_f:.3f}s exceeds cap {MAX_REVIEW_SAMPLES}.")
         if benchmark_path is not None:
             bench_sampler = _StreamingBenchmarkSampler(benchmark_path, av, np, Image)
 
-        base_pts_frac: Fraction | None = None
-        pts_incomplete = False
-        non_monotonic_pts = False
-        frame_count = 0
-        prev_t_raw: float | None = None
-        nominal_dt = 1.0 / fps
-        last_pos_dt = nominal_dt
-        vfr_tol = max(0.004, 0.15 * nominal_dt)
-        vfr_irregular = 0
-        max_dt_dev = 0.0
-        color_warnings: set[str] = set()
+        base_pts: Fraction | None = None
+        pts_inc = non_mono = False
+        fc, prev_t, nom_dt, last_dt, vfr_irr, max_dev = 0, None, 1.0 / fps, 1.0 / fps, 0, 0.0
+        vfr_tol = max(0.004, 0.15 * nom_dt)
+        cwarns: set[str] = set()
+        pages_meta, samples_meta, raw_ts = [], [], []
+        emitted_idx, sched_idx = set(), set()
+        short_miss, last_sel_t, next_tgt = 0, None, 0.0
 
-        pages_meta: list[dict[str, Any]] = []
-        samples_meta: list[dict[str, Any]] = []
-        raw_sample_ts: list[float] = []
-        emitted_frame_indices: set[int] = set()
-        scheduled_frame_indices: set[int] = set()
-        short_bench_missing = 0
-        last_selected_t: float | None = None
-        next_target = 0.0
-
-        def _flush_page() -> None:
-            if not page_buffer:
+        def _flush() -> None:
+            if not page_buf:
                 return
             pidx = len(pages_meta) + 1
-            p_path = staging_dir / f"review_page_{pidx:03d}.png"  # type: ignore[operator]
-            p_info = _render_review_page(
-                page_buffer,
-                p_path,
-                has_benchmark=(bench_sampler is not None),
-                image_mod=Image,
-                draw_mod=ImageDraw,
-            )
-            p_info["page_index"] = pidx
-            pages_meta.append(p_info)
-            page_buffer.clear()
+            pi = _render_review_page(page_buf, staging_dir / f"review_page_{pidx:03d}.png", has_benchmark=(bench_sampler is not None), image_mod=Image, draw_mod=ImageDraw)  # type: ignore[operator]
+            pi["page_index"] = pidx
+            pages_meta.append(pi)
+            page_buf.clear()
 
-        def _commit_sample(
-            t_actual: float,
-            fidx: int,
-            tile_im: Any,
-            *,
-            target_t: float,
-            is_tail_anchor: bool = False,
-            is_last_decodable: bool = False,
-        ) -> None:
-            nonlocal short_bench_missing
+        def _commit(t_act: float, fidx: int, tile_im: Any, *, target_t: float, is_tail: bool = False, is_last: bool = False) -> None:
+            nonlocal short_miss
             if len(samples_meta) >= MAX_REVIEW_SAMPLES:
                 tile_im.close()
-                raise ValueError(
-                    f"SAMPLE_LIMIT_EXCEEDED: reached hard cap {MAX_REVIEW_SAMPLES} samples (do not coarsen interval)."
-                )
-            btile = None
-            bt_s = None
-            bfidx = None
+                raise ValueError(f"SAMPLE_LIMIT_EXCEEDED: reached hard cap {MAX_REVIEW_SAMPLES} samples.")
+            bt = bts = bfidx = None
             bmiss = False
             if bench_sampler is not None:
-                btile, bt_s, bfidx, bmiss = bench_sampler.sample_at(t_actual)
-                if bmiss:
-                    short_bench_missing += 1
-            sidx = len(samples_meta)
-            entry = {
-                "index": sidx,
-                "target_t_s": round(target_t, 4),
-                "actual_t_s": round(t_actual, 4),
-                "frame_index": fidx,
-                "benchmark_t_s": round(bt_s, 4) if bt_s is not None else None,
-                "benchmark_frame_index": bfidx,
-                "benchmark_missing": bmiss,
-                "is_tail_anchor": is_tail_anchor,
-                "is_last_decodable": is_last_decodable,
-                "final_tile": tile_im,
-                "bench_tile": btile,
-            }
+                bt, bts, bfidx, bmiss = bench_sampler.sample_at(t_act)
+                short_miss += int(bmiss)
+            entry = {"index": len(samples_meta), "target_t_s": round(target_t, 4), "actual_t_s": round(t_act, 4), "frame_index": fidx, "benchmark_t_s": round(bts, 4) if bts is not None else None, "benchmark_frame_index": bfidx, "benchmark_missing": bmiss, "is_tail_anchor": is_tail, "is_last_decodable": is_last, "final_tile": tile_im, "bench_tile": bt}
             samples_meta.append({k: v for k, v in entry.items() if k not in ("final_tile", "bench_tile")})
-            raw_sample_ts.append(t_actual)
-            emitted_frame_indices.add(fidx)
-            page_buffer.append(entry)
-            if len(page_buffer) >= pairs_per_page:
-                _flush_page()
+            raw_ts.append(t_act); emitted_idx.add(fidx); page_buf.append(entry)
+            if len(page_buf) >= pairs_per_page:
+                _flush()
 
-        def _schedule_regular(t_actual: float, fidx: int, tile_im: Any, target_t: float) -> None:
-            if len(samples_meta) + len(pending_regular) >= MAX_REVIEW_SAMPLES:
+        def _sched(t_act: float, fidx: int, tile_im: Any, target_t: float) -> None:
+            if len(samples_meta) + len(pend_reg) >= MAX_REVIEW_SAMPLES:
                 tile_im.close()
-                raise ValueError(
-                    f"SAMPLE_LIMIT_EXCEEDED: reached hard cap {MAX_REVIEW_SAMPLES} samples (do not coarsen interval)."
-                )
-            pending_regular.append(
-                {
-                    "t_raw": t_actual,
-                    "frame_index": fidx,
-                    "tile": tile_im,
-                    "target_t": target_t,
-                    "is_tail_anchor": False,
-                    "is_last_decodable": False,
-                }
-            )
-            scheduled_frame_indices.add(fidx)
+                raise ValueError(f"SAMPLE_LIMIT_EXCEEDED: reached hard cap {MAX_REVIEW_SAMPLES} samples.")
+            pend_reg.append({"t_raw": t_act, "frame_index": fidx, "tile": tile_im, "target_t": target_t, "is_tail_anchor": False, "is_last_decodable": False})
+            sched_idx.add(fidx)
 
         for frame in final_container.decode(video=0):
             if frame.pts is None:
-                pts_incomplete = True
-                if base_pts_frac is None:
-                    base_pts_frac = Fraction(0)
-                t_s = frame_count / fps
+                pts_inc = True
+                base_pts = base_pts or Fraction(0)
+                t_s = fc / fps
             else:
-                raw_frac = Fraction(int(frame.pts)) * time_base_frac
-                if base_pts_frac is None:
-                    base_pts_frac = raw_frac
-                t_s = float(raw_frac - base_pts_frac)
-
-            if prev_t_raw is not None:
-                dt_s = t_s - prev_t_raw
-                if dt_s <= 0.0:
-                    non_monotonic_pts = True
+                rf = Fraction(int(frame.pts)) * tbf
+                base_pts = base_pts if base_pts is not None else rf
+                t_s = float(rf - base_pts)
+            if prev_t is not None:
+                if (dts := t_s - prev_t) <= 0.0:
+                    non_mono = True
                 else:
-                    last_pos_dt = dt_s
-                    dev = abs(dt_s - nominal_dt)
-                    if dev > max_dt_dev:
-                        max_dt_dev = dev
-                    if dev > vfr_tol:
-                        vfr_irregular += 1
-            prev_t_raw = t_s
+                    last_dt = dts
+                    dev = abs(dts - nom_dt)
+                    max_dev = max(max_dev, dev)
+                    vfr_irr += int(dev > vfr_tol)
+            prev_t = t_s
 
-            tile = _frame_to_review_tile(frame, vs, np, Image, color_warnings)
-            fidx = frame_count
-            frame_count += 1
-
+            tile = _frame_to_review_tile(frame, vs, np, Image, cwarns)
+            fidx = fc
+            fc += 1
             tail_ring.append((t_s, fidx, tile.copy()))
-            while len(tail_ring) > 2 and (t_s - tail_ring[1][0]) > REVIEW_TAIL_HOLDBACK_S:
-                _, _, old_t = tail_ring.popleft()
-                old_t.close()
-            while len(tail_ring) > MAX_TAIL_RING_ITEMS:
-                _, _, old_t = tail_ring.popleft()
-                old_t.close()
-
-            if frame_count == 1:
-                _schedule_regular(t_s, fidx, tile.copy(), 0.0)
-                last_selected_t = t_s
-                next_target = interval_f
+            while (len(tail_ring) > 2 and (t_s - tail_ring[1][0]) > REVIEW_TAIL_HOLDBACK_S) or len(tail_ring) > MAX_TAIL_RING_ITEMS:
+                tail_ring.popleft()[2].close()
+            if fc == 1:
+                _sched(t_s, fidx, tile.copy(), 0.0)
+                last_sel_t, next_tgt = t_s, interval_f
             else:
-                while t_s >= next_target - 1e-9:
-                    use_prev = False
-                    if prev_item is not None and prev_item[1] not in scheduled_frame_indices:
-                        if (
-                            last_selected_t is not None
-                            and (t_s - last_selected_t) > 1.0
-                            and (prev_item[0] - last_selected_t) <= 1.0
-                            and prev_item[0] > last_selected_t
-                        ):
-                            use_prev = True
-                        elif abs(prev_item[0] - next_target) <= abs(t_s - next_target):
-                            use_prev = True
-                    if use_prev and prev_item is not None:
-                        ct, cidx, ctile = prev_item
+                while t_s >= next_tgt - 1e-9:
+                    use_prev = prev_item is not None and prev_item[1] not in sched_idx and (
+                        (last_sel_t is not None and (t_s - last_sel_t) > 1.0 and (prev_item[0] - last_sel_t) <= 1.0 and prev_item[0] > last_sel_t)
+                        or abs(prev_item[0] - next_tgt) <= abs(t_s - next_tgt)
+                    )
+                    ct, cidx, ctile = prev_item if (use_prev and prev_item is not None) else (t_s, fidx, tile)
+                    if cidx not in sched_idx:
+                        _sched(ct, cidx, ctile.copy(), next_tgt)
+                        last_sel_t, next_tgt = ct, ct + interval_f
                     else:
-                        ct, cidx, ctile = t_s, fidx, tile
-                    if cidx not in scheduled_frame_indices:
-                        _schedule_regular(ct, cidx, ctile.copy(), next_target)
-                        last_selected_t = ct
-                        next_target = ct + interval_f
-                    else:
-                        next_target += interval_f
-                    if (len(samples_meta) + len(pending_regular)) >= MAX_REVIEW_SAMPLES and t_s >= next_target - 1e-9:
-                        raise ValueError(
-                            f"SAMPLE_LIMIT_EXCEEDED: exceeded hard cap {MAX_REVIEW_SAMPLES} samples."
-                        )
-
-            while pending_regular and (t_s - pending_regular[0]["t_raw"]) > REVIEW_TAIL_HOLDBACK_S:
-                pend = pending_regular.popleft()
-                _commit_sample(
-                    pend["t_raw"],
-                    pend["frame_index"],
-                    pend["tile"],
-                    target_t=pend["target_t"],
-                    is_tail_anchor=pend["is_tail_anchor"],
-                    is_last_decodable=pend["is_last_decodable"],
-                )
-
+                        next_tgt += interval_f
+                    if (len(samples_meta) + len(pend_reg)) >= MAX_REVIEW_SAMPLES and t_s >= next_tgt - 1e-9:
+                        raise ValueError(f"SAMPLE_LIMIT_EXCEEDED: exceeded hard cap {MAX_REVIEW_SAMPLES} samples.")
+            while pend_reg and (t_s - pend_reg[0]["t_raw"]) > REVIEW_TAIL_HOLDBACK_S:
+                p = pend_reg.popleft()
+                _commit(p["t_raw"], p["frame_index"], p["tile"], target_t=p["target_t"], is_tail=p["is_tail_anchor"], is_last=p["is_last_decodable"])
             if prev_item is not None:
                 prev_item[2].close()
             prev_item = (t_s, fidx, tile)
@@ -6140,259 +3242,413 @@ def generate_review_sheets(
                 last_item[2].close()
             last_item = (t_s, fidx, tile.copy())
 
-        if frame_count == 0 or last_item is None:
+        if fc == 0 or last_item is None:
             raise ValueError("ZERO_FRAMES: final video decoded 0 frames.")
-
-        last_frame_t = last_item[0]
-        full_dur_s = last_frame_t + last_pos_dt
-        tail_target = max(0.0, full_dur_s - 0.2)
-
-        tail_candidates: dict[int, dict[str, Any]] = {}
-        while pending_regular:
-            pend = pending_regular.popleft()
-            tail_candidates[pend["frame_index"]] = pend
-
+        last_ft, full_dur = last_item[0], last_item[0] + last_dt
+        tail_tgt = max(0.0, full_dur - 0.2)
+        tail_cands: dict[int, dict[str, Any]] = {}
+        while pend_reg:
+            p = pend_reg.popleft()
+            tail_cands[p["frame_index"]] = p
         if tail_ring:
-            best_tail = min(tail_ring, key=lambda item: (abs(item[0] - tail_target), item[1]))
-            if best_tail[1] in emitted_frame_indices:
+            bt = min(tail_ring, key=lambda x: (abs(x[0] - tail_tgt), x[1]))
+            if bt[1] in emitted_idx:
                 for sm in samples_meta:
-                    if sm["frame_index"] == best_tail[1]:
+                    if sm["frame_index"] == bt[1]:
                         sm["is_tail_anchor"] = True
-            elif best_tail[1] in tail_candidates:
-                tail_candidates[best_tail[1]]["is_tail_anchor"] = True
+            elif bt[1] in tail_cands:
+                tail_cands[bt[1]]["is_tail_anchor"] = True
             else:
-                tail_candidates[best_tail[1]] = {
-                    "t_raw": best_tail[0],
-                    "frame_index": best_tail[1],
-                    "tile": best_tail[2].copy(),
-                    "target_t": tail_target,
-                    "is_tail_anchor": True,
-                    "is_last_decodable": (best_tail[1] == last_item[1]),
-                }
-
-        if last_item[1] in emitted_frame_indices:
+                tail_cands[bt[1]] = {"t_raw": bt[0], "frame_index": bt[1], "tile": bt[2].copy(), "target_t": tail_tgt, "is_tail_anchor": True, "is_last_decodable": bt[1] == last_item[1]}
+        if last_item[1] in emitted_idx:
             for sm in samples_meta:
                 if sm["frame_index"] == last_item[1]:
                     sm["is_last_decodable"] = True
-        elif last_item[1] in tail_candidates:
-            tail_candidates[last_item[1]]["is_last_decodable"] = True
-            if abs(last_item[0] - tail_target) <= 0.05:
-                tail_candidates[last_item[1]]["is_tail_anchor"] = True
+        elif last_item[1] in tail_cands:
+            tail_cands[last_item[1]]["is_last_decodable"] = True
+            if abs(last_item[0] - tail_tgt) <= 0.05:
+                tail_cands[last_item[1]]["is_tail_anchor"] = True
         else:
-            tail_candidates[last_item[1]] = {
-                "t_raw": last_item[0],
-                "frame_index": last_item[1],
-                "tile": last_item[2].copy(),
-                "target_t": last_frame_t,
-                "is_tail_anchor": (abs(last_item[0] - tail_target) <= 0.05),
-                "is_last_decodable": True,
-            }
+            tail_cands[last_item[1]] = {"t_raw": last_item[0], "frame_index": last_item[1], "tile": last_item[2].copy(), "target_t": last_ft, "is_tail_anchor": abs(last_item[0] - tail_tgt) <= 0.05, "is_last_decodable": True}
 
-        sorted_tail_entries = sorted(tail_candidates.values(), key=lambda it: (it["t_raw"], it["frame_index"]))
+        sorted_tails = sorted(tail_cands.values(), key=lambda x: (x["t_raw"], x["frame_index"]))
         try:
-            for idx_cand, cand in enumerate(sorted_tail_entries):
-                t_im = cand["tile"]
-                cand["tile"] = None
-                _commit_sample(
-                    cand["t_raw"],
-                    cand["frame_index"],
-                    t_im,
-                    target_t=cand["target_t"],
-                    is_tail_anchor=cand["is_tail_anchor"],
-                    is_last_decodable=cand["is_last_decodable"],
-                )
+            for cand in sorted_tails:
+                tim, cand["tile"] = cand["tile"], None
+                _commit(cand["t_raw"], cand["frame_index"], tim, target_t=cand["target_t"], is_tail=cand["is_tail_anchor"], is_last=cand["is_last_decodable"])
         finally:
-            for cand in sorted_tail_entries:
+            for cand in sorted_tails:
                 if cand.get("tile") is not None:
                     cand["tile"].close()
-                    cand["tile"] = None
+        _flush()
 
-        _flush_page()
-
-        actual_ts = [float(sm["actual_t_s"]) for sm in samples_meta]
-        raw_gaps = [raw_sample_ts[i + 1] - raw_sample_ts[i] for i in range(len(raw_sample_ts) - 1)]
-        neg_or_zero_gaps = [g for g in raw_gaps if g <= 0.0]
-        max_gap_raw = max(raw_gaps) if raw_gaps else 0.0
-        max_gap_display = round(max_gap_raw, 6) if max_gap_raw > 1.0 else round(max_gap_raw, 4)
-        total_pairs = max(0, frame_count - 1)
-        vfr_ratio = (vfr_irregular / total_pairs) if total_pairs else 0.0
-        vfr_detected = bool(
-            total_pairs >= 4 and (vfr_ratio > 0.10 or max_dt_dev > max(0.015, 0.35 * nominal_dt))
-        )
-
-        coverage_issues: list[str] = []
-        if pts_incomplete:
-            coverage_issues.append("PTS_INCOMPLETE: one or more frames lacked valid PTS.")
-        if non_monotonic_pts:
-            coverage_issues.append("NON_MONOTONIC_PTS: backward or duplicate frame PTS detected.")
-        if bench_sampler is not None and bench_sampler.pts_incomplete:
-            coverage_issues.append("BENCHMARK_PTS_INCOMPLETE: one or more benchmark frames lacked valid PTS.")
-        if bench_sampler is not None and bench_sampler.non_monotonic_pts:
-            coverage_issues.append("BENCHMARK_NON_MONOTONIC_PTS: backward or duplicate benchmark frame PTS detected.")
-        if neg_or_zero_gaps:
-            coverage_issues.append(
-                f"NON_MONOTONIC_SAMPLE_TIMESTAMPS: min_sample_gap_s={min(neg_or_zero_gaps):.6f}s <= 0.0s."
-            )
-        if max_gap_raw > 1.0:
-            coverage_issues.append(f"MAX_SAMPLE_GAP_EXCEEDED: max_sample_gap_s={max_gap_raw:.6f}s > 1.0s.")
-        if not any(sm.get("is_last_decodable") for sm in samples_meta):
-            coverage_issues.append("MISSING_LAST_DECODABLE_FRAME")
-        coverage_complete = len(coverage_issues) == 0
-
-        has_bench_manifest = benchmark_path is not None and bench_sampler is not None
-        manifest: dict[str, Any] = {
-            "schema_version": "1.0",
-            "layout": "left_benchmark_right_final" if has_bench_manifest else "single_final",
-            "manual_review_required": True,
-            "sheets_complete_not_approved": True,
-            "final_video": {
-                "filename": final_path.name,
-                "sha256": final_sha,
-                "width": width,
-                "height": height,
-                "frame_count": frame_count,
-                "duration_s": round(full_dur_s, 4),
-                "last_decodable_frame_t_s": round(last_frame_t, 4),
-                "last_decodable_frame_index": last_item[1],
-                "vfr_detected": vfr_detected,
-                "vfr_note": "VFR review sheets do not replace CFR probe validation." if vfr_detected else "",
-                "color_warnings": sorted(color_warnings),
-            },
-            "benchmark_video": (
-                {
-                    "filename": benchmark_path.name,
-                    "sha256": bench_sha,
-                    "width": bench_sampler.width,
-                    "height": bench_sampler.height,
-                    "frame_count": bench_sampler.frame_count,
-                    "duration_s": round(bench_sampler.full_duration_s, 4),
-                    "last_decodable_frame_t_s": round(bench_sampler.last_t_s, 4),
-                    "pts_incomplete": bench_sampler.pts_incomplete,
-                    "non_monotonic_pts": bench_sampler.non_monotonic_pts,
-                    "short_benchmark_missing_slots": short_bench_missing,
-                    "color_warnings": sorted(bench_sampler.color_warnings),
-                }
-                if has_bench_manifest and bench_sampler is not None and benchmark_path is not None
-                else None
-            ),
-            "interval_s": interval_f,
-            "max_pairs_per_page": pairs_per_page,
-            "sample_count": len(samples_meta),
-            "actual_sample_timestamps_s": actual_ts,
-            "max_sample_gap_s": max_gap_display,
-            "max_sample_gap_s_raw": max_gap_raw,
-            "coverage_complete": coverage_complete,
-            "coverage_issues": coverage_issues,
-            "pages": pages_meta,
-            "samples": samples_meta,
+        gaps = [raw_ts[i + 1] - raw_ts[i] for i in range(len(raw_ts) - 1)]
+        neg_g = [g for g in gaps if g <= 0.0]
+        max_gr = max(gaps) if gaps else 0.0
+        max_gd = round(max_gr, 6) if max_gr > 1.0 else round(max_gr, 4)
+        tp = max(0, fc - 1)
+        vfr_det = bool(tp >= 4 and (((vfr_irr / tp) if tp else 0.0) > 0.10 or max_dev > max(0.015, 0.35 * nom_dt)))
+        issues = [m for cond, m in (
+            (pts_inc, "PTS_INCOMPLETE: one or more frames lacked valid PTS."),
+            (non_mono, "NON_MONOTONIC_PTS: backward or duplicate frame PTS detected."),
+            (bool(bench_sampler and bench_sampler.pts_incomplete), "BENCHMARK_PTS_INCOMPLETE: benchmark frames lacked valid PTS."),
+            (bool(bench_sampler and bench_sampler.non_monotonic_pts), "BENCHMARK_NON_MONOTONIC_PTS: benchmark backward/duplicate PTS."),
+            (bool(neg_g), f"NON_MONOTONIC_SAMPLE_TIMESTAMPS: min_sample_gap_s={min(neg_g) if neg_g else 0:.6f}s <= 0.0s."),
+            (max_gr > 1.0, f"MAX_SAMPLE_GAP_EXCEEDED: max_sample_gap_s={max_gr:.6f}s > 1.0s."),
+            (not any(sm.get("is_last_decodable") for sm in samples_meta), "MISSING_LAST_DECODABLE_FRAME"),
+        ) if cond]
+        cov_ok = not issues
+        has_bm = benchmark_path is not None and bench_sampler is not None
+        manifest = {
+            "schema_version": "1.0", "layout": "left_benchmark_right_final" if has_bm else "single_final",
+            "manual_review_required": True, "sheets_complete_not_approved": True,
+            "final_video": {"filename": final_path.name, "sha256": final_sha, "width": width, "height": height, "frame_count": fc, "duration_s": round(full_dur, 4), "last_decodable_frame_t_s": round(last_ft, 4), "last_decodable_frame_index": last_item[1], "vfr_detected": vfr_det, "vfr_note": "VFR review sheets do not replace CFR probe validation." if vfr_det else "", "color_warnings": sorted(cwarns)},
+            "benchmark_video": ({"filename": benchmark_path.name, "sha256": bench_sha, "width": bench_sampler.width, "height": bench_sampler.height, "frame_count": bench_sampler.frame_count, "duration_s": round(bench_sampler.full_duration_s, 4), "last_decodable_frame_t_s": round(bench_sampler.last_t_s, 4), "pts_incomplete": bench_sampler.pts_incomplete, "non_monotonic_pts": bench_sampler.non_monotonic_pts, "short_benchmark_missing_slots": short_miss, "color_warnings": sorted(bench_sampler.color_warnings)} if (has_bm and bench_sampler and benchmark_path) else None),
+            "interval_s": interval_f, "max_pairs_per_page": pairs_per_page, "sample_count": len(samples_meta),
+            "actual_sample_timestamps_s": [float(sm["actual_t_s"]) for sm in samples_meta], "max_sample_gap_s": max_gd,
+            "max_sample_gap_s_raw": max_gr, "coverage_complete": cov_ok, "coverage_issues": issues, "pages": pages_meta, "samples": samples_meta,
         }
-        manifest_stage = staging_dir / "review_sheet_manifest.json"
-        manifest_stage.write_text(_dump_json(manifest) + "\n", encoding="utf-8")
-        manifest_sha = _sha256_file(manifest_stage)
-
-        _cleanup_open_tiles()
-        if bench_sampler is not None:
-            bench_sampler.close()
-            bench_sampler = None
-        if final_container is not None:
-            final_container.close()
-            final_container = None
-
-        _commit_staged_review_dir(staging_dir, out_dir_resolved)
-
-        summary_out = {
-            "ok": coverage_complete,
-            "status": "OK" if coverage_complete else "INCOMPLETE_COVERAGE",
-            "layout": manifest["layout"],
-            "manual_review_required": True,
-            "out_dir": str(out_dir_resolved),
-            "manifest_path": str(out_dir_resolved / "review_sheet_manifest.json"),
-            "manifest_sha256": manifest_sha,
-            "page_count": len(pages_meta),
-            "sample_count": len(samples_meta),
-            "max_sample_gap_s": max_gap_display,
-            "coverage_complete": coverage_complete,
-            "coverage_issues": coverage_issues,
-            "vfr_detected": vfr_detected,
-        }
-        return summary_out, (0 if coverage_complete else 1)
+        mstage = staging_dir / "review_sheet_manifest.json"
+        mstage.write_text(_dump_json(manifest) + "\n", encoding="utf-8")
+        msha = _sha256_file(mstage)
+        _cleanup()
+        if bench_sampler:
+            bench_sampler.close(); bench_sampler = None
+        if final_container:
+            final_container.close(); final_container = None
+        _commit_staged_review_dir(staging_dir, out_res)
+        return {"ok": cov_ok, "status": "OK" if cov_ok else "INCOMPLETE_COVERAGE", "layout": manifest["layout"], "manual_review_required": True, "out_dir": str(out_res), "manifest_path": str(out_res / "review_sheet_manifest.json"), "manifest_sha256": msha, "page_count": len(pages_meta), "sample_count": len(samples_meta), "max_sample_gap_s": max_gd, "coverage_complete": cov_ok, "coverage_issues": issues, "vfr_detected": vfr_det}, (0 if cov_ok else 1)
     except Exception as exc:
         msg = str(exc)
-        code = msg.split(":", 1)[0].strip() if ":" in msg and msg.split(":", 1)[0].isupper() else (
-            "MISSING_DEPENDENCY" if isinstance(exc, ImportError) else (
-                "OUTPUT_DIR_ERROR" if isinstance(exc, OSError) else "REVIEW_SHEET_ERROR"
-            )
-        )
+        code = msg.split(":", 1)[0].strip() if (":" in msg and msg.split(":", 1)[0].isupper()) else ("MISSING_DEPENDENCY" if isinstance(exc, ImportError) else ("OUTPUT_DIR_ERROR" if isinstance(exc, OSError) else "REVIEW_SHEET_ERROR"))
         return {"ok": False, "error_code": code, "message": msg}, 2
     finally:
-        _cleanup_open_tiles()
-        if bench_sampler is not None:
+        _cleanup()
+        if bench_sampler:
             bench_sampler.close()
-        if final_container is not None:
+        if final_container:
             try:
                 final_container.close()
             except Exception:
                 pass
-        if staging_dir is not None and staging_dir.exists():
+        if staging_dir and staging_dir.exists():
             shutil.rmtree(staging_dir, ignore_errors=True)
 
 
+def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_golden_s: float = 2.0) -> tuple[dict[str, Any], int]:
+    """Stream-inspect a raw clip at ~5-FPS, flag head/mid/tail jumps or static stalls, and render a frame-indexed triage sheet."""
+    if not _is_num(interval_s) or not (0.0 < float(interval_s) <= 1.0):
+        return {"ok": False, "error_code": "INVALID_INTERVAL", "message": f"interval_s must be in (0, 1.0], got {interval_s!r}."}, 2
+    if not clip_path.is_file():
+        return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Clip not found: {clip_path}"}, 2
+    if missing := [m for m in ("av", "numpy", "PIL") if not _has_mod(m)]:
+        return {"ok": False, "error_code": "MISSING_DEPENDENCY", "message": f"clip-triage requires {missing}."}, 2
+
+    import av  # type: ignore
+    import numpy as np  # type: ignore
+    from PIL import Image, ImageDraw  # type: ignore
+
+    interval_f = float(interval_s)
+    cwarns: set[str] = set()
+    mads, fts, tiles, s_idx = [], [], [], set()
+    prev_s = first_s = mid_s = last_s = last_fr = last_meta = None
+
+    def _fast_luma_small(av_f: Any) -> Any:
+        try:
+            p0, hf, wf = av_f.planes[0], int(av_f.height), int(av_f.width)
+            ls = int(p0.line_size)
+            if hf > 0 and wf > 0 and ls >= wf and av_f.format.name.startswith(("yuv", "nv", "gray")):
+                raw = np.frombuffer(p0, dtype=np.uint8)
+                if raw.size >= hf * ls:
+                    return raw[: hf * ls].reshape(hf, ls)[:hf, :wf][:: max(1, hf // 96), :: max(1, wf // 96)].astype(np.float32)
+        except Exception:
+            pass
+        g = av_f.to_ndarray(format="gray")
+        return g[:: max(1, g.shape[0] // 96), :: max(1, g.shape[1] // 96)].astype(np.float32)
+
+    try:
+        with av.open(str(clip_path)) as c:
+            vstreams = [s for s in c.streams if s.type == "video"]
+            if not vstreams:
+                return {"ok": False, "error_code": "NO_VIDEO_STREAM", "message": f"No video stream in {clip_path}"}, 2
+            vs = vstreams[0]
+            rate = vs.average_rate or vs.guessed_rate
+            fps = float(rate) if (rate and float(rate) > 0) else 24.0
+            est_tot = int(vs.frames or 0)
+            mid_tgt = est_tot // 2 if est_tot >= 4 else 24
+            tb = Fraction(vs.time_base) if vs.time_base else Fraction(1, int(round(fps)))
+            base_pts, next_t, fidx = None, 0.0, 0
+            for fr in c.decode(video=0):
+                if fr.pts is not None:
+                    rf = Fraction(int(fr.pts)) * tb
+                    base_pts = base_pts if base_pts is not None else rf
+                    t_s = float(rf - base_pts)
+                else:
+                    t_s = fidx / fps
+                sm = _fast_luma_small(fr)
+                cmad = float(np.mean(np.abs(sm - prev_s))) if prev_s is not None else 0.0
+                if first_s is None:
+                    first_s = sm
+                if fidx == mid_tgt:
+                    mid_s = sm
+                prev_s = last_s = sm
+                mads.append(cmad); fts.append(t_s)
+                if ((fidx == 0) or (t_s >= next_t - 1e-6)) and len(tiles) < 60:
+                    tiles.append((fidx, t_s, cmad, _frame_to_review_tile(fr, vs, np, Image, cwarns)))
+                    s_idx.add(fidx)
+                    while next_t <= t_s + 1e-6:
+                        next_t += interval_f
+                last_fr, last_meta = fr, (fidx, t_s, cmad)
+                fidx += 1
+            if fidx >= 2 and last_meta and last_fr and last_meta[0] not in s_idx and len(tiles) < 64:
+                tiles.append((last_meta[0], last_meta[1], last_meta[2], _frame_to_review_tile(last_fr, vs, np, Image, cwarns)))
+        if fidx < 2:
+            for _, _, _, im in tiles:
+                im.close()
+            return {"ok": False, "error_code": "TOO_FEW_FRAMES", "message": f"Clip has only {fidx} frame(s)."}, 2
+
+        nz = mads[1:]
+        med_m = sorted(nz)[len(nz) // 2] if nz else 0.0
+        mean_m = (sum(nz) / float(len(nz))) if nz else 0.0
+        frz_r = (sum(1 for v in nz if v < 0.15) / float(len(nz))) if nz else 1.0
+        stat_r = (sum(1 for v in nz if v < 0.25) / float(len(nz))) if nz else 1.0
+        dcands = [float(np.mean(np.abs(b - a))) for a, b in ((first_s, last_s), (first_s, mid_s), (mid_s, last_s)) if a is not None and b is not None]
+        cum_disp = max(dcands) if dcands else 0.0
+        j_thr = max(12.0, 4.0 * max(med_m, 1.0))
+        j_frames = [i for i in range(1, fidx) if mads[i] >= j_thr]
+        anoms = [{"frame_index": i, "t_s": round(fts[i], 3), "kind": "jump_spike", "mad": round(mads[i], 2)} for i in j_frames]
+
+        hg, tg = min(fidx // 4, max(2, int(round(0.5 * fps)))), min(fidx // 3, max(2, int(round(0.8 * fps))))
+        sf, ef = 0, fidx - 1
+        while sf < hg and sf + 1 < fidx and mads[sf + 1] < 0.08:
+            sf += 1
+        for jf in j_frames:
+            if jf <= hg:
+                sf = max(sf, jf + 1)
+        while ef > max(sf + 1, fidx - 1 - tg) and mads[ef] < 0.08:
+            ef -= 1
+        for jf in j_frames:
+            if jf >= fidx - tg:
+                ef = min(ef, jf - 1)
+        if mj := [jf for jf in j_frames if sf < jf < ef]:
+            cuts = [sf] + mj + [ef + 1]
+            sf, ef = max(((cuts[i] + (1 if i > 0 else 0), cuts[i + 1] - 1) for i in range(len(cuts) - 1)), key=lambda ab: ab[1] - ab[0])
+        if ef <= sf:
+            sf, ef = 0, fidx - 1
+        ts_f, te_f, gf = max(0, sf), max(0, (fidx - 1) - ef), max(1, ef - sf + 1)
+        gdur, tdur = gf / fps, fidx / fps
+        frozen = (frz_r > 0.65 and cum_disp < 2.5) or (mean_m < 0.12 and cum_disp < 1.5)
+        mcls = "FROZEN" if frozen else ("SUBTLE_STEADY" if mean_m < 0.9 else "DYNAMIC")
+        verdict = "RETAKE_OR_DROP" if (frozen or gdur < float(min_golden_s)) else ("TRIM_RECOMMENDED" if (ts_f or te_f or anoms) else "CLEAN")
+
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        cols, tw_s = 5, min(216, tiles[0][3].size[0])
+        th_s = max(1, int(round(tiles[0][3].size[1] * (tw_s / float(max(1, tiles[0][3].size[0]))))))
+        pad, hh, lh = 8, 28, 22
+        canvas = Image.new("RGB", (pad + cols * (tw_s + pad), hh + pad + max(1, math.ceil(len(tiles) / cols)) * (th_s + lh + pad)), (18, 20, 24))
+        draw = ImageDraw.Draw(canvas)
+        draw.text((pad, 6), f"CLIP-TRIAGE {clip_path.name} | {fidx}f @ {fps:.1f}fps ({tdur:.2f}s) | {verdict} | trim=[{ts_f}, {te_f}] -> {gdur:.2f}s"[:120], fill=(235, 240, 245))
+        jset = set(j_frames)
+        for ti, (fi, st_s, smad, im) in enumerate(tiles):
+            ri, ci = divmod(ti, cols)
+            x0, y0 = pad + ci * (tw_s + pad), hh + pad + ri * (th_s + lh + pad)
+            rz = im.resize((tw_s, th_s), Image.Resampling.BILINEAR)
+            canvas.paste(rz, (x0, y0)); rz.close(); im.close()
+            bcol, tag = ((230, 60, 60), " JUMP!") if (fi in jset or smad >= j_thr) else (((210, 145, 45), " TRIM") if not (sf <= fi <= ef) else ((60, 190, 110), ""))
+            draw.rectangle([x0, y0, x0 + tw_s - 1, y0 + th_s - 1], outline=bcol, width=2)
+            draw.text((x0 + 2, y0 + th_s + 3), f"F{fi:03d} {st_s:.2f}s m={smad:.1f}{tag}", fill=bcol)
+        tmp = out_png.with_name(f".{out_png.name}.tmp.{os.getpid()}.{uuid.uuid4().hex[:8]}.png")
+        try:
+            canvas.save(str(tmp), format="PNG")
+            os.replace(str(tmp), str(out_png))
+        finally:
+            canvas.close()
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+        return {"ok": True, "clip": str(clip_path), "fps": round(fps, 3), "total_frames": fidx, "duration_s": round(tdur, 3), "mean_mad": round(mean_m, 3), "median_mad": round(med_m, 3), "frozen_ratio": round(frz_r, 4), "static_ratio": round(stat_r, 4), "cumulative_displacement_mad": round(cum_disp, 3), "motion_class": mcls, "anomalies": anoms[:20], "suggested_trim": {"start_frame": sf, "end_frame": ef, "trim_start_frames": ts_f, "trim_end_frames": te_f, "golden_frames": gf, "golden_duration_s": round(gdur, 3)}, "verdict": verdict, "triage_sheet_path": str(out_png), "triage_sheet_sha256": _sha256_file(out_png), "color_warnings": sorted(cwarns)}, 0
+    except Exception as exc:
+        for _, _, _, im in tiles:
+            try:
+                im.close()
+            except Exception:
+                pass
+        return {"ok": False, "error_code": "TRIAGE_ERROR", "message": str(exc)}, 2
+
+
+_KF_ASPECT_MAP: dict[str, float] = {"9:16": 9.0 / 16.0, "16:9": 16.0 / 9.0, "3:4": 3.0 / 4.0, "4:5": 4.0 / 5.0, "1:1": 1.0}
+_KF_IMG_EXTS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp"})
+_KF_SKIP_TOKENS: tuple[str, ...] = ("_strip", "_triage", "contact_sheet", "qa_grid", "review_page_", "keyframe_family")
+
+
+def preflight_keyframes(target: Path, *, sku_ref: Path | None = None, expected_aspect: str = "9:16", min_short_edge: int = 540, strip_out: Path | None = None) -> tuple[dict[str, Any], int]:
+    """Deterministic $0 pre-I2V cleanliness & cross-shot consistency gate for candidate keyframes."""
+    if expected_aspect not in _KF_ASPECT_MAP:
+        return {"ok": False, "errors": [{"code": "INVALID_ASPECT", "message": f"Unsupported aspect {expected_aspect!r}"}]}, 2
+    tp = Path(target)
+    paths = [tp] if tp.is_file() else ([c for c in sorted(tp.iterdir(), key=lambda p: p.name.lower()) if c.is_file() and c.suffix.lower() in _KF_IMG_EXTS and not any(t in c.stem.lower() for t in _KF_SKIP_TOKENS)] if tp.is_dir() else [])
+    if not paths:
+        return {"ok": False, "errors": [{"code": "KEYFRAME_NOT_FOUND", "message": f"No keyframe images found at {target}"}]}, 2
+    try:
+        import numpy as np
+        from PIL import Image, ImageDraw, ImageOps
+    except ImportError as exc:
+        return {"ok": False, "errors": [{"code": "MISSING_VISION_DEPS", "message": str(exc)}]}, 2
+
+    exp_r = _KF_ASPECT_MAP[expected_aspect]
+    all_errs, all_warns, rows, thumbs, tiles, opened = [], [], [], [], [], []
+    try:
+        if sku_ref and Path(sku_ref).is_file():
+            rim = ImageOps.exif_transpose(Image.open(sku_ref)).convert("RGB")
+            opened.append(rim); tiles.append((f"SKU_REF: {Path(sku_ref).name}", rim, True))
+        for idx, p in enumerate(paths):
+            shot, sha = f"K{idx + 1:02d}", _sha256_file(p)
+            im = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
+            opened.append(im)
+            arr = np.asarray(im, dtype=np.float32)
+            h, w = int(arr.shape[0]), int(arr.shape[1])
+            errs, warns = [], []
+            if min(w, h) < min_short_edge:
+                errs.append({"code": "KEYFRAME_LOW_RES", "file": p.name, "message": f"{w}x{h} < {min_short_edge}px"})
+            if abs((w / max(h, 1)) - exp_r) / max(exp_r, 1e-6) > 0.06:
+                errs.append({"code": "KEYFRAME_ASPECT_MISMATCH", "file": p.name, "message": f"aspect={w / max(h, 1):.4f} vs {exp_r:.4f}"})
+            luma = 0.2126 * arr[:, :, 0] + 0.7152 * arr[:, :, 1] + 0.0722 * arr[:, :, 2]
+            bh, bw, bh9, bw9 = max(4, int(round(h * 0.07))), max(4, int(round(w * 0.07))), max(6, int(round(h * 0.09))), max(6, int(round(w * 0.09)))
+            inner = luma[bh : max(bh + 1, h - bh), bw : max(bw + 1, w - bw)]
+            _blk = lambda b: float(np.mean(b)) < 12.0 and float(np.std(b)) < 8.0
+            if (float(np.mean(inner)) if inner.size else float(np.mean(luma))) > 25.0 and ((_blk(luma[:bh, :]) and _blk(luma[h - bh :, :])) or (_blk(luma[:, :bw]) and _blk(luma[:, w - bw :])) or any(_blk(b) for b in (luma[:bh9, :], luma[h - bh9 :, :], luma[:, :bw9], luma[:, w - bw9 :]))):
+                errs.append({"code": "KEYFRAME_LETTERBOX_OR_PILLARBOX", "file": p.name, "message": "Solid black border bar detected"})
+            wbh, wbw = max(4, int(round(h * 0.08))), max(4, int(round(w * 0.08)))
+            pm = np.zeros((h, w), dtype=bool); pm[:wbh, :] = pm[h - wbh :, :] = pm[:, :wbw] = pm[:, w - wbw :] = True
+            prgb = arr[pm]
+            wbr, wbs = float(np.mean((prgb[:, 0] >= 242.0) & (prgb[:, 1] >= 242.0) & (prgb[:, 2] >= 242.0))), float(np.std(luma[pm]))
+            fw = float(np.mean((arr[:, :, 0] >= 242.0) & (arr[:, :, 1] >= 242.0) & (arr[:, :, 2] >= 242.0)))
+            ch, cw = max(4, int(round(h * 0.06))), max(4, int(round(w * 0.06)))
+            c_wh = all(float(np.mean((c[:, :, 0] >= 245.0) & (c[:, :, 1] >= 245.0) & (c[:, :, 2] >= 245.0))) >= 0.90 and float(np.std(c)) <= 8.0 for c in (arr[:ch, :cw], arr[:ch, w - cw :], arr[h - ch :, :cw], arr[h - ch :, w - cw :]))
+            if (wbr >= 0.65 and wbs <= 14.0) or (c_wh and fw >= 0.45):
+                errs.append({"code": "WHITE_BG_CUTOUT_DETECTED", "file": p.name, "message": f"white_border={wbr:.2f}, std={wbs:.1f}"})
+
+            gx, gy = np.abs(np.diff(luma, axis=1)), np.abs(np.diff(luma, axis=0))
+            gh, gw = min(gx.shape[0], gy.shape[0]), min(gx.shape[1], gy.shape[1])
+            gmag, bdh = gx[:gh, :gw] + gy[:gh, :gw], max(8, int(round(gh * 0.16)))
+            ui_hit = False
+            min_bh, max_bh = max(4, int(round(h * 0.04))), max(6, int(round(h * 0.14)))
+            for srows in (luma[: min(h, max_bh + 4), :], luma[max(0, h - max_bh - 4) :, :][::-1]):
+                nr = int(srows.shape[0])
+                if nr >= min_bh + 2:
+                    rstds, rmeans = np.std(srows, axis=1), np.mean(srows, axis=1)
+                    bm = float(rmeans[0])
+                    if 12.0 <= bm <= 242.0:
+                        run = 0
+                        while run < min(max_bh, nr - 2) and float(rstds[run]) < 9.0 and abs(float(rmeans[run]) - bm) <= 10.0:
+                            run += 1
+                        if run >= min_bh and run + 1 < nr and abs(float(rmeans[run - 1]) - float(np.mean(srows[run : min(nr, run + 3), :]))) >= 22.0:
+                            ui_hit = True
+            if not ui_hit and any(float(np.mean(bg >= 70.0)) >= 0.10 and float(np.mean(bg <= 2.0)) >= 0.55 for bg in (gmag[:bdh, :], gmag[gh - bdh :, :])):
+                ui_hit = True
+            if ui_hit:
+                errs.append({"code": "DIRTY_SPEC_OR_UI_OVERLAY", "file": p.name, "message": "Spec-sheet or UI bar overlay detected"})
+            top_e = float(np.mean(gx[: max(4, int(round(h * 0.08))), :]))
+            mid_e = float(np.mean(gx[int(round(h * 0.2)) : max(int(round(h * 0.2)) + 4, int(round(h * 0.8))), :]))
+            if top_e > max(mid_e * 1.45, 18.0):
+                warns.append({"code": "HEADROOM_CROWDED_RISK", "file": p.name, "message": f"top_edge={top_e:.1f} vs mid={mid_e:.1f}"})
+            mm = (luma >= 20.0) & (luma <= 235.0)
+            mrgb = arr[mm] if int(np.sum(mm)) >= 64 else arr.reshape(-1, 3)
+            gm = max(float(np.mean(mrgb[:, 1])), 1.0)
+            rg, bg_r = float(np.mean(mrgb[:, 0])) / gm, float(np.mean(mrgb[:, 2])) / gm
+            thumbs.append(np.asarray(im.resize((96, 96), Image.Resampling.BILINEAR), dtype=np.float32))
+            all_errs.extend(errs); all_warns.extend(warns)
+            ok_i = not errs
+            rows.append({"shot": shot, "filename": p.name, "path": str(p), "first_frame_sha256": sha, "width": w, "height": h, "wb_rg": round(rg, 4), "wb_bg": round(bg_r, 4), "ok": ok_i, "errors": errs, "warnings": warns})
+            tiles.append((f"{shot} {'PASS' if ok_i else 'FAIL'} {p.name}", im, ok_i))
+        for i in range(1, len(thumbs)):
+            mad = float(np.mean(np.abs(thumbs[i] - thumbs[i - 1])))
+            if rows[i]["first_frame_sha256"] == rows[i - 1]["first_frame_sha256"] or mad < 4.5:
+                de = {"code": "DUPLICATE_CONSECUTIVE_KEYFRAME", "files": [rows[i - 1]["filename"], rows[i]["filename"]], "message": f"mad={mad:.2f}"}
+                all_errs.append(de); rows[i]["errors"].append(de); rows[i]["ok"] = False
+        if len(rows) >= 2:
+            arg, abg = float(rows[0]["wb_rg"]), float(rows[0]["wb_bg"])
+            for r in rows[1:]:
+                if abs(float(r["wb_rg"]) - arg) > 0.22 or abs(float(r["wb_bg"]) - abg) > 0.22:
+                    ww = {"code": "CROSS_SHOT_WB_DRIFT", "file": r["filename"], "message": "White-balance drift from K01"}
+                    all_warns.append(ww); r["warnings"].append(ww)
+        strip_p: str | None = None
+        if strip_out is not None and tiles:
+            th_s, hh, gap = 480, 34, 6
+            rs = [(lbl, im.resize((max(80, int(round(im.size[0] * th_s / max(im.size[1], 1)))), th_s), Image.Resampling.LANCZOS), ok_f) for lbl, im, ok_f in tiles]
+            canvas = Image.new("RGB", (sum(im.size[0] for _, im, _ in rs) + gap * (len(rs) + 1), th_s + hh + gap * 2), (24, 24, 28))
+            draw, x = ImageDraw.Draw(canvas), gap
+            for lbl, im, ok_f in rs:
+                col = (46, 94, 158) if lbl.startswith("SKU_REF") else ((42, 118, 62) if ok_f else (175, 42, 42))
+                draw.rectangle([x, gap, x + im.size[0] - 1, gap + hh - 1], fill=col)
+                draw.text((x + 6, gap + 10), lbl[:36], fill=(255, 255, 255))
+                canvas.paste(im, (x, gap + hh))
+                x += im.size[0] + gap
+            op = Path(strip_out); op.parent.mkdir(parents=True, exist_ok=True)
+            tp_s = op.with_suffix(op.suffix + ".tmp")
+            canvas.save(tp_s, format="PNG")
+            os.replace(tp_s, op)
+            strip_p = str(op)
+    finally:
+        for im in opened:
+            try:
+                im.close()
+            except Exception:
+                pass
+    ok_all = not all_errs
+    return {"ok": ok_all, "expected_aspect": expected_aspect, "checked_count": len(rows), "passed_count": sum(1 for r in rows if r["ok"]), "failed_count": sum(1 for r in rows if not r["ok"]), "errors": all_errs, "warnings": all_warns, "keyframes": rows, "strip_path": strip_p}, (0 if ok_all else 1)
+
+
+def cmd_clip_triage(args: argparse.Namespace) -> int:
+    res, rc = triage_clip(Path(args.clip), Path(args.out), interval_s=args.interval, min_golden_s=args.min_golden)
+    print(_dump_json(res))
+    return rc
+
+
+def cmd_keyframe_gate(args: argparse.Namespace) -> int:
+    res, rc = preflight_keyframes(Path(args.target), sku_ref=Path(args.sku_ref) if args.sku_ref else None, expected_aspect=args.aspect, min_short_edge=args.min_short_edge, strip_out=Path(args.strip_out) if args.strip_out else None)
+    print(_dump_json(res))
+    return rc
+
+
 def cmd_review_sheet(args: argparse.Namespace) -> int:
-    res, rc = generate_review_sheets(
-        Path(args.final),
-        Path(args.out_dir),
-        benchmark_path=Path(args.benchmark) if args.benchmark else None,
-        interval_s=args.interval,
-        pairs_per_page=args.max_pairs_per_page,
-    )
+    res, rc = generate_review_sheets(Path(args.final), Path(args.out_dir), benchmark_path=Path(args.benchmark) if args.benchmark else None, interval_s=args.interval, pairs_per_page=args.max_pairs_per_page)
     print(_dump_json(res))
     return rc
 
 
 def cmd_scaffold(args: argparse.Namespace) -> int:
-    """Generate clean minimal JSON scaffolds from bundled templates for a given video_id."""
-    tmpl_dir = Path(__file__).resolve().parent.parent / "assets" / "templates"
-    out_dir = Path(args.out_dir)
+    tmpl_dir, out_dir, vid, created = Path(__file__).resolve().parent.parent / "assets" / "templates", Path(args.out_dir), args.video_id.strip() or "V01_demo", []
     out_dir.mkdir(parents=True, exist_ok=True)
-    vid = args.video_id.strip() or "V01_demo"
-    created: list[str] = []
-
-    for fname, key_map in (
-        ("storyboard.template.json", "storyboard.json"),
-        ("assembly_spec.template.json", "assembly_spec.json"),
-        ("hero_refs.template.json", "hero_refs.json"),
-    ):
-        src_fp = tmpl_dir / fname
-        if not src_fp.is_file():
+    for fn, km in (("storyboard.template.json", "storyboard.json"), ("assembly_spec.template.json", "assembly_spec.json"), ("hero_refs.template.json", "hero_refs.json")):
+        sfp = tmpl_dir / fn
+        if not sfp.is_file():
             continue
-        obj = load_json_strict(src_fp.read_text(encoding="utf-8"))
+        obj = load_json_strict(sfp.read_text(encoding="utf-8"))
         if isinstance(obj, dict):
-            old_vid = obj.get("video_id") if isinstance(obj.get("video_id"), str) else ""
+            old_v = obj.get("video_id") if isinstance(obj.get("video_id"), str) else ""
             if "video_id" in obj:
                 obj["video_id"] = vid
-            if key_map == "storyboard.json" and old_vid and old_vid != vid:
-                bt = obj.get("benchmark_template")
-                if isinstance(bt, dict) and isinstance(bt.get("normalized_video_path"), str):
-                    bt["normalized_video_path"] = bt["normalized_video_path"].replace(f"/{old_vid}/", f"/{vid}/")
-            if key_map == "assembly_spec.json":
+            if km == "storyboard.json" and old_v and old_v != vid and isinstance(bt := obj.get("benchmark_template"), dict) and isinstance(bt.get("normalized_video_path"), str):
+                bt["normalized_video_path"] = bt["normalized_video_path"].replace(f"/{old_v}/", f"/{vid}/")
+            if km == "assembly_spec.json":
                 if isinstance(obj.get("output"), dict):
-                    obj["output"]["final_mp4"] = f"deliverables/{vid}/01_final.mp4"
-                    obj["output"]["qa_contact_sheet"] = f"deliverables/{vid}/02_qa_contact_sheet.jpg"
-                if old_vid and old_vid != vid:
+                    obj["output"]["final_mp4"], obj["output"]["qa_contact_sheet"] = f"deliverables/{vid}/01_final.mp4", f"deliverables/{vid}/02_qa_contact_sheet.jpg"
+                if old_v and old_v != vid:
                     for seg in obj.get("segments") or []:
                         if isinstance(seg, dict) and isinstance(seg.get("path"), str):
-                            seg["path"] = seg["path"].replace(f"/{old_vid}/", f"/{vid}/")
-                    am = obj.get("audio_mix")
-                    if isinstance(am, dict):
+                            seg["path"] = seg["path"].replace(f"/{old_v}/", f"/{vid}/")
+                    if isinstance(am := obj.get("audio_mix"), dict):
                         for ak in ("vo_path", "bgm_path"):
                             if isinstance(am.get(ak), str):
-                                am[ak] = am[ak].replace(f"/{old_vid}/", f"/{vid}/")
-        dst_fp = out_dir / key_map
-        if dst_fp.exists() and not args.force:
+                                am[ak] = am[ak].replace(f"/{old_v}/", f"/{vid}/")
+        dfp = out_dir / km
+        if dfp.exists() and not args.force:
             continue
-        dst_fp.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        created.append(str(dst_fp))
-
+        dfp.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        created.append(str(dfp))
     print(_dump_json({"ok": True, "video_id": vid, "out_dir": str(out_dir), "created": created}))
     return 0
 
@@ -6401,48 +3657,42 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Deterministic post-production capability probe, timeline planner, scaffold, and media QA CLI.")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_env = sub.add_parser("env", help="Probe local FFmpeg, PyAV, Pillow/raqm, Playwright, and caption routing capabilities.")
-    p_env.add_argument("--json", action="store_true", help="Emit JSON output (always JSON).")
-    p_env.set_defaults(func=cmd_env)
+    p_env = sub.add_parser("env"); p_env.add_argument("--json", action="store_true"); p_env.set_defaults(func=cmd_env)
+    p_plan = sub.add_parser("plan"); p_plan.add_argument("spec"); p_plan.add_argument("--json", action="store_true"); p_plan.set_defaults(func=cmd_plan)
 
-    p_plan = sub.add_parser("plan", help="Validate assembly_spec.json and compute deterministic frame boundaries.")
-    p_plan.add_argument("spec", help="Path to assembly_spec.json.")
-    p_plan.add_argument("--json", action="store_true", help="Emit JSON output (always JSON).")
-    p_plan.set_defaults(func=cmd_plan)
+    p_sc = sub.add_parser("scaffold")
+    p_sc.add_argument("--video-id", required=True); p_sc.add_argument("--out-dir", required=True); p_sc.add_argument("--force", action="store_true")
+    p_sc.set_defaults(func=cmd_scaffold)
 
-    p_scaf = sub.add_parser("scaffold", help="Generate editable JSON scaffolds (storyboard, assembly_spec, hero_refs) for a video_id.")
-    p_scaf.add_argument("--video-id", required=True, help="Target video_id (e.g. V01_product_demo).")
-    p_scaf.add_argument("--out-dir", required=True, help="Output directory for generated JSON files.")
-    p_scaf.add_argument("--force", action="store_true", help="Overwrite existing JSON files in out-dir.")
-    p_scaf.set_defaults(func=cmd_scaffold)
+    p_pr = sub.add_parser("probe", help="Run Layer 1 video/audio QA probes on a media file.")
+    p_pr.add_argument("media"); p_pr.add_argument("--spec", default=None); p_pr.add_argument("--exempt", action="append", default=[])
+    p_pr.add_argument("--silent-pdp", action="store_true")
+    p_pr.add_argument("--screen-recording", action="store_true", help="Use stricter 1%% duplicate-frame threshold for real UI recordings.")
+    p_pr.add_argument("--black-profile", choices=sorted(VALID_BLACK_PROFILES), default="normal")
+    p_pr.add_argument("--motion-profile", choices=sorted(VALID_MOTION_PROFILES), default="standard")
+    p_pr.add_argument("--backend", choices=sorted(VALID_BACKENDS), default="auto")
+    p_pr.add_argument("--json", action="store_true"); p_pr.set_defaults(func=cmd_probe)
 
-    p_probe = sub.add_parser("probe", help="Run Layer 1 video/audio QA probes on a media file.")
-    p_probe.add_argument("media", help="Path to MP4/MOV/MKV media file.")
-    p_probe.add_argument("--spec", default=None, help="Optional assembly_spec.json to load audio_mode, static_exempt_ranges, and output parity.")
-    p_probe.add_argument("--exempt", action="append", default=[], help="Exempt single trailing static end-card interval t0:t1 in seconds (<=3.0s; multiple ranges rejected).")
-    p_probe.add_argument("--silent-pdp", action="store_true", help="Skip audio loudness checks for silent PDP clips.")
-    p_probe.add_argument("--screen-recording", action="store_true", help="Use stricter 1%% duplicate-frame threshold for real UI recordings.")
-    p_probe.add_argument("--black-profile", choices=sorted(VALID_BLACK_PROFILES), default="normal", help="Black frame luminance threshold profile.")
-    p_probe.add_argument("--motion-profile", choices=sorted(VALID_MOTION_PROFILES), default="standard", help="Motion probe profile (standard vs beat-synced stop_motion_replica).")
-    p_probe.add_argument("--backend", choices=sorted(VALID_BACKENDS), default="auto", help="Force media decode backend.")
-    p_probe.add_argument("--json", action="store_true", help="Emit JSON output (always JSON).")
-    p_probe.set_defaults(func=cmd_probe)
+    p_rs = sub.add_parser("review-sheet")
+    p_rs.add_argument("final"); p_rs.add_argument("--benchmark", default=None); p_rs.add_argument("--out-dir", required=True)
+    p_rs.add_argument("--interval", type=float, default=1.0); p_rs.add_argument("--max-pairs-per-page", type=int, default=MAX_REVIEW_PAIRS_PER_PAGE)
+    p_rs.add_argument("--json", action="store_true"); p_rs.set_defaults(func=cmd_review_sheet)
 
-    p_rs = sub.add_parser("review-sheet", help="Stream-render <=1.0s side-by-side frame review sheets and manifest.")
-    p_rs.add_argument("final", help="Path to final video file.")
-    p_rs.add_argument("--benchmark", default=None, help="Optional benchmark video file for left/right comparison.")
-    p_rs.add_argument("--out-dir", required=True, help="Output directory for review_page_*.png and review_sheet_manifest.json.")
-    p_rs.add_argument("--interval", type=float, default=1.0, help="Sampling interval in seconds (0 < interval <= 1.0).")
-    p_rs.add_argument("--max-pairs-per-page", type=int, default=MAX_REVIEW_PAIRS_PER_PAGE, help="Pairs per page (1..6).")
-    p_rs.add_argument("--json", action="store_true", help="Emit JSON output (always JSON).")
-    p_rs.set_defaults(func=cmd_review_sheet)
+    p_ct = sub.add_parser("clip-triage")
+    p_ct.add_argument("clip"); p_ct.add_argument("--out", required=True)
+    p_ct.add_argument("--interval", type=float, default=0.2); p_ct.add_argument("--min-golden", type=float, default=2.0)
+    p_ct.add_argument("--json", action="store_true"); p_ct.set_defaults(func=cmd_clip_triage)
 
+    p_kg = sub.add_parser("keyframe-gate")
+    p_kg.add_argument("target"); p_kg.add_argument("--sku-ref", default=None)
+    p_kg.add_argument("--aspect", default="9:16", choices=sorted(_KF_ASPECT_MAP.keys()))
+    p_kg.add_argument("--min-short-edge", type=int, default=540); p_kg.add_argument("--strip-out", default=None)
+    p_kg.add_argument("--json", action="store_true"); p_kg.set_defaults(func=cmd_keyframe_gate)
     return parser
 
 
 def main() -> int:
-    parser = build_parser()
-    args = parser.parse_args()
+    args = build_parser().parse_args()
     return int(args.func(args))
 
 

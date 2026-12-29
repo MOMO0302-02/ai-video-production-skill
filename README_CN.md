@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.11--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.10.12--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta%20公测-yellow" />
-  <img alt="Tests" src="https://img.shields.io/badge/严格测试-794%2F794%20全过-brightgreen" />
+  <img alt="Tests" src="https://img.shields.io/badge/严格测试-802%2F802%20全过-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/评测集-8%20场景%20%7C%2070%20断言%20%2B%2016%20路由题-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-69%20行-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-46%20行-informational" />
 </p>
 
 ---
@@ -82,6 +82,8 @@ Layer 1 探针 + 双盲审 ◀─ 本地确定性合成 (assembly_spec.json) ◀
 | `plan` | 校验 `assembly_spec.json` 并精确核算帧边界与源素材裁切消耗 |
 | `probe` | 执行 Layer 1 全检：画幅黑边与模糊垫边、CFR 时序、黑/冻结/重复帧、响度与真峰值 |
 | `review-sheet` | 流式输出左对标右终片、带时间戳的高密度审片图，支撑 L1/L2/L3 分级盲审 |
+| `keyframe-gate` | I2V 前零成本首帧洁净门禁（拦白底抠图/画幅分辨率不符并生成 `1×N` 联审图） |
+| `clip-triage` | 合成前逐镜抽帧快筛（给出黄金窗尾跳裁切建议，区分冻结废镜与微速推镜） |
 
 **6 种触发模式**：`/create`（全流程生产）· `/probe`（3 镜新模型摸底）· `/fix`（Wave 1–3 定点修复）· `/digest`（爆款/错题提炼模板）· `/research`（联网核价与文档巡检）· `/init`（初始化工具配置）。
 
@@ -92,22 +94,22 @@ Layer 1 探针 + 双盲审 ◀─ 本地确定性合成 (assembly_spec.json) ◀
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.11-beta
+python -B -X utf8 tools/build_release.py --version 0.10.12-beta
 ```
 
-`v0.10.11-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` 全过（0 跳过），双构建 `.zip` / `.skill` 字节哈希一致。
+`v0.10.12-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` **`802/802` 全过（0 跳过）**，双构建 `.zip` / `.skill` 字节哈希一致。
 
 ## 仓库目录
 
 ```text
 ai-video-production-skill/
-├── skill/ai-video-production/         # 唯一纯净可分发 Skill 真源（19 文件）
-│   ├── SKILL.md                       # 67 行精简总控与按需加载导航
+├── skill/ai-video-production/         # 唯一纯净可分发 Skill 真源（16 文件）
+│   ├── SKILL.md                       # 46 行精简总控与按需加载导航
 │   ├── references/                    # 10 份按需专业参考手册（单次仅挂 1–3 份）
-│   ├── assets/templates/              # 7 份标准 JSON / Markdown 工程模板
+│   ├── assets/templates/              # 4 份标准 JSON 工程模板
 │   └── scripts/postprod_kit.py        # 零必装依赖后期规划、探针与审图 CLI
 ├── evals/                             # 8 场景（70 断言）+ 16 题触发盲测集 + runs/
-├── tools/                             # 全仓打码校验器、781 项严测套件、确定性打包器
+├── tools/                             # 全仓打码校验器、802 项严测套件、确定性打包器
 ├── .github/workflows/release.yml      # GitHub Tag 与 Release 自动化发版 CI
 ├── CHANGELOG.md / CHANGELOG_CN.md     # Keep a Changelog 1.1.0 双语版本演进日志
 └── README.md / README_CN.md           # 中英双语门面文档
@@ -115,5 +117,5 @@ ai-video-production-skill/
 
 ## 更新日志与演进路线
 
-- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.11-beta`。
+- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.12-beta`。
 - **迈向 `v1.0.0` 路线**：仅沉淀经 `/probe` 与 `/fix` 实测验证的新模型与垂类细则；补齐 10 份 `references/` 英文版手册；按需扩展 16:9 科普与实拍精剪插槽同时保持 `SKILL.md` 精简。
