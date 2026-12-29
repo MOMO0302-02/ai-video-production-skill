@@ -11,7 +11,7 @@
 | **日韩 JP / KR** | 克制数据、重质感 | JP `PR`/`広告` + `です・ます調`；KR `광고`/`협찬` + `존댓말` |
 | **中东 / 拉美** | `9:16` | AR **`RTL`**（`dir="rtl"`+`<bdi>`）；BR **`pt-BR`** + `#publi`；西语 `es-419/MX`（无息才写 `sem juros`） |
 
-## 二、截单、地道禁忌与制式（BGM 文化适配交 `ai-bgm-production`）
+## 二、截单、地道禁忌与制式（BGM 文化适配见 [trending-sourcing-and-licensing.md](./trending-sourcing-and-licensing.md)）
 
 - **截单**：按发帖日 `+7–21` 天核节点，过截单清零节前词/标签/BGM；**AU/BR 12–2 月盛夏**、**SEA 常夏**禁雪景冬装；BR 情人节 `6/12`、UK 母亲节 `3` 月、ES/MX `1/6` 三王节。
 - **地道禁忌（热梗放后期 VO/字幕，母片不烘焙营销字）**：`en-US` `color/trash can` vs `en-GB` `colour/bin` vs `en-AU` `arvo`；

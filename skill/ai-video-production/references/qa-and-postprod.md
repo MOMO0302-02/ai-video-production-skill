@@ -33,7 +33,7 @@
   网页 7 规：0 帧硬切、主体落 4:5 `[y=285..1635]` 正文 `>=36px` 避吸顶栏、隐客服窗、零 `...` 且步骤一致、总结卡置末仅贴真商品图、`screen_rec` 关烧录字、报价绑时间戳。
 - **音频母带**：口播 `<=1.10x`，`75–90Hz` 高通 + 两遍 `loudnorm`（`[-16, -14] LUFS`, `48kHz`，`target_lufs_i` 与 `target_rms_dbfs` 互斥）；
   编码前砖墙 **`<= -3.5 dBTP`**，封 `.mp4` 后 4× 复测（通用 `<= -2.0 dBTP`，严档过冲从原 PCM 微降无损重封 `<=3` 轮）。
-  BGM 交 **`ai-bgm-production`**（独立使用时投流仅商用曲，自然流留 `clean_mix_path`）；非静音铺 `-56 ~ -48 dBFS` Room Tone（`silent_pdp` 跳过）+ 真/CC0 Foley。
+  BGM 见 [trending-sourcing-and-licensing.md](./trending-sourcing-and-licensing.md)（独立使用时投流仅商用曲，自然流留 `clean_mix_path`）；非静音铺 `-56 ~ -48 dBFS` Room Tone（`silent_pdp` 跳过）+ 真/CC0 Foley。
 - **字幕与渲染栈**：帧边界吸附消空闪重叠，双行防孤字，禁烧内部 SKU 码；非 CTA 设 **`full_line_backing: false`** 走 `none`/`native_outline`（`auto_wrap: true`）；补时/PDP 尾卡均 `<=2.5s`。
   先跑 `postprod_kit.py env`：简单字 `pillow_rgba`/`libass`，RTL/泰语/动效首选 `$0` HTML/CSS + 无头 Chromium（`chromium_png`）+ PyAV（全缺 `manual_cue_only`）；
   补帧仅光学前 `Practical-RIFE v3.9+`（`<=1.12x`），禁 `Pycaps`/`pyautoflip`/`Real-ESRGAN`/`pyJianYingDraft`。

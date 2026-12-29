@@ -402,10 +402,10 @@ def run_suite_a(counters: dict[str, int]) -> None:
     validate_skill._validate_trigger_suite(ts_one_neg, ts_oneneg_errs)
     _check(p_cnt, any("at least 2 negative" in e for e in ts_oneneg_errs), f"<2 negative cases not caught: {ts_oneneg_errs}")
 
-    ts_short = copy.deepcopy(ts_data[:11])
+    ts_short = copy.deepcopy(ts_data[:15])
     ts_short_errs: list[str] = []
     validate_skill._validate_trigger_suite(ts_short, ts_short_errs)
-    _check(p_cnt, any("at least 12 cases" in e for e in ts_short_errs), f"<12 trigger_suite cases not caught: {ts_short_errs}")
+    _check(p_cnt, any("at least 16 cases" in e for e in ts_short_errs), f"<16 trigger_suite cases not caught: {ts_short_errs}")
 
     ts_empty_inc = copy.deepcopy(ts_data)
     ts_empty_inc[0]["must_include_concepts"] = []
@@ -429,7 +429,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
         ("empty_caps", lambda d: d[pub_case_idx].__setitem__("capability_ids", []), "capability_ids must be a non-empty list"),
         ("dup_caps", lambda d: d[pub_case_idx].__setitem__("capability_ids", ["postprod_kit.py", "postprod_kit.py"]), "duplicate entry"),
         ("non_str_cap", lambda d: d[pub_case_idx].__setitem__("capability_ids", [123]), "invalid entry"),
-        ("wrong_owner_cap", lambda d: d[pub_case_idx].__setitem__("capability_ids", ["white_bg_main"]), "is not in expected_route"),
+        ("wrong_branch_anchor", lambda d: (d[pub_case_idx].__setitem__("capability_ids", ["white_bg_main"]), d[pub_case_idx].__setitem__("anchor_refs", ["references/archetypes.md"])), "lacks matching branch anchor_ref"),
         ("empty_anchors", lambda d: d[pub_case_idx].__setitem__("anchor_refs", []), "anchor_refs must be a non-empty list"),
         ("traversal_anchor", lambda d: d[pub_case_idx].__setitem__("anchor_refs", ["../README.md"]), "invalid or unsafe path"),
         ("abs_anchor", lambda d: d[pub_case_idx].__setitem__("anchor_refs", ["/etc/passwd"]), "invalid or unsafe path"),
@@ -440,7 +440,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
         ("priv_case_with_anc", lambda d: d[priv_case_idx].__setitem__("anchor_refs", ["SKILL.md"]), "pure private-ops case must not declare anchor_refs"),
         ("none_with_caps", lambda d: d[none_case_idx].__setitem__("capability_ids", ["postprod_kit.py"]), "must not carry non-empty capability_ids"),
         ("none_with_anc", lambda d: d[none_case_idx].__setitem__("anchor_refs", ["SKILL.md"]), "must not carry non-empty anchor_refs"),
-        ("none_missing_forb", lambda d: d[none_case_idx].__setitem__("forbidden_routes", ["ai-video-production"]), "forbidden_routes covering all 4"),
+        ("none_missing_forb", lambda d: d[none_case_idx].__setitem__("forbidden_routes", ["ai-video-production"]), "forbidden_routes covering all canonical routes"),
     ]:
         ts_mut = copy.deepcopy(ts_data)
         mut_fn(ts_mut)
@@ -997,7 +997,7 @@ def run_suite_a(counters: dict[str, int]) -> None:
         extra_pub_f.unlink()
 
         # R2-BUG-P0-14: T13 explicitly covers video.sandbox_probe semantically
-        t13_case = next((x for x in ts_data if x.get("id") == "T13"), None)
+        t13_case = next((x for x in ts_data if x.get("id") == "E01"), None)
         _check(
             p_cnt,
             t13_case is not None

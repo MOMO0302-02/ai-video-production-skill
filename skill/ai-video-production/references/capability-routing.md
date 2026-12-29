@@ -13,7 +13,7 @@
 | `video.fl2v_physics` | 铰链/拉链/翻盖/旋钮/插拔双锁：Kling 4.0/4.5、HappyWan Prime、MiniMax H3、Seedance 2–2.6、Veo 3.1 Lite FL2V、LTX-2 |
 | `video.r2v_multiref` | 固定机位多主体：HappyWan（50 图）、PixVerse V7（30）、Kling 4.0 Flash-Ref/R2V（10）、Omni（6）、H3（`<=5` 免加价） |
 | `video.native_audio_cinema` | 高帧/原生音/节拍：LTX 2.5（48/50fps `>=6s`）、Kling 4.0/4.5、Veo 3.1 Lite、Omni 1.2 Flash（`Seed Audio 1.5` 终剪后 V2A；`OmniHuman 2.0` 守单模型） |
-| `audio.tts` / `audio.bgm_sfx` | 商业口播禁机械 TTS，优先 ElevenLabs V4/Turbo/V3、Gemini/OpenAI TTS；BGM 交 `ai-bgm-production` |
+| `audio.tts` / `audio.bgm_sfx` | 商业口播禁机械 TTS，优先 ElevenLabs V4/Turbo/V3、Gemini/OpenAI TTS；BGM 见 [trending-sourcing-and-licensing.md](./trending-sourcing-and-licensing.md) |
 | `post.local_code` / `video.sandbox_probe` | 本地后期探针（`postprod_kit.py`）；新模型 3 镜隔离压测（`sandbox_probe_only: true`） |
 
 ## 二、A/B/C 定级、单模型锁与止损

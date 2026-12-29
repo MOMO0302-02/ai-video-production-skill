@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency validator for the ai-video-production skill repository.
+"""Zero-dependency unified validator for the ai-video-production skill repository (video + static image + BGM).
 
 Checks:
 1. SKILL.md YAML frontmatter compliance (stdlib parser) & line/char lean budget.
@@ -28,7 +28,10 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-KIT_PATH = REPO_ROOT / "skill" / "ai-video-production" / "scripts" / "postprod_kit.py"
+SKILL_NAME = "ai-video-production"
+KIT_PATH = REPO_ROOT / "skill" / SKILL_NAME / "scripts" / "postprod_kit.py"
+IMAGE_KIT_PATH = REPO_ROOT / "skill" / SKILL_NAME / "scripts" / "image_qa_kit.py"
+BGM_KIT_PATH = REPO_ROOT / "skill" / SKILL_NAME / "scripts" / "bgm_kit.py"
 
 
 def _load_postprod_kit(kit_path: Path = KIT_PATH, *, module_name: str = "postprod_kit") -> Any:
@@ -48,7 +51,7 @@ def _load_postprod_kit(kit_path: Path = KIT_PATH, *, module_name: str = "postpro
 def _load_target_postprod_kit(repo_root: Path, errors: list[str]) -> Any | None:
     if repo_root.resolve() == REPO_ROOT.resolve():
         return postprod_kit
-    target_kit = repo_root / "skill" / "ai-video-production" / "scripts" / "postprod_kit.py"
+    target_kit = repo_root / "skill" / SKILL_NAME / "scripts" / "postprod_kit.py"
     if not target_kit.is_file():
         errors.append("Missing required target script: skill/ai-video-production/scripts/postprod_kit.py.")
         return None
@@ -61,6 +64,60 @@ def _load_target_postprod_kit(repo_root: Path, errors: list[str]) -> Any | None:
 
 
 postprod_kit = _load_postprod_kit()
+
+def _load_script_module(script_path: Path, module_name: str) -> Any:
+    prev_flag = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location(module_name, script_path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Unable to load module from {script_path}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    finally:
+        sys.dont_write_bytecode = prev_flag
+
+
+def _load_target_image_kit(repo_root: Path, errors: list[str]) -> Any | None:
+    if repo_root.resolve() == REPO_ROOT.resolve():
+        return image_qa_kit
+    target = repo_root / "skill" / SKILL_NAME / "scripts" / "image_qa_kit.py"
+    if not target.is_file():
+        errors.append(f"Missing required target script: skill/{SKILL_NAME}/scripts/image_qa_kit.py.")
+        return None
+    mod_id = hashlib.sha256(str(target.resolve()).encode("utf-8")).hexdigest()[:12]
+    try:
+        return _load_script_module(target, f"_target_image_qa_kit_{mod_id}")
+    except Exception as exc:
+        errors.append(f"Failed to load target skill/{SKILL_NAME}/scripts/image_qa_kit.py: {exc}")
+        return None
+
+
+def _load_bgm_kit(repo_root: Path = REPO_ROOT) -> Any:
+    target = repo_root / "skill" / SKILL_NAME / "scripts" / "bgm_kit.py"
+    if not target.is_file():
+        raise FileNotFoundError(f"Missing required target script: skill/{SKILL_NAME}/scripts/bgm_kit.py.")
+    mod_id = hashlib.sha256(str(target.resolve()).encode("utf-8")).hexdigest()[:16]
+    return _load_script_module(target, f"_target_bgm_kit_{mod_id}")
+
+
+def _load_target_bgm_kit(repo_root: Path, errors: list[str]) -> Any | None:
+    if repo_root.resolve() == REPO_ROOT.resolve():
+        return bgm_kit
+    try:
+        return _load_bgm_kit(repo_root)
+    except FileNotFoundError as exc:
+        errors.append(str(exc))
+        return None
+    except Exception as exc:
+        errors.append(f"Failed to load target skill/{SKILL_NAME}/scripts/bgm_kit.py: {exc}")
+        return None
+
+
+image_qa_kit = _load_script_module(IMAGE_KIT_PATH, "image_qa_kit")
+bgm_kit = _load_script_module(BGM_KIT_PATH, "bgm_kit")
+
 
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
@@ -140,12 +197,10 @@ NARROW_TEMPLATE_COPY_PATTERNS = [
 FENCED_CODE_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
 DESC_EXCLUSION_RE = re.compile(r"(?:do\s+not\s+use|exclude|not\s+for|不适用|严禁用于)", re.IGNORECASE)
 VALID_TRIGGER_CATEGORIES = {"positive", "negative", "cross_boundary", "regression"}
-CANONICAL_TRIGGER_ROUTES = frozenset({
+CANONICAL_TRIGGER_ROUTES = {
     "ai-video-production",
-    "ai-image-production",
-    "ai-bgm-production",
     "private-ops",
-})
+}
 LEGACY_TRIGGER_ROUTE_ALIASES: dict[str, frozenset[str]] = {
     "both": frozenset({"ai-video-production", "private-ops"}),
     "both_private_video": frozenset({"ai-video-production", "private-ops"}),
@@ -177,31 +232,31 @@ PUBLIC_CAPABILITY_OWNERS: dict[str, str] = {
     "hard_cut_0f": "ai-video-production",
     "review-sheet": "ai-video-production",
     "native_outline": "ai-video-production",
-    "image.realism_reflock": "ai-image-production",
-    "image.dense_text": "ai-image-production",
-    "image.brand_commercial": "ai-image-production",
-    "image_qa_kit.py": "ai-image-production",
-    "image_suite.json": "ai-image-production",
-    "white_bg_main": "ai-image-production",
-    "RGB(255,255,255)": "ai-image-production",
-    "PNG-24": "ai-image-production",
-    "zoom-crops": "ai-image-production",
-    "bgm_kit.py": "ai-bgm-production",
-    "organic_direct_mix": "ai-bgm-production",
-    "organic_trending": "ai-bgm-production",
-    "commercial_cleared": "ai-bgm-production",
-    "reuse_family_id": "ai-bgm-production",
-    "mono_fold_loss_db": "ai-bgm-production",
-    "standby_commercial_track_id": "ai-bgm-production",
-    "audit-catalog": "ai-bgm-production",
-    "detect-hook": "ai-bgm-production",
-    "allocate-batch": "ai-bgm-production",
-    "OFFSET_OUT_OF_RANGE": "ai-bgm-production",
-    "mix-check": "ai-bgm-production",
-    "max_organic_accounts_per_week": "ai-bgm-production",
-    "pair_proof": "ai-bgm-production",
-    "INVALID_LEDGER": "ai-bgm-production",
-    "REQUEST_ID_CONFLICT": "ai-bgm-production",
+    "image.realism_reflock": "ai-video-production",
+    "image.dense_text": "ai-video-production",
+    "image.brand_commercial": "ai-video-production",
+    "image_qa_kit.py": "ai-video-production",
+    "image_suite.json": "ai-video-production",
+    "white_bg_main": "ai-video-production",
+    "RGB(255,255,255)": "ai-video-production",
+    "PNG-24": "ai-video-production",
+    "zoom-crops": "ai-video-production",
+    "bgm_kit.py": "ai-video-production",
+    "organic_direct_mix": "ai-video-production",
+    "organic_trending": "ai-video-production",
+    "commercial_cleared": "ai-video-production",
+    "reuse_family_id": "ai-video-production",
+    "mono_fold_loss_db": "ai-video-production",
+    "standby_commercial_track_id": "ai-video-production",
+    "audit-catalog": "ai-video-production",
+    "detect-hook": "ai-video-production",
+    "allocate-batch": "ai-video-production",
+    "OFFSET_OUT_OF_RANGE": "ai-video-production",
+    "mix-check": "ai-video-production",
+    "max_organic_accounts_per_week": "ai-video-production",
+    "pair_proof": "ai-video-production",
+    "INVALID_LEDGER": "ai-video-production",
+    "REQUEST_ID_CONFLICT": "ai-video-production",
 }
 PUBLIC_CAPABILITY_DOC_ANCHORS: dict[str, tuple[str, ...]] = {
     "zero_vo_pure_asmr": ("ASMR",),
@@ -222,8 +277,51 @@ PUBLIC_SKILL_ANCHOR_ALLOWLIST: dict[str, frozenset[str]] = {
         "references/modes-and-schemas.md",
         "references/qa-and-postprod.md",
         "references/workflow-and-gates.md",
+        "references/composition-and-typography.md",
+        "references/ecom-platform-specs.md",
+        "references/image-models-guide.md",
+        "references/localization-and-benchmark.md",
+        "references/qa-and-delivery.md",
+        "references/verticals-and-realism.md",
+        "references/anti-repeat-and-cooldown.md",
+        "references/catalog-and-ledger-schemas.md",
+        "references/chorus-cut-ducking-and-qa.md",
+        "references/genre-mood-and-localization.md",
+        "references/trending-sourcing-and-licensing.md",
     }),
-    "ai-image-production": frozenset({
+}
+PUBLIC_CAPABILITY_BRANCHES: dict[str, str] = {
+    **{k: "video" for k in (
+        "video.i2v_workhorse", "video.fl2v_physics", "video.r2v_multiref", "video.native_audio_cinema",
+        "video.sandbox_probe", "post.local_code", "postprod_kit.py", "silent_pdp", "zero_vo_pure_asmr",
+        "cinema_sfx_only", "storyboard.json", "static_exempt_ranges", "hard_cut_0f", "review-sheet", "native_outline",
+    )},
+    **{k: "image" for k in (
+        "image.realism_reflock", "image.dense_text", "image.brand_commercial", "image_qa_kit.py",
+        "image_suite.json", "white_bg_main", "RGB(255,255,255)", "PNG-24", "zoom-crops",
+    )},
+    **{k: "bgm" for k in (
+        "bgm_kit.py", "organic_direct_mix", "organic_trending", "commercial_cleared", "reuse_family_id",
+        "mono_fold_loss_db", "standby_commercial_track_id", "audit-catalog", "detect-hook", "allocate-batch",
+        "OFFSET_OUT_OF_RANGE", "mix-check", "max_organic_accounts_per_week", "pair_proof",
+        "INVALID_LEDGER", "REQUEST_ID_CONFLICT",
+    )},
+}
+BRANCH_ANCHOR_ALLOWLIST: dict[str, frozenset[str]] = {
+    "video": frozenset({
+        "SKILL.md",
+        "references/api-adapters.md",
+        "references/archetypes.md",
+        "references/capability-routing.md",
+        "references/craft-realism-and-physics.md",
+        "references/ecom-verticals-and-conversion.md",
+        "references/localization-cn-and-global.md",
+        "references/model-field-guide.md",
+        "references/modes-and-schemas.md",
+        "references/qa-and-postprod.md",
+        "references/workflow-and-gates.md",
+    }),
+    "image": frozenset({
         "SKILL.md",
         "references/composition-and-typography.md",
         "references/ecom-platform-specs.md",
@@ -232,7 +330,7 @@ PUBLIC_SKILL_ANCHOR_ALLOWLIST: dict[str, frozenset[str]] = {
         "references/qa-and-delivery.md",
         "references/verticals-and-realism.md",
     }),
-    "ai-bgm-production": frozenset({
+    "bgm": frozenset({
         "SKILL.md",
         "references/anti-repeat-and-cooldown.md",
         "references/catalog-and-ledger-schemas.md",
@@ -254,7 +352,7 @@ def normalize_expected_route(raw: object) -> tuple[frozenset[str] | None, str | 
             return LEGACY_TRIGGER_ROUTE_ALIASES[raw], None
         if raw in CANONICAL_TRIGGER_ROUTES:
             return frozenset({raw}), None
-        return None, f"unknown route {raw!r}"
+        return None, f"unknown route '{mask_secret(raw)}'"
     if isinstance(raw, list):
         if not raw:
             return None, "expected_route array must be non-empty"
@@ -273,7 +371,7 @@ def normalize_expected_route(raw: object) -> tuple[frozenset[str] | None, str | 
             if elem in LEGACY_TRIGGER_ROUTE_ALIASES:
                 return None, f"legacy alias {elem!r} is forbidden inside expected_route array"
             if elem not in CANONICAL_TRIGGER_ROUTES:
-                return None, f"unknown route {elem!r}"
+                return None, f"unknown route '{mask_secret(elem)}'"
             if elem in seen:
                 return None, f"duplicate route {elem!r}"
             seen.add(elem)
@@ -447,7 +545,7 @@ SEARCH_QUERY_KEYS = {"k", "q", "query", "keyword", "keywords", "search", "search
 PLACEHOLDER_FEATURES = {"tbd", "todo", "same", "match", "ok", "n/a", "none", "placeholder", "待补充"}
 MAX_PROSE_LINE_BYTES = 260
 SKILL_MD_MAX_TOKENS = 2000
-SKILL_TOTAL_MD_MAX_TOKENS = 18000
+SKILL_TOTAL_MD_MAX_TOKENS = 28000
 
 
 def estimate_tokens(text: str) -> int:
@@ -544,7 +642,14 @@ def load_local_blocklist(repo_root: Path) -> re.Pattern[str] | None:
     terms: list[str] = []
     for raw_line in bl_path.read_text(encoding="utf-8").splitlines():
         s = raw_line.strip()
-        if not s or s == "#" or s.startswith(("# ", "#\t", "##")):
+        if not s:
+            continue
+        if s.startswith(r"\#"):
+            term = "#" + s[2:]
+            if term:
+                terms.append(term)
+            continue
+        if s == "#" or s.startswith(("# ", "#\t", "##")):
             continue
         terms.append(s)
     if not terms:
@@ -694,9 +799,9 @@ def _validate_trigger_suite(
     if not isinstance(obj, list):
         errors.append("evals/trigger_suite.json root must be a JSON array.")
         return
-    if len(obj) < 12:
-        errors.append(f"evals/trigger_suite.json must contain at least 12 cases (got {len(obj)}).")
-    self_skill = "ai-video-production"
+    if len(obj) < 16:
+        errors.append(f"evals/trigger_suite.json must contain at least 16 cases (>= 16, got {len(obj)}).")
+    self_skill = SKILL_NAME
     active_skill_dir = skill_dir if skill_dir is not None else (REPO_ROOT / "skill" / self_skill)
     skill_dir_map: dict[str, Path] = {}
     if active_skill_dir.is_dir():
@@ -721,7 +826,8 @@ def _validate_trigger_suite(
             continue
         extra_keys = sorted(set(item.keys()) - ALLOWED_TRIGGER_CASE_KEYS)
         if extra_keys:
-            errors.append(f"evals/trigger_suite.json [{idx}] contains unexpected field(s): {extra_keys}.")
+            masked_extra = [mask_secret(k) for k in extra_keys]
+            errors.append(f"evals/trigger_suite.json [{idx}] contains unexpected field(s): {masked_extra}.")
         cid = item.get("id")
         if not isinstance(cid, str) or not cid.strip():
             errors.append(f"evals/trigger_suite.json [{idx}].id must be a non-empty string.")
@@ -781,7 +887,7 @@ def _validate_trigger_suite(
                 fr_val = item.get("forbidden_routes")
                 if not isinstance(fr_val, list) or sorted(fr_val) != sorted(CANONICAL_TRIGGER_ROUTES):
                     errors.append(
-                        f"evals/trigger_suite.json [{idx}] ['none'] route must declare forbidden_routes covering all 4 canonical routes."
+                        f"evals/trigger_suite.json [{idx}] ['none'] route must declare forbidden_routes covering all canonical routes."
                     )
             elif not public_routes:
                 if "capability_ids" in item:
@@ -871,15 +977,22 @@ def _validate_trigger_suite(
                 for cap in valid_caps:
                     owner = PUBLIC_CAPABILITY_OWNERS[cap]
                     owner_ancs = valid_anc_by_route.get(owner, [])
+                    branch = PUBLIC_CAPABILITY_BRANCHES.get(cap)
+                    branch_allow = BRANCH_ANCHOR_ALLOWLIST.get(branch, frozenset()) if branch else frozenset()
+                    branch_ancs = [(af, txt) for af, txt in owner_ancs if af in branch_allow] if branch_allow else owner_ancs
                     if not owner_ancs:
                         errors.append(
                             f"evals/trigger_suite.json [{idx}] capability {cap!r} lacks any allowlisted anchor_ref for {owner!r}."
+                        )
+                    elif not branch_ancs:
+                        errors.append(
+                            f"evals/trigger_suite.json [{idx}] capability {cap!r} (branch={branch}) lacks matching branch anchor_ref."
                         )
                     elif owner in skill_dir_map:
                         doc_tokens = PUBLIC_CAPABILITY_DOC_ANCHORS.get(cap, (cap,))
                         if not any(
                             txt is not None and any(tok in txt for tok in doc_tokens)
-                            for _af, txt in owner_ancs
+                            for _af, txt in branch_ancs
                         ):
                             errors.append(
                                 f"evals/trigger_suite.json [{idx}] capability {cap!r} anchor text not found in declared anchor_refs for {owner!r}."
@@ -908,7 +1021,7 @@ def _validate_trigger_suite(
         errors.append(f"evals/trigger_suite.json must contain at least 2 negative cases (got {negative_count}).")
     if positive_avp_count < 2:
         errors.append(
-            f"evals/trigger_suite.json must contain at least 2 positive cases routed to '{self_skill}' (got {positive_avp_count})."
+            f"evals/trigger_suite.json must contain at least 2 positive {self_skill} cases (got {positive_avp_count})."
         )
 
 
@@ -1885,6 +1998,10 @@ def _validate_matched_template_consistency(
             errors.append(f"Template mismatch: storyboard capability '{cap}' not bound in provider_config.template.json.")
 
 
+def _strip_preserving_newlines(pattern: re.Pattern[str], text: str) -> str:
+    return pattern.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+
+
 def _normalize_overlap_markdown(text: str) -> str:
     cleaned = FENCED_CODE_BLOCK_RE.sub("", text)
     cleaned = _HTML_COMMENT_RE.sub("", cleaned)
@@ -1900,6 +2017,31 @@ def _normalize_overlap_markdown(text: str) -> str:
         line = re.sub(r"\[([^\]]+)\]\((?:https?://[^)]+|[^)]+\.md(?:#[^)]*)?)\)", r"\1", line)
         kept_lines.append(line)
     return re.sub(r"\s+", " ", " ".join(kept_lines)).strip()
+
+
+def _normalize_overlap_markdown_with_lines(text: str) -> tuple[str, list[int]]:
+    cleaned = _strip_preserving_newlines(FENCED_CODE_BLOCK_RE, text)
+    cleaned = _strip_preserving_newlines(_HTML_COMMENT_RE, cleaned)
+    parts: list[str] = []
+    line_map: list[int] = []
+    for line_no, raw_line in enumerate(cleaned.splitlines(), 1):
+        line = _MD_BADGE_LINK_RE.sub("", raw_line)
+        line = _MD_IMAGE_RE.sub("", line)
+        line = _HTML_TAG_RE.sub(" ", line)
+        if not line.strip():
+            continue
+        if _TABLE_SEP_LINE_RE.match(line) or _PURE_LINK_LINE_RE.match(line):
+            continue
+        line = re.sub(r"\[([^\]]+)\]\((?:https?://[^)]+|[^)]+\.md(?:#[^)]*)?)\)", r"\1", line)
+        norm_line = re.sub(r"\s+", " ", line).strip()
+        if not norm_line:
+            continue
+        if parts:
+            parts.append(" ")
+            line_map.append(line_no)
+        parts.append(norm_line)
+        line_map.extend([line_no] * len(norm_line))
+    return "".join(parts), line_map
 
 
 def _is_readme_file(path: Path) -> bool:
@@ -1932,16 +2074,17 @@ def classify_text_overlap(
         if rm.exists():
             target_files.append(rm)
 
-    sibling_windows: dict[str, list[tuple[Path, str]]] = {}
+    sibling_windows: dict[str, list[tuple[Path, str, int]]] = {}
     sibling_entries: list[tuple[Path, str]] = []
     seen_sib: set[Path] = set()
     for sdir in sibling_dirs:
         if not sdir.exists() or not sdir.is_dir():
             continue
-        sib_root = sdir.parent.parent if sdir.parent.name == "skill" else sdir
-        sib_prefix = sib_root.name
+        is_skill_subdir = sdir.parent.name == "skill"
+        sib_root = sdir.parent.parent if is_skill_subdir else sdir
+        sib_prefix = sib_root.name if is_skill_subdir else sdir.name
         candidates = list(sorted(sdir.rglob("*.md")))
-        if sdir.parent.name == "skill":
+        if is_skill_subdir:
             for root_md in ("README.md", "README_CN.md"):
                 rm = sib_root / root_md
                 if rm.exists():
@@ -1954,9 +2097,9 @@ def classify_text_overlap(
 
     for sf, sf_label in sibling_entries:
         try:
-            stext = _normalize_overlap_markdown(sf.read_text(encoding="utf-8"))
+            stext, slines = _normalize_overlap_markdown_with_lines(sf.read_text(encoding="utf-8"))
         except UnicodeDecodeError as exc:
-            blocking.append(f"UTF-8 decode error in sibling file {sf_label}: {exc}")
+            blocking.append(f"UTF-8 decode error during overlap check in {sf_label}: {exc}")
             continue
         if len(stext) < min_chars:
             continue
@@ -1966,16 +2109,16 @@ def classify_text_overlap(
             if win in seen_wins_in_file:
                 continue
             seen_wins_in_file.add(win)
-            sibling_windows.setdefault(win, []).append((sf, sf_label))
+            sibling_windows.setdefault(win, []).append((sf, sf_label, slines[i]))
 
     pair_best: dict[tuple[str, str], tuple[str, str]] = {}
     for mf in target_files:
         rmf = mf.resolve()
         mf_label = _display_overlap_label(mf, repo_root, "")
         try:
-            norm_text = _normalize_overlap_markdown(mf.read_text(encoding="utf-8"))
+            norm_text, mflines = _normalize_overlap_markdown_with_lines(mf.read_text(encoding="utf-8"))
         except UnicodeDecodeError as exc:
-            blocking.append(f"UTF-8 decode error in target file {mf_label}: {exc}")
+            blocking.append(f"UTF-8 decode error during overlap check in {mf_label}: {exc}")
             continue
         if len(norm_text) < min_chars:
             continue
@@ -1984,7 +2127,8 @@ def classify_text_overlap(
             hits = sibling_windows.get(win)
             if not hits:
                 continue
-            for hit_sf, sf_label in hits:
+            is_safety_baseline = bool(_GENERIC_SAFETY_BASELINE_RE.search(win))
+            for hit_sf, sf_label, hit_line in hits:
                 rsf = hit_sf.resolve()
                 if rmf == rsf:
                     continue
@@ -1992,15 +2136,18 @@ def classify_text_overlap(
                 cur_best = pair_best.get(pair_key)
                 if cur_best is not None and cur_best[0] == "blocking":
                     continue
-                is_advisory = _is_readme_file(mf) or _is_readme_file(hit_sf) or bool(_GENERIC_SAFETY_BASELINE_RE.search(win))
+                is_advisory = _is_readme_file(mf) or _is_readme_file(hit_sf) or is_safety_baseline
                 sev = "advisory" if is_advisory else "blocking"
                 if cur_best is not None and sev == "advisory":
                     continue
                 win_sig = hashlib.sha256(win.encode("utf-8")).hexdigest()[:12]
-                msg = f"Overlap (>={min_chars} chars, sig={win_sig}) between {mf_label} and {sf_label} [{sev}]"
+                msg = (
+                    f"Overlap (>={min_chars} chars) between {mf_label}:L{mflines[i]} "
+                    f"and {sf_label}:L{hit_line} (sha256={win_sig}, len={len(win)})"
+                )
                 pair_best[pair_key] = (sev, msg)
 
-    for sev, msg in pair_best.values():
+    for _pk, (sev, msg) in sorted(pair_best.items(), key=lambda kv: kv[1][1]):
         if sev == "blocking":
             blocking.append(msg)
         else:
@@ -2091,16 +2238,89 @@ def _scan_json_strings_for_paths_and_secrets(
         )
 
 
+
+def _validate_image_suite(
+    obj: object,
+    errors: list[str],
+    label: str = "image_suite.template.json",
+    *,
+    kit_mod: Any = None,
+    strict_project: bool = False,
+) -> None:
+    kit = kit_mod if kit_mod is not None else image_qa_kit
+    res = kit.analyze_image_suite(obj, label=label, strict_project=strict_project)
+    errors.extend(res["errors"])
+
+
+def _validate_catalog_template(obj: object, errors: list[str], *, kit_mod: Any = None) -> None:
+    kit = kit_mod if kit_mod is not None else bgm_kit
+    if not isinstance(obj, dict):
+        errors.append("bgm_catalog.template.json root must be an object.")
+        return
+    anchor_now = None
+    tracks = obj.get("tracks")
+    if isinstance(tracks, list):
+        parsed_ts = []
+        for tr in tracks:
+            if isinstance(tr, dict) and isinstance(tr.get("collected_at"), str):
+                try:
+                    parsed_ts.append(kit.parse_tz_timestamp(tr["collected_at"], field_name="collected_at"))
+                except Exception:
+                    pass
+        if parsed_ts:
+            anchor_now = max(parsed_ts)
+    res = kit.audit_catalog(obj, now=anchor_now, strict=False)
+    for err in res.get("errors", []):
+        errors.append(f"bgm_catalog.template.json: {err}")
+
+
+def _validate_allocation_template(obj: object, errors: list[str], *, kit_mod: Any = None) -> None:
+    kit = kit_mod if kit_mod is not None else bgm_kit
+    if not isinstance(obj, dict):
+        errors.append("bgm_allocation.template.json root must be an object.")
+        return
+    for key in ("schema_version", "cross_account_cooldown_hours", "history_records", "reservations"):
+        if key not in obj:
+            errors.append(f"bgm_allocation.template.json missing required key: {key!r}.")
+    if not isinstance(obj.get("history_records"), list):
+        errors.append("bgm_allocation.template.json 'history_records' must be a list.")
+    if not isinstance(obj.get("reservations"), list):
+        errors.append("bgm_allocation.template.json 'reservations' must be a list.")
+    cd = obj.get("cross_account_cooldown_hours")
+    if not isinstance(cd, (int, float)) or isinstance(cd, bool) or not math.isfinite(float(cd)) or float(cd) < kit.DEFAULT_CROSS_ACCOUNT_COOLDOWN_HOURS:
+        errors.append(f"bgm_allocation.template.json cross_account_cooldown_hours must be >= {kit.DEFAULT_CROSS_ACCOUNT_COOLDOWN_HOURS}h (got {cd!r}).")
+    if "max_organic_accounts_per_week" in obj and obj["max_organic_accounts_per_week"] is not None:
+        mw = obj["max_organic_accounts_per_week"]
+        if isinstance(mw, bool) or not isinstance(mw, int) or mw not in kit.ALLOWED_MAX_ORGANIC_ACCOUNTS_PER_WEEK:
+            errors.append(f"bgm_allocation.template.json invalid max_organic_accounts_per_week: {mw!r}.")
+    for list_key in ("history_records", "reservations"):
+        rows = obj.get(list_key)
+        if not isinstance(rows, list):
+            continue
+        for idx, row in enumerate(rows):
+            if not isinstance(row, dict):
+                errors.append(f"bgm_allocation.template.json {list_key}[{idx}] must be an object.")
+                continue
+            status = row.get("status")
+            if status is not None and status not in kit.RESERVATION_STATUSES:
+                errors.append(f"bgm_allocation.template.json {list_key}[{idx}] invalid status: {status!r}.")
+            for req_f in ("account_id", "track_id"):
+                if not isinstance(row.get(req_f), str) or not row[req_f].strip():
+                    errors.append(f"bgm_allocation.template.json {list_key}[{idx}] missing non-empty {req_f!r}.")
+
+
 def validate_repo(repo_root: Path, *, check_overlap_dirs: list[Path] | None = None) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
 
-    skill_dir = repo_root / "skill" / "ai-video-production"
+    skill_dir = repo_root / "skill" / SKILL_NAME
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.exists():
         return [f"Missing SKILL.md at {skill_md}"], warnings
 
     target_kit = _load_target_postprod_kit(repo_root, errors)
+    target_image_kit = _load_target_image_kit(repo_root, errors)
+    target_bgm_kit = _load_target_bgm_kit(repo_root, errors)
 
     # 1. Frontmatter, anti-wall line-byte budget & token ceiling
     raw = skill_md.read_text(encoding="utf-8")
@@ -2211,6 +2431,9 @@ def validate_repo(repo_root: Path, *, check_overlap_dirs: list[Path] | None = No
     sb_rel = "skill/ai-video-production/assets/templates/storyboard.template.json"
     asm_rel = "skill/ai-video-production/assets/templates/assembly_spec.template.json"
     pc_rel = "skill/ai-video-production/assets/templates/provider_config.template.json"
+    img_rel = "skill/ai-video-production/assets/templates/image_suite.template.json"
+    bgm_cat_rel = "skill/ai-video-production/assets/templates/bgm_catalog.template.json"
+    bgm_alloc_rel = "skill/ai-video-production/assets/templates/bgm_allocation.template.json"
 
     if evals_rel in parsed_json_by_rel:
         _validate_evals(parsed_json_by_rel[evals_rel], errors)
@@ -2228,6 +2451,9 @@ def validate_repo(repo_root: Path, *, check_overlap_dirs: list[Path] | None = No
         (sb_rel, "storyboard.template.json"),
         (asm_rel, "assembly_spec.template.json"),
         (pc_rel, "provider_config.template.json"),
+        (img_rel, "image_suite.template.json"),
+        (bgm_cat_rel, "bgm_catalog.template.json"),
+        (bgm_alloc_rel, "bgm_allocation.template.json"),
     ):
         if req_rel not in parsed_json_by_rel:
             errors.append(f"Missing or unparseable required template: {req_name}.")
@@ -2241,6 +2467,12 @@ def validate_repo(repo_root: Path, *, check_overlap_dirs: list[Path] | None = No
         asm_plan = _validate_assembly(parsed_json_by_rel[asm_rel], errors, warnings, kit_mod=target_kit)
     if pc_rel in parsed_json_by_rel:
         _validate_provider_config(parsed_json_by_rel[pc_rel], errors)
+    if img_rel in parsed_json_by_rel and target_image_kit is not None:
+        _validate_image_suite(parsed_json_by_rel[img_rel], errors, kit_mod=target_image_kit)
+    if bgm_cat_rel in parsed_json_by_rel and target_bgm_kit is not None:
+        _validate_catalog_template(parsed_json_by_rel[bgm_cat_rel], errors, kit_mod=target_bgm_kit)
+    if bgm_alloc_rel in parsed_json_by_rel and target_bgm_kit is not None:
+        _validate_allocation_template(parsed_json_by_rel[bgm_alloc_rel], errors, kit_mod=target_bgm_kit)
 
     if target_kit is not None and all(
         isinstance(parsed_json_by_rel.get(k), dict) for k in (hero_rel, sb_rel, asm_rel, pc_rel)
@@ -2355,7 +2587,7 @@ def validate_repo(repo_root: Path, *, check_overlap_dirs: list[Path] | None = No
         else:
             for mp in check_overlap_dirs:
                 if not mp.exists() or not mp.is_dir():
-                    errors.append(f"--check-overlap target directory does not exist: {mp}")
+                    errors.append(f"--check-overlap target directory does not exist: {mp.name or '<path>'}")
             valid_dirs = [p for p in check_overlap_dirs if p.exists() and p.is_dir()]
             if valid_dirs:
                 blocking_hits, advisory_hits = classify_text_overlap(skill_dir, valid_dirs)
@@ -2455,6 +2687,8 @@ def main() -> int:
     parser.add_argument("--storyboard", default=None, help="Validate a standalone storyboard JSON file.")
     parser.add_argument("--hero", default=None, help="Validate a standalone hero_refs JSON file.")
     parser.add_argument("--provider", default=None, help="Validate a standalone provider_config JSON file.")
+    parser.add_argument("--suite", default=None, help="Validate a standalone image_suite JSON file.")
+    parser.add_argument("--strict-project", action="store_true", help="Apply strict live-project checks to --suite.")
     parser.add_argument("--mode", choices=("template", "project"), default="template", help="Pre-execution vs live-project validation mode.")
     parser.add_argument(
         "--check-overlap",
@@ -2470,6 +2704,28 @@ def main() -> int:
         ("hero", args.hero),
         ("provider", args.provider),
     ]
+    if args.strict_project and not args.suite:
+        parser.error("--strict-project requires --suite.")
+    if args.suite:
+        if args.check_overlap is not None:
+            parser.error("--check-overlap cannot be combined with standalone --suite validation.")
+        s_errs: list[str] = []
+        sp = Path(args.suite)
+        if not sp.exists():
+            s_errs.append(f"suite file not found: {sp}")
+        else:
+            try:
+                sobj = load_json_strict(sp.read_text(encoding="utf-8"))
+            except (ValueError, json.JSONDecodeError) as exc:
+                s_errs.append(f"Invalid JSON in {sp.name}: {exc}")
+            else:
+                _validate_image_suite(sobj, s_errs, label=sp.name, strict_project=bool(args.strict_project))
+        if s_errs:
+            for e in s_errs:
+                print(f"  [FAIL] {e}")
+            return 1
+        print(f"VALIDATION PASSED ({sp.name}): 0 errors.")
+        return 0
     provided = [(k, Path(v)) for k, v in single_targets if v]
     if len(provided) == 1:
         kind, path = provided[0]
@@ -2479,7 +2735,7 @@ def main() -> int:
 
     overlap_dirs = None if args.check_overlap is None else [Path(p) for p in args.check_overlap]
     errors, warnings = validate_repo(REPO_ROOT, check_overlap_dirs=overlap_dirs)
-    skill_dir = REPO_ROOT / "skill" / "ai-video-production"
+    skill_dir = REPO_ROOT / "skill" / SKILL_NAME
     skill_raw = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
     file_count = sum(
         1

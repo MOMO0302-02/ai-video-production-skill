@@ -6,6 +6,15 @@
 
 ## [Unreleased]
 
+## [0.11.0-beta] - 2026-12-29
+
+### 新增（Added）
+- **公域三合一电商内容工作台（视频 + 静图与图文轮播 + 配乐与音频）**：将原独立静图/图文轮播模块（`6` 份参考卡、`image_suite.template.json`、`scripts/image_qa_kit.py`）与 BGM 选曲/授权/336h 防撞冷却/混音模块（`5` 份参考卡、`bgm_catalog.template.json`、`bgm_allocation.template.json`、`scripts/bgm_kit.py`）完整合入 `skill/ai-video-production/`（共 `32` 个可分发文件，[SKILL.md](skill/ai-video-production/SKILL.md) 仅 `49` 行实现三分支按需渐进加载）。
+- **统一严测总控与分支级锚点路由校验**：新增 [tools/test_all.py](tools/test_all.py)、[tools/test_image_qa.py](tools/test_image_qa.py) 与 [tools/test_bgm_skill.py](tools/test_bgm_skill.py)；将 [evals/evals.json](evals/evals.json) 扩至 `21` 场景（`135` 项断言），[evals/trigger_suite.json](evals/trigger_suite.json) 升级为 `26` 题覆盖全部 `40` 项公开能力并强制校验分支级参考卡锚点（`1,115/1,115` 严测全过：视频 `802` + 静图 `281` + 配乐 `32`）。
+
+### 变更（Changed）
+- **统一校验器加固与发布流水线精简**：升级 [tools/validate_skill.py](tools/validate_skill.py) 全量校验 `7` 份 JSON 模板与 `3` 套 CLI 脚本，合入 `\#` 转义黑名单词条、仅行号+SHA256 脱敏重叠诊断、非法路由/字段打码及 `--strict-project` 独立参数防误用；精简 [.github/workflows/release.yml](.github/workflows/release.yml) 为安全的标签触发验证、全量严测与 `.zip`/`.skill` 发布流程。
+
 ## [0.10.13-beta] - 2026-12-29
 
 ### 变更（Changed）
@@ -172,7 +181,8 @@
 ### 新增（Added）
 - 首个供应商无关的电商短视频生产 Skill（`SKILL.md` + 8 份按需手册 + 7 份标准模板 + 5 原语适配规范；`21/21` 断言通过 vs 基线 `2/21`）。
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.13-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.11.0-beta...HEAD
+[0.11.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.13-beta...v0.11.0-beta
 [0.10.13-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...v0.10.13-beta
 [0.10.12-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...v0.10.12-beta
 [0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta

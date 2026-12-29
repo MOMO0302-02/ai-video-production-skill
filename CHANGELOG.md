@@ -8,6 +8,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.11.0-beta] - 2026-12-29
+
+### Added
+- **Unified 3-Branch E-Commerce Studio (Video + Static Image/Carousels + BGM/Audio)**: Consolidated standalone static product image/carousel workflows (`6` reference manuals, `image_suite.template.json`, and `scripts/image_qa_kit.py`) and BGM sourcing/licensing/anti-repeat/mastering workflows (`5` reference manuals, `bgm_catalog.template.json`, `bgm_allocation.template.json`, and `scripts/bgm_kit.py`) directly into `skill/ai-video-production/` (`32` distributable files total, progressive on-demand loading via a `49`-line [SKILL.md](skill/ai-video-production/SKILL.md)).
+- **Unified Regression Runner & Branch-Level Trigger Validation**: Added [tools/test_all.py](tools/test_all.py), [tools/test_image_qa.py](tools/test_image_qa.py), and [tools/test_bgm_skill.py](tools/test_bgm_skill.py); expanded [evals/evals.json](evals/evals.json) to `21` scenarios (`135` assertions) and [evals/trigger_suite.json](evals/trigger_suite.json) to `26` cases covering all `40` public capabilities with strict branch-level anchor verification (`1,115/1,115` strict tests passing: `802` video/postprod + `281` image QA + `32` BGM).
+
+### Changed
+- **Hardened Unified Validator & Release CI**: Upgraded [tools/validate_skill.py](tools/validate_skill.py) to validate all `7` JSON templates and `3` CLI scripts with escaped `\#` local blocklist entries, line-and-SHA256-only overlap diagnostics (no raw prose/host-path echo), masked invalid route/field diagnostics, and fail-closed `--strict-project` CLI gating; simplified [.github/workflows/release.yml](.github/workflows/release.yml) to run `validate_skill.py`, `test_all.py --strict`, and deterministic `.zip`/`.skill` release publishing with safe env-based script inputs.
+
 ## [0.10.13-beta] - 2026-12-29
 
 ### Changed
@@ -174,7 +183,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 - Initial provider-agnostic e-commerce short-form video production Skill (`SKILL.md`, 8 reference manuals, 7 JSON/Markdown templates, 5-primitive adapter contract; `21/21` assertions passing vs `2/21` baseline).
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.13-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.11.0-beta...HEAD
+[0.11.0-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.13-beta...v0.11.0-beta
 [0.10.13-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...v0.10.13-beta
 [0.10.12-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...v0.10.12-beta
 [0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta

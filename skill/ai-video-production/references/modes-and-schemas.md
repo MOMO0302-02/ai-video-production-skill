@@ -4,7 +4,7 @@
 
 ## 一、6 大模式（缺约束最多问 `<=3` 句直接开干）
 
-1. **`/create`**：先判形式（纯静图转 `ai-image-production`），直接给视频方案（单模型/档位 → 分镜 → Prompt → 后期预算）；批量骨架用 `postprod_kit.py scaffold`。
+1. **`/create`**：先判形式（纯静图转静图分支（见 [ecom-platform-specs.md](./ecom-platform-specs.md)）），直接给视频方案（单模型/档位 → 分镜 → Prompt → 后期预算）；批量骨架用 `postprod_kit.py scaffold`。
 2. **`/probe`**：获批后跑 1-Shot 扣费核账 + 3 镜压测（低档+超分 vs 原生档），定论 `放量采用 / 有条件绕过 / 直接禁用`。
 3. **`/fix`**：先定根因 → 优先 0 成本裁窗/改词/拆镜（局部换镜做 4 项横查并按差异触发复审）→ 跨任务复发才固化规则。
 4. **`/digest`**：提炼参数与 `DO/DON'T` 并入手册，标出与现规冲突。

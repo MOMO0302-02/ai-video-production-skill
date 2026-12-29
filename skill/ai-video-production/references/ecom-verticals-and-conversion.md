@@ -8,7 +8,8 @@
 3. **美妆/护肤**：包装 `2×` 验字，试色切 `5200K–5600K` 中性日光配真实色卡与毛孔；无特证禁写祛痘/美白/淡斑/逆龄/抗衰及夸大对比。
 4. **家居大件/家电**：写 `24mm–26mm smartphone wide indoor perspective, deep depth of field` 防微缩感，配成人手掌/门框尺度锚点 + 强落地影。
 5. **潮玩/手办**：强 IP 禁塞免费池，锁单主力模（Kling 4.0 `720p` / MiniMax H3 `768P`，密字盒禁 `480p/540p`）；`2×` 验字，盲盒拆“拉封口 → 0 帧硬切 → 开盒”。
-6. **POD / 定制**：纯静图转 **`ai-image-production`**；动态 MP4 用真实手持/翻页/光扫（静态对比放尾卡 `still_card <=3.0s` + `hard_cut_0f`）；单一 `K01` 锁印花，AI 效果标 `Mockup / Preview`。
+6. **POD / 定制**：纯静图见 [composition-and-typography.md](./composition-and-typography.md)；
+   动态 MP4 用真实手持/翻页/光扫（尾卡 `still_card <=3.0s` + `hard_cut_0f`）；单 `K01` 锁印花，AI 效果标 `Mockup / Preview`。
 
 ## 二、客单分层、静音商详与投后改片
 
