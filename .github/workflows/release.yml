@@ -70,14 +70,30 @@ jobs:
             echo "release_title=$RELEASE_TITLE"
           } >> "$GITHUB_OUTPUT"
 
-          RELEASE_VERSION="$VERSION" python3 - <<'PY'
+          RELEASE_VERSION="$VERSION" REPO_SLUG="${GITHUB_REPOSITORY}" python3 - <<'PY'
           import os, re
           from pathlib import Path
           ver = os.environ["RELEASE_VERSION"]
-          text = Path("CHANGELOG.md").read_text(encoding="utf-8") if Path("CHANGELOG.md").exists() else ""
+          repo = os.environ["REPO_SLUG"]
+          base = f"https://github.com/{repo}/blob/v{ver}/"
           pat = re.compile(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", re.MULTILINE | re.DOTALL)
-          m = pat.search(text)
-          notes = m.group(0).strip() if m else f"Release v{ver} of ai-video-production-skill."
+          rel_link = re.compile(r"\[([^\]]+)\]\((?!https?://|mailto:|#)([^)\s]+)\)")
+          def extract(fn: str) -> str:
+              p = Path(fn)
+              if not p.exists():
+                  return ""
+              m = pat.search(p.read_text(encoding="utf-8"))
+              if not m:
+                  return ""
+              body = m.group(1).strip()
+              return rel_link.sub(lambda lm: f"[{lm.group(1)}]({base}{lm.group(2).lstrip('./')})", body)
+          cn, en = extract("CHANGELOG_CN.md"), extract("CHANGELOG.md")
+          parts = []
+          if cn:
+              parts.append(f"## 简体中文（v{ver}）\n\n{cn}")
+          if en:
+              parts.append(f"## English (`v{ver}`)\n\n{en}")
+          notes = "\n\n---\n\n".join(parts) if parts else f"Release v{ver} of ai-video-production-skill."
           Path("/tmp/release_notes.md").write_text(notes + "\n", encoding="utf-8")
           PY
 
