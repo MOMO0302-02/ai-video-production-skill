@@ -9,9 +9,9 @@
 | `image.realism_reflock` | 素人首帧与锁品：Nano Banana 3（汰 2.1）、Seedream 4.5、FLUX Kontext |
 | `image.dense_text` | **无真人脸**密字包装/POD：GPT Image 2.6（禁传真人脸）、Ideogram 4.6、Seedream 4.5/5.5 |
 | `image.brand_commercial` | 精确 HEX/换景/微距：FLUX 3 Klein、Kontext、MJ v7、Seedream 5.5、ComfyUI |
-| `video.i2v_workhorse` | 常规微动跑量：MiniMax H3（`768P`）、Grok 1.5、Omni 1.2 Flash、Muse 2.0（`720p`）、Kling 4.0 Flash-Keyframe（无尾帧）、PixVerse V7、Wan 2.2 |
-| `video.fl2v_physics` | 铰链/拉链/翻盖/旋钮/插拔双锁：Kling 4.0/4.5、HappyWan Prime、MiniMax H3、Grok 1.5、Seedance 2–2.6、Veo 3.1 Lite FL2V、LTX-2 |
-| `video.r2v_multiref` | 固定机位多主体：HappyWan（50 图）、PixVerse V7（30）、Vidu Q4（15）、Kling 4.0 Flash-Ref/R2V（10）、Omni（6）、H3（`<=5` 免加价） |
+| `video.i2v_workhorse` | 常规微动跑量：MiniMax H3（`768P`）、Omni 1.2 Flash、Muse 2.0（`720p`）、Kling 4.0 Flash-Keyframe（无尾帧）、PixVerse V7、Wan 2.2 |
+| `video.fl2v_physics` | 铰链/拉链/翻盖/旋钮/插拔双锁：Kling 4.0/4.5、HappyWan Prime、MiniMax H3、Seedance 2–2.6、Veo 3.1 Lite FL2V、LTX-2 |
+| `video.r2v_multiref` | 固定机位多主体：HappyWan（50 图）、PixVerse V7（30）、Kling 4.0 Flash-Ref/R2V（10）、Omni（6）、H3（`<=5` 免加价） |
 | `video.native_audio_cinema` | 高帧/原生音/节拍：LTX 2.5（48/50fps `>=6s`）、Kling 4.0/4.5、Veo 3.1 Lite、Omni 1.2 Flash（`Seed Audio 1.5` 终剪后 V2A；`OmniHuman 2.0` 守单模型） |
 | `audio.tts` / `audio.bgm_sfx` | 商业口播禁机械 TTS，优先 ElevenLabs V4/Turbo/V3、Gemini/OpenAI TTS；BGM 交 `ai-bgm-production` |
 | `post.local_code` / `video.sandbox_probe` | 本地后期探针（`postprod_kit.py`）；新模型 3 镜隔离压测（`sandbox_probe_only: true`） |

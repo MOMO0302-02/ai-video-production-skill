@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+## [0.10.13-beta] - 2026-12-29
+
+### 变更（Changed）
+- **L1 跨模型家族异构盲审与双档抽帧口径**：在 [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) 明确 L1 顺序短接盲审要求 `Builder`、`Critic A`、`Critic B` 三方模型家族两两异构，并统一双档抽帧规范（常规 `<=1.0s` + 切点/尾帧 `-200ms`/末帧；1:1 复刻/抠图/高动态 `0.2s` 5-FPS）。
+- **按对标运镜分流、精简模型推荐表与模板校准**：在 [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) 与 [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) 补齐对标单镜走秀/静机位/移镜分流豁免；在 [capability-routing.md](skill/ai-video-production/references/capability-routing.md) 移除实测低过审模型推荐；将 [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json) 已下架 `seedance_2_mini` 替换为 `minimax_h3`，并将 [assembly_spec.template.json](skill/ai-video-production/assets/templates/assembly_spec.template.json) `target_lufs_i` 对齐至 `-14.5`（`802/802` 严测全过）。
+
 ## [0.10.12-beta] - 2026-12-29
 
 ### 新增（Added）
@@ -166,7 +172,8 @@
 ### 新增（Added）
 - 首个供应商无关的电商短视频生产 Skill（`SKILL.md` + 8 份按需手册 + 7 份标准模板 + 5 原语适配规范；`21/21` 断言通过 vs 基线 `2/21`）。
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.13-beta...HEAD
+[0.10.13-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...v0.10.13-beta
 [0.10.12-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...v0.10.12-beta
 [0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta
 [0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta

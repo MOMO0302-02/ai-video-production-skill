@@ -94,10 +94,10 @@ Evaluated on [evals/evals.json](evals/evals.json) (**8 scenarios / 70 hardened a
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.12-beta
+python -B -X utf8 tools/build_release.py --version 0.10.13-beta
 ```
 
-Verified on `v0.10.12-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` **`802/802` passing (0 skipped)**, byte-identical deterministic `.zip` & `.skill` builds.
+Verified on `v0.10.13-beta`: `validate_skill.py --check-overlap` **0 errors / 0 warnings**, `test_postprod.py --strict` **`802/802` passing (0 skipped)**, byte-identical deterministic `.zip` & `.skill` builds.
 
 ## Repository Structure
 
@@ -119,5 +119,5 @@ ai-video-production-skill/
 
 ## Release History & Roadmap
 
-- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.12-beta`).
+- **Release Notes**: See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.10.13-beta`).
 - **Roadmap to `v1.0.0`**: Field-verified model/vertical expansions only after `/probe` tests; English translation of the 10 `references/` manuals; modular opt-in slots for 16:9 explainers and live-action precision editing while keeping `SKILL.md` compact.

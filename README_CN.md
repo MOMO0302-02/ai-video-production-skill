@@ -94,10 +94,10 @@ Layer 1 探针 + 双盲审 ◀─ 本地确定性合成 (assembly_spec.json) ◀
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_postprod.py --strict
-python -B -X utf8 tools/build_release.py --version 0.10.12-beta
+python -B -X utf8 tools/build_release.py --version 0.10.13-beta
 ```
 
-`v0.10.12-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` **`802/802` 全过（0 跳过）**，双构建 `.zip` / `.skill` 字节哈希一致。
+`v0.10.13-beta` 实测：`validate_skill.py --check-overlap` **0 错 / 0 告警**、`test_postprod.py --strict` **`802/802` 全过（0 跳过）**，双构建 `.zip` / `.skill` 字节哈希一致。
 
 ## 仓库目录
 
@@ -117,5 +117,5 @@ ai-video-production-skill/
 
 ## 更新日志与演进路线
 
-- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.12-beta`。
+- **完整版本记录**：见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），完整收录 `v0.0.1-beta` 至 `v0.10.13-beta`。
 - **迈向 `v1.0.0` 路线**：仅沉淀经 `/probe` 与 `/fix` 实测验证的新模型与垂类细则；补齐 10 份 `references/` 英文版手册；按需扩展 16:9 科普与实拍精剪插槽同时保持 `SKILL.md` 精简。

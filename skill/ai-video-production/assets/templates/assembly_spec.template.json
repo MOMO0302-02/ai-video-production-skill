@@ -94,7 +94,7 @@
     "sample_rate": 48000,
     "channels": 2,
     "loudness_mode": "ebur128_2pass",
-    "target_lufs_i": -16.0,
+    "target_lufs_i": -14.5,
     "pre_encode_true_peak_ceiling_dbtp": -3.5,
     "true_peak_ceiling_dbtp": -2.0,
     "vo_path": "production/V01_product_demo_9x16/audio/vo_main_tight.wav",

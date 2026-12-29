@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.10.13-beta] - 2026-12-29
+
+### Changed
+- **Cross-Family L1 Blind QA & Dual-Tier Review Sampling**: Clarified in [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) that L1 sequential short-circuit blind QA enforces distinct model families across `Builder`, `Independent Critic A`, and `Cross-Model Critic B` (all three mutually heterogeneous), and unified dual-tier review-sheet sampling (`<=1.0s` + cuts/tail `-200ms`/final frame for standard edits; `0.2s` 5-FPS for 1:1 replicas, matting, and high-motion clips).
+- **Benchmark-Aligned Camera/Cut Branching & Model/Template Hygiene**: Updated [workflow-and-gates.md](skill/ai-video-production/references/workflow-and-gates.md) and [qa-and-postprod.md](skill/ai-video-production/references/qa-and-postprod.md) so single-take runway, static-camera, and smooth-pan benchmarks keep their native pacing without forced hard cuts; removed empirically low-pass models from [capability-routing.md](skill/ai-video-production/references/capability-routing.md), replaced retired `seedance_2_mini` in [storyboard.template.json](skill/ai-video-production/assets/templates/storyboard.template.json), and aligned `target_lufs_i` to `-14.5` in [assembly_spec.template.json](skill/ai-video-production/assets/templates/assembly_spec.template.json) (`802/802` strict tests passing).
+
 ## [0.10.12-beta] - 2026-12-29
 
 ### Added
@@ -168,7 +174,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 - Initial provider-agnostic e-commerce short-form video production Skill (`SKILL.md`, 8 reference manuals, 7 JSON/Markdown templates, 5-primitive adapter contract; `21/21` assertions passing vs `2/21` baseline).
 
-[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...HEAD
+[Unreleased]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.13-beta...HEAD
+[0.10.13-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.12-beta...v0.10.13-beta
 [0.10.12-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.11-beta...v0.10.12-beta
 [0.10.11-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.10-beta...v0.10.11-beta
 [0.10.10-beta]: https://github.com/MOMO0302-02/ai-video-production-skill/compare/v0.10.9-beta...v0.10.10-beta

@@ -12,7 +12,7 @@ description: >-
   standalone BGM sourcing/licensing/cooldown/music remixing (use ai-bgm-production), or
   internal team admin portals, custom publishing pipelines, and proprietary ops workflows.
 metadata:
-  version: 0.10.12-beta
+  version: 0.10.13-beta
   stage: beta
 ---
 

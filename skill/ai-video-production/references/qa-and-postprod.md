@@ -16,13 +16,14 @@
 
 - **产前工具**：`keyframe-gate <img_or_dir> --aspect 9:16 --strip-out <strip.png>` 拦脏首帧；`clip-triage <clip.mp4> --out <triage.png>` 出 5-FPS 条图与 `trim_start_frames`/`trim_end_frames`。
 - **流式逐帧审片**：`scripts/postprod_kit.py review-sheet <final.mp4> --benchmark <bench.mp4> --out-dir <dir> --interval 1.0 --json`
-  （`left_benchmark_right_final`、`<=1.0s`、`<=6` 对/页、`<=600` 样本，含尾帧与末帧，`review_sheet_manifest.json` 验 SHA-256；码 `0` 完整、`1` 缺覆、`2` 失败）。
+  （常规 `<=1.0s` + 切点/尾帧 `-200ms`/末帧，1:1 复刻/抠图/高动态改 `--interval 0.2` 5-FPS；`<=6` 对/页、`<=600` 样本，`review_sheet_manifest.json` 验哈希）。
 - **L1/L2/L3 盲审（`Builder`/`Independent Critic A`/`Optional Cross-Model Critic B`）**：仅喂 `video_topic`、`FORMAT NOTE`、实交字幕与参考图。
-  - **L1 顺序短接**：先 `Critic A`，拒稿立即止损；仅 `APPROVE >= 90` 且 `p0/p1==0` 调 `Critic B`，双过放行；**L2**：零上下文新会话+对抗挑刺+探针；**L3**：标 `HUMAN_REVIEW_REQUIRED`。
+  - **L1 异构顺序短接**：`Critic A` 须与 `Builder` 异模型家族，拒稿止损；仅 `APPROVE>=90` 且 `p0/p1==0` 调与前两者均异族的 `Critic B`，双过放行；
+    **L2**：零上下文异族/独立新会话+探针；**L3**：标 `HUMAN_REVIEW_REQUIRED`。
   - **7 硬否决**：异款 / 塑料脸假光融指 / 偏离对标 / 丑黑框 / 假音效死静音超峰 / 死链仿标 / 无 `0–3s` 钩子或 `2–3` 镜慢动作静物环绕；
     缺陷分 `p0_issues`、`p1_issues`、`minor_notes`（非阻塞不拦 `90+`）。
 - **物理节奏与反慢动作门禁**：交付前须跑物理切镜与动态速度探针，硬拦 `PACING_TOO_STATIC`（覆盖 `<65%` 或 `<4` 镜）、
-  `SLOW_MOTION_PACING_ALERT`（动态 `<55%` 对标）、`SHOT_TOO_LONG_DRAG`（单镜 `>3.5s`）与 `OPENING_HOOK_TOO_STATIC`（前 `3s` 过静），禁仅凭静图放行。
+  `SLOW_MOTION_PACING_ALERT`（`<55%` 对标）、`SHOT_TOO_LONG_DRAG`（单镜 `>3.5s`，对标本身单镜豁免）与 `OPENING_HOOK_TOO_STATIC`（前 `3s` 过静）。
 - **差异复审**：动价格/SKU/链/字幕/口播/BGM/配音/时间轴/尾卡/披露的 `$0` 改动一律重跑专项复核并重绑哈希。
 - **`>=90` 必核 8 点**：① 无关节跳变/多手 ② 局部返修 4 项一致 ③ 无过锐/白闪 ④ 字幕不滞后 ⑤ 左路真独立对标 ⑥ 无禁词占位且算术无误 ⑦ 反 Ken Burns ⑧ `model_count==1` 且超分 `2×` 验字。
 

@@ -127,7 +127,7 @@
       "stage_role": "Hook + mechanical proof",
       "capability": "video.fl2v_physics",
       "preferred_model": "auto_from_provider_config",
-      "fallback_models": ["kling_4_0_keyframe", "seedance_2_mini", "veo_3_1_lite_fl2v"],
+      "fallback_models": ["kling_4_0_keyframe", "minimax_h3", "veo_3_1_lite_fl2v"],
       "resolution": "720p",
       "duration_s": 4,
       "first_frame": "K01_closed_hero",
