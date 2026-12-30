@@ -48,7 +48,7 @@
     "anchor_refs": [
       "SKILL.md",
       "references/capability-routing.md",
-      "references/modes-and-schemas.md"
+      "references/workflow-and-gates.md"
     ],
     "must_include_concepts": [
       "FL2V 首尾帧物理锚点",
@@ -77,8 +77,8 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/modes-and-schemas.md",
-      "references/ecom-verticals-and-conversion.md"
+      "references/workflow-and-gates.md",
+      "references/archetypes.md"
     ],
     "must_include_concepts": [
       "silent_pdp 无音轨校验",
@@ -168,7 +168,7 @@
     "anchor_refs": [
       "SKILL.md",
       "references/ecom-platform-specs.md",
-      "references/image-models-guide.md",
+      "references/model-field-guide.md",
       "references/qa-and-delivery.md"
     ],
     "must_include_concepts": [
@@ -200,7 +200,7 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/image-models-guide.md",
+      "references/model-field-guide.md",
       "references/ecom-platform-specs.md",
       "references/qa-and-delivery.md"
     ],
@@ -230,7 +230,6 @@
     ],
     "anchor_refs": [
       "references/ecom-platform-specs.md",
-      "references/composition-and-typography.md",
       "references/qa-and-delivery.md"
     ],
     "must_include_concepts": [
@@ -264,8 +263,7 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/anti-repeat-and-cooldown.md",
-      "references/catalog-and-ledger-schemas.md"
+      "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
       "多键并集防撞",
@@ -297,8 +295,7 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/trending-sourcing-and-licensing.md",
-      "references/catalog-and-ledger-schemas.md"
+      "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
       "Spark Ads 商用硬拦永不放宽",
@@ -331,7 +328,7 @@
     "anchor_refs": [
       "SKILL.md",
       "references/chorus-cut-ducking-and-qa.md",
-      "references/catalog-and-ledger-schemas.md"
+      "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
       "三段分层音频 QA",
@@ -364,7 +361,7 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/modes-and-schemas.md",
+      "references/workflow-and-gates.md",
       "references/qa-and-delivery.md",
       "references/chorus-cut-ducking-and-qa.md"
     ],
@@ -454,8 +451,7 @@
     "anchor_refs": [
       "SKILL.md",
       "references/localization-cn-and-global.md",
-      "references/localization-and-benchmark.md",
-      "references/genre-mood-and-localization.md"
+      "references/chorus-cut-ducking-and-qa.md"
     ],
     "must_include_concepts": [
       "7 维本地化",
@@ -622,7 +618,7 @@
     "anchor_refs": [
       "SKILL.md",
       "references/capability-routing.md",
-      "references/modes-and-schemas.md"
+      "references/workflow-and-gates.md"
     ],
     "must_include_concepts": [
       "私域核工作台真源与入仓",
@@ -675,7 +671,7 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/trending-sourcing-and-licensing.md",
+      "references/anti-repeat-and-cooldown.md",
       "references/chorus-cut-ducking-and-qa.md"
     ],
     "must_include_concepts": [

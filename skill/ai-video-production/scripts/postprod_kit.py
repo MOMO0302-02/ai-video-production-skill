@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zero-required-dependency post-production environment probe, timeline planner, and media QA CLI.
 
-Subcommands: env | plan | probe | review-sheet | clip-triage | keyframe-gate | scaffold
+Subcommands: env | plan | probe | probe-pacing | review-sheet | clip-triage | keyframe-gate | review-gate | scaffold
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from collections import deque
 import datetime as dt
 import hashlib
 import importlib.util
+import ipaddress
 import json
 import math
 import os
@@ -28,6 +29,7 @@ import uuid
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 VALID_FPS = {24, 25, 30, 60}
 VALID_SCHEMA_VERSIONS = {"1.0", "1.1"}
@@ -41,6 +43,76 @@ VALID_MOTION_PROFILES = {"standard", "stop_motion_replica", "screen_rec"}
 VALID_BACKENDS = {"auto", "pyav", "ffmpeg_cli"}
 VALID_STATIC_CARD_SOURCE_TYPES = {"still_card", "spec_card", "end_card", "title_card"}
 VALID_SEGMENT_SOURCE_TYPES = {"ai_clip", "web_recording", "live_action", "real_footage", "b_roll", "screen_recording"} | VALID_STATIC_CARD_SOURCE_TYPES
+VALID_CAPABILITIES = {
+    "image.realism_reflock", "image.dense_text", "image.brand_commercial",
+    "video.i2v_workhorse", "video.fl2v_physics", "video.r2v_multiref", "video.native_audio_cinema", "video.sandbox_probe",
+    "audio.tts", "audio.bgm_sfx", "post.local_code",
+}
+VALID_UPSCALE_MODES = {"native_720p_or_768P", "low_tier_480p_540p_then_postcut_1080P", "approved_native_hd"}
+NATIVE_HD_VIDEO_RESOLUTIONS = {"1080p", "1440p", "2k", "4k"}
+FLASH_NO_LAST_FRAME_MODELS = ("flash_keyframe", "flash-keyframe", "flash_reference", "flash-reference")
+SOURCING_MODES = {"direct_brand_or_store", "cross_market_same_item", "non_product_exempt"}
+MIN_BENCHMARK_VIEWS = 10000
+PLACEHOLDER_COPY_RE = re.compile(r"\$X\.XX\b|\{\{[^}]*\}\}", re.IGNORECASE)
+CJK_OR_THAI_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0e00-\u0e7f]")
+BANNED_PROMPT_PATTERNS = [
+    re.compile(r"\bwarm\s+golden\b", re.IGNORECASE),
+    re.compile(r"\bgolden\s+hour\s+glow\b", re.IGNORECASE),
+    re.compile(r"\bwarm\s+string\s+lights?\b", re.IGNORECASE),
+    re.compile(r"\bstudio\s+fill(?:\s+light)?\b", re.IGNORECASE),
+    re.compile(r"\bfairy[- ]lights?\b", re.IGNORECASE),
+    re.compile(r"\bcozy\s+warm(?:\s+glow)?\b", re.IGNORECASE),
+    re.compile(r"\bcinematic\s+soft\s+diffused\s+lighting\b", re.IGNORECASE),
+    re.compile(r"\bring\s+light\s+beauty\s+glow\b", re.IGNORECASE),
+    re.compile(r"\bporcelain\s+(?:skin|complexion|face)\b", re.IGNORECASE),
+    re.compile(r"\bflawless\s+skin\b", re.IGNORECASE),
+    re.compile(r"\bmasterpiece\b", re.IGNORECASE),
+    re.compile(r"\bultra[- ]sharp\b", re.IGNORECASE),
+    re.compile(r"\bsmooth\s+gimbal\s+glide\b", re.IGNORECASE),
+    re.compile(r"\bunbranded\b", re.IGNORECASE),
+    re.compile(r"\bmorph(?:ing|ed|s)?\b", re.IGNORECASE),
+    re.compile(r"\bfast\s+zoom\b", re.IGNORECASE),
+    re.compile(r"(?<![A-Za-z0-9])8k(?![A-Za-z0-9])", re.IGNORECASE),
+    re.compile(r"\bdslr\b", re.IGNORECASE),
+    re.compile(r"\bspin(?:ning|s)?\b", re.IGNORECASE),
+    re.compile(r"\b360(?:\s*°|\s*deg(?:ree)?s?)?\b", re.IGNORECASE),
+    re.compile(r"\b(?:TBD|TODO)\b|待补充", re.IGNORECASE),
+]
+PORCELAIN_MATERIAL_WARN_PATTERN = re.compile(r"\bporcelain\b", re.IGNORECASE)
+NARROW_TEMPLATE_COPY_PATTERNS = [
+    re.compile(r"(?<![A-Za-z0-9_])#(?:magsafe|apple\s*watch|applewatch|ipod|lego)\b", re.IGNORECASE),
+    re.compile(r"\bin\s+(?:1|one)\s+second\b", re.IGNORECASE),
+    re.compile(r"\bcompletely\s+flat\b", re.IGNORECASE),
+    re.compile(r"\b(?:TBD|TODO)\b|待补充", re.IGNORECASE),
+]
+PLACEHOLDER_HOSTS = {"example.com", "example.org", "example.net", "test.com", "foo.com", "bar.com", "placeholder.com", "dummy.com", "fake.com", "sample.com", "domain.com", "yourstore.com", "mystore.com", "localhost"}
+SHORTENER_HOSTS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rb.gy", "cutt.ly", "shorturl.at", "rebrand.ly", "amzn.to", "tb.cn", "e.tb.cn", "m.tb.cn", "qr.1688.com", "dwz.cn", "suo.im", "vm.tiktok.com", "vt.tiktok.com"}
+SEARCH_ENGINE_HOSTS = {"google.com", "bing.com", "baidu.com", "yahoo.com", "duckduckgo.com", "yandex.com", "sogou.com"}
+NON_DETAIL_PATH_SEGMENTS = {"search", "s", "find", "query", "browse", "category", "categories", "catalog", "collection", "collections", "tag", "tags", "explore", "discover", "results", "home", "index", "cart", "checkout", "login", "account"}
+MULTI_LEVEL_NON_DETAIL_SEGMENTS = {"search", "find", "query", "results", "category", "categories", "collection", "collections", "catalog", "discover", "explore", "cart", "checkout", "login", "account", "search-results", "search_results"}
+LOCALE_SEGMENT_RE = re.compile(r"^[a-z]{2}(?:-[a-z]{2,4})?$")
+HOST_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+SYNTHETIC_URL_TOKEN_RE = re.compile(r"(?:^|[_-])(placeholder|local[_-]?ref|fake|dummy|mock|unverified|tbd|todo)(?:$|[_-])", re.IGNORECASE)
+PROJECT_VERIFICATION_ERROR_MARKERS = (
+    "verified_product_source_url", "verified_at", "pre_shoot_locked", "heat_verified",
+    "suitability_status='PASS'", "benchmark_template.source_url", "engagement_metrics.views",
+)
+PLATFORM_EXACT_HOSTS: dict[str, set[str]] = {
+    "tiktok": {"tiktok.com"}, "instagram": {"instagram.com"}, "instagram_reels": {"instagram.com"},
+    "facebook": {"facebook.com", "fb.watch"}, "facebook_reels": {"facebook.com", "fb.watch"},
+    "youtube": {"youtube.com", "youtu.be"}, "youtube_shorts": {"youtube.com", "youtu.be"},
+    "douyin": {"douyin.com", "iesdouyin.com"}, "xiaohongshu": {"xiaohongshu.com"},
+    "rednote": {"xiaohongshu.com"}, "etsy": {"etsy.com"},
+}
+PLATFORM_HOST_PATTERNS: dict[str, re.Pattern[str]] = {
+    "amazon": re.compile(r"^(?:[a-z0-9-]+\.)*amazon\.[a-z]{2,3}(?:\.[a-z]{2})?$"),
+    "shopee": re.compile(r"^(?:[a-z0-9-]+\.)*shopee\.[a-z]{2,3}(?:\.[a-z]{2})?$"),
+    "lazada": re.compile(r"^(?:[a-z0-9-]+\.)*lazada\.[a-z]{2,3}(?:\.[a-z]{2})?$"),
+    "shein": re.compile(r"^(?:[a-z0-9-]+\.)*shein\.[a-z]{2,3}(?:\.[a-z]{2})?$"),
+}
+PRODUCT_REF_IMAGE_RE = re.compile(r"(?:^|[/\\_-])(?:sku[_-]?\d+|product[_-]|merch[_-]|packshot|retail[_-]?box|hero[_-]?ref)", re.IGNORECASE)
+SEARCH_QUERY_KEYS = {"k", "q", "query", "keyword", "keywords", "search", "search_query", "wd"}
+PLACEHOLDER_FEATURES = {"tbd", "todo", "same", "match", "ok", "n/a", "none", "placeholder", "待补充"}
 
 TARGET_FILTERS = ("loudnorm", "ebur128", "ass", "subtitles", "drawtext", "overlay")
 COMPLEX_SCRIPT_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0E00-\u0E7F]")
@@ -445,8 +517,6 @@ def collect_env() -> dict[str, Any]:
         cx_pri, cx_st = cx_chain[0], "DETECTED_UNVERIFIED"
     elif pw_ok:
         cx_chain, cx_pri, cx_st = ["chromium_png"], "chromium_png", "REQUIRES_PLAYWRIGHT_BROWSER_OR_FAIL_CLOSED"
-    elif node_bin:
-        cx_chain, cx_pri, cx_st = ["remotion"], "remotion", "REQUIRES_REMOTION_PROJECT_OR_FAIL_CLOSED"
     else:
         cx_pri, cx_st = "manual_cue_only", "BLOCKED_NO_COMPLEX_SHAPER"
 
@@ -1663,17 +1733,887 @@ def cmd_env(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_plan(args: argparse.Namespace) -> int:
-    sp = Path(args.spec)
-    if not sp.exists():
-        print(_dump_json({"valid": False, "errors": [f"File not found: {sp}"]}))
-        return 1
+def _host_matches(host: str, group: set[str]) -> bool:
+    h = host.lower().rstrip(".")
+    return h in group or any(h.endswith("." + d) for d in group)
+
+
+def _canonicalize_url_for_compare(raw_url: str) -> str:
+    parsed = urlsplit(raw_url.strip())
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
     try:
-        spec = load_json_strict(sp.read_text(encoding="utf-8"))
-    except (ValueError, json.JSONDecodeError, OSError) as exc:
-        print(_dump_json({"valid": False, "errors": [f"Invalid JSON: {exc}"]}))
+        port = parsed.port
+    except ValueError:
+        port = None
+    default_port = 80 if scheme == "http" else (443 if scheme == "https" else None)
+    netloc = f"{host}:{port}" if (port is not None and port != default_port) else host
+    norm_path = re.sub(r"/+", "/", parsed.path or "/").rstrip("/") or "/"
+    return f"{scheme}://{netloc}{norm_path}" + (f"?{parsed.query}" if parsed.query else "")
+
+
+def _url_host_matches_platform(raw_url: str, platform_name: str) -> bool:
+    plat = platform_name.strip().lower()
+    if not plat:
+        return True
+    try:
+        host = (urlsplit(raw_url.strip()).hostname or "").strip().lower().rstrip(".")
+    except ValueError:
+        return False
+    if not host:
+        return False
+    if plat in PLATFORM_EXACT_HOSTS:
+        return _host_matches(host, PLATFORM_EXACT_HOSTS[plat])
+    if plat in PLATFORM_HOST_PATTERNS:
+        return bool(PLATFORM_HOST_PATTERNS[plat].fullmatch(host))
+    return True
+
+
+def _validate_detail_url(raw_url: Any, *, field_label: str) -> str | None:
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return f"{field_label} must be a non-empty HTTP(S) URL."
+    url = raw_url.strip()
+    if any(ch.isspace() for ch in url):
+        return f"{field_label} must not contain whitespace: {url!r}."
+    try:
+        parsed = urlsplit(url)
+    except ValueError as exc:
+        return f"{field_label} is not a valid URL ({exc})."
+    if parsed.scheme.lower() not in ("http", "https"):
+        return f"{field_label} must use http:// or https:// scheme (got {parsed.scheme!r})."
+    if parsed.username is not None or parsed.password is not None or "@" in (parsed.netloc or ""):
+        return f"{field_label} must not embed URL credentials."
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        return f"{field_label} has an invalid port ({exc})."
+    if port is not None and not (1 <= port <= 65535):
+        return f"{field_label} has an out-of-range port ({port})."
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or "." not in host or len(host) > 253:
+        return f"{field_label} must include a valid public domain hostname (got {host!r})."
+    try:
+        ipaddress.ip_address(host)
+        return f"{field_label} must not use a raw IP literal ({host!r})."
+    except ValueError:
+        pass
+    labels = host.split(".")
+    if len(labels) < 2 or not all(HOST_LABEL_RE.fullmatch(lbl) for lbl in labels):
+        return f"{field_label} contains malformed hostname label(s) ({host!r})."
+    tld = labels[-1]
+    if len(tld) < 2 or not tld.isalpha() or tld in ("local", "internal", "localhost", "test", "invalid", "example"):
+        return f"{field_label} uses a reserved or placeholder TLD ({host!r})."
+    if _host_matches(host, PLACEHOLDER_HOSTS):
+        return f"{field_label} uses a placeholder domain ({host!r})."
+    if _host_matches(host, SHORTENER_HOSTS):
+        return f"{field_label} uses a URL shortener ({host!r}); provide the canonical direct URL."
+    if _host_matches(host, SEARCH_ENGINE_HOSTS):
+        return f"{field_label} points to a search engine ({host!r}), not a canonical source URL."
+    path = (parsed.path or "").strip()
+    if not path or path == "/":
+        return f"{field_label} points to a bare homepage rather than a detail/video URL."
+    segments = [seg.lower() for seg in path.split("/") if seg]
+    if not segments:
+        return f"{field_label} points to a bare homepage rather than a detail/video URL."
+    if (
+        segments[0] in NON_DETAIL_PATH_SEGMENTS
+        or any(s in MULTI_LEVEL_NON_DETAIL_SEGMENTS or "offer_search" in s or "wholesale-" in s for s in segments)
+        or (len(segments) >= 2 and LOCALE_SEGMENT_RE.fullmatch(segments[0]) and segments[1] in NON_DETAIL_PATH_SEGMENTS)
+    ):
+        return f"{field_label} points to a search/listing/non-detail path ({path!r})."
+    qkeys = {k.lower() for k in parse_qs(parsed.query, keep_blank_values=True).keys()}
+    if qkeys & SEARCH_QUERY_KEYS and any(seg in NON_DETAIL_PATH_SEGMENTS or "search" in seg or seg.endswith((".htm", ".html")) for seg in segments):
+        return f"{field_label} appears to be a search query URL ({path!r})."
+    if any(SYNTHETIC_URL_TOKEN_RE.search(seg) for seg in segments):
+        return f"{field_label} contains a synthetic/placeholder path segment ({path!r}); never fabricate URLs."
+    if _host_matches(host, {"tiktok.com"}) and "video" in segments:
+        vid_idx = segments.index("video")
+        if vid_idx + 1 >= len(segments) or not segments[vid_idx + 1].isdigit():
+            return f"{field_label} TikTok video ID must be numeric (got {path!r}); never fabricate social URLs."
+    return None
+
+
+def _is_valid_iso_date(raw_val: Any) -> bool:
+    if not isinstance(raw_val, str) or not raw_val.strip():
+        return False
+    text = raw_val.strip()
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", text):
+        try:
+            dt.date.fromisoformat(text)
+            return True
+        except ValueError:
+            return False
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = dt.datetime.fromisoformat(text)
+        return parsed.tzinfo is not None and parsed.utcoffset() is not None
+    except ValueError:
+        return False
+
+
+def _parse_schema_ver(ver: object) -> tuple[int, ...] | None:
+    if not isinstance(ver, str) or ver not in VALID_SCHEMA_VERSIONS:
+        return None
+    return tuple(int(p) for p in ver.split("."))
+
+
+def validate_hero_refs(hero: object, *, mode: str = "template", label: str = "hero_refs.json") -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(hero, dict):
+        return {"valid": False, "errors": [f"{label} must be a JSON object."], "warnings": []}
+    items = hero.get("items")
+    if not isinstance(items, list) or not items:
+        errors.append(f"{label} must contain a non-empty 'items' array.")
+    else:
+        for idx, item in enumerate(items):
+            if not isinstance(item, dict):
+                errors.append(f"{label} items[{idx}] must be an object.")
+                continue
+            if "watermark_free" in item and not isinstance(item.get("watermark_free"), bool):
+                errors.append(f"{label} items[{idx}].watermark_free must be a boolean when provided.")
+            min_edge = item.get("min_short_edge_px")
+            if not _is_num(min_edge) or float(min_edge) < 600:
+                errors.append(f"{label} items[{idx}].min_short_edge_px must be >= 600.")
+            src_u = str(item.get("source_url") or "").strip()
+            if not src_u and item.get("brand_text_2x_verified") is True:
+                warnings.append(
+                    f"{label} items[{idx}].brand_text_2x_verified=true while source_url is empty; "
+                    "keep false unless an explicit 2x zoomed crop inspection on verified SKU photos was completed."
+                )
+    return {"valid": not errors, "errors": errors, "warnings": warnings}
+
+
+def _validate_storyboard_sourcing(sb: dict[str, Any], errors: list[str], *, mode: str, label: str) -> str | None:
+    sv = sb.get("sourcing_verification")
+    if sv is None:
+        if mode == "project":
+            errors.append(f"{label} project mode requires sourcing_verification.")
+        return None
+    if not isinstance(sv, dict):
+        errors.append(f"{label} sourcing_verification must be an object.")
+        return None
+    sv_mode = sv.get("mode")
+    if sv_mode not in SOURCING_MODES:
+        errors.append(f"{label} sourcing_verification.mode must be one of {sorted(SOURCING_MODES)}, got {sv_mode!r}.")
+        return None
+    items = sv.get("items")
+    if not isinstance(items, list):
+        errors.append(f"{label} sourcing_verification.items must be a list.")
+        return sv_mode
+    seen_ids: set[str] = set()
+    for idx, it in enumerate(items):
+        if not isinstance(it, dict):
+            errors.append(f"{label} sourcing_verification.items[{idx}] must be an object.")
+            continue
+        iid = it.get("item_id")
+        if not isinstance(iid, str) or not iid.strip():
+            errors.append(f"{label} sourcing_verification.items[{idx}].item_id must be non-empty.")
+        elif iid.strip() in seen_ids:
+            errors.append(f"{label} sourcing_verification.items duplicate item_id: {iid!r}.")
+        else:
+            seen_ids.add(iid.strip())
+        if "same_item_visual_match_verified" in it and not isinstance(it["same_item_visual_match_verified"], bool):
+            errors.append(f"{label} sourcing_verification.items[{idx}].same_item_visual_match_verified must be boolean.")
+        feats = it.get("same_item_match_features")
+        if feats is not None and (not isinstance(feats, list) or not all(isinstance(x, str) for x in feats)):
+            errors.append(f"{label} sourcing_verification.items[{idx}].same_item_match_features must be a list of strings.")
+    if mode != "project":
+        return sv_mode
+    raw_fi = sb.get("featured_items")
+    featured_ids = [x.strip() for x in (raw_fi if isinstance(raw_fi, list) else []) if isinstance(x, str) and x.strip()]
+    bt = sb.get("benchmark_template") if isinstance(sb.get("benchmark_template"), dict) else {}
+    if sv_mode == "non_product_exempt":
+        if featured_ids or items or bt.get("track") != "non_product_exempt":
+            errors.append(f"{label} sourcing_verification.mode='non_product_exempt' is forbidden when featured_items/items are non-empty or benchmark_template.track != 'non_product_exempt'.")
+        mc_ex = sb.get("market_context") if isinstance(sb.get("market_context"), dict) else {}
+        if sb.get("is_commercial") is True or mc_ex.get("is_commercial") is True or bool(str(mc_ex.get("ad_disclosure_tag") or "").strip()):
+            errors.append(f"{label} sourcing_verification.mode='non_product_exempt' is forbidden when commercial/ad_disclosure evidence is present.")
+        for sales_k in ("products", "sku_ids", "product_ref_images", "hero_refs", "sales_evidence", "commerce_links", "product_urls"):
+            sv_extra = sb.get(sales_k)
+            if (isinstance(sv_extra, (list, dict)) and len(sv_extra) > 0) or (isinstance(sv_extra, str) and sv_extra.strip()):
+                errors.append(f"{label} sourcing_verification.mode='non_product_exempt' is forbidden when '{sales_k}' is non-empty.")
+        for kf in sb.get("keyframes") or []:
+            if isinstance(kf, dict):
+                for ref in kf.get("refs") or []:
+                    if isinstance(ref, str) and not ref.startswith("@keyframe:") and PRODUCT_REF_IMAGE_RE.search(ref):
+                        errors.append(f"{label} sourcing_verification.mode='non_product_exempt' forbids product/SKU reference image '{ref}' in keyframes.")
+        for wc in sb.get("web_clips") or []:
+            if isinstance(wc, dict) and ("three_way_parity_verified" in wc or PRODUCT_REF_IMAGE_RE.search(str(wc.get("src") or ""))):
+                errors.append(f"{label} sourcing_verification.mode='non_product_exempt' forbids product PDP web_clips verification evidence.")
+        return sv_mode
+    if not featured_ids:
+        errors.append(f"{label} project mode requires non-empty featured_items for sourcing_verification.mode={sv_mode!r}.")
+    if not items:
+        errors.append(f"{label} project mode requires non-empty sourcing_verification.items for mode={sv_mode!r}.")
+        return sv_mode
+    if missing_fi := sorted(set(featured_ids) - seen_ids):
+        errors.append(f"{label} sourcing_verification.items missing featured_items SKU(s): {missing_fi}.")
+    if extra_fi := (sorted(seen_ids - set(featured_ids)) if featured_ids else []):
+        errors.append(f"{label} sourcing_verification.items has unknown item_id(s) not in featured_items: {extra_fi}.")
+    for idx, it in enumerate(items):
+        if not isinstance(it, dict):
+            continue
+        pfx = f"{label} sourcing_verification.items[{idx}]"
+        if u_err := _validate_detail_url(it.get("verified_product_source_url"), field_label=f"{pfx}.verified_product_source_url"):
+            errors.append(u_err)
+        if not _is_valid_iso_date(it.get("verified_at")):
+            errors.append(f"{pfx}.verified_at must be a valid ISO-8601 date or tz-aware timestamp.")
+        if sv_mode == "cross_market_same_item":
+            ov_err = _validate_detail_url(it.get("overseas_hot_source_url"), field_label=f"{pfx}.overseas_hot_source_url")
+            if ov_err:
+                errors.append(ov_err)
+            u1, u2 = str(it.get("verified_product_source_url") or "").strip(), str(it.get("overseas_hot_source_url") or "").strip()
+            if u1 and u2 and not u_err and not ov_err and _canonicalize_url_for_compare(u1) == _canonicalize_url_for_compare(u2):
+                errors.append(f"{pfx}: verified_product_source_url and overseas_hot_source_url must not resolve to the same URL.")
+            if it.get("same_item_visual_match_verified") is not True:
+                errors.append(f"{pfx}.same_item_visual_match_verified must strictly be true for cross_market_same_item.")
+            feats = it.get("same_item_match_features")
+            valid_feats = [f.strip() for f in (feats if isinstance(feats, list) else []) if isinstance(f, str) and len(f.strip()) >= 3 and f.strip().lower() not in PLACEHOLDER_FEATURES]
+            if not valid_feats:
+                errors.append(f"{pfx}.same_item_match_features must contain at least one concrete physical feature (>=3 chars).")
+    return sv_mode
+
+
+def validate_storyboard(sb: object, *, mode: str = "template", label: str = "storyboard.json") -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(sb, dict):
+        return {"valid": False, "errors": [f"{label} must be a JSON object."], "warnings": warnings}
+    schema_ver = sb.get("schema_version", "1.0")
+    ver_tuple = _parse_schema_ver(schema_ver)
+    if ver_tuple is None:
+        errors.append(f"{label} schema_version must be one of {sorted(VALID_SCHEMA_VERSIONS)}, got {schema_ver!r}.")
+        ver_tuple = (1, 0)
+    for req_s in ("video_id", "archetype_or_format", "aspect_ratio", "target_resolution"):
+        if not isinstance(sb.get(req_s), str) or not sb[req_s].strip():
+            errors.append(f"{label} {req_s} must be a non-empty string.")
+    if not _is_int(sb.get("target_fps")) or sb["target_fps"] not in VALID_FPS:
+        errors.append(f"{label} target_fps must be one of {sorted(VALID_FPS)}, got {sb.get('target_fps')!r}.")
+    if not _is_num(sb.get("target_duration_s")) or float(sb["target_duration_s"]) <= 0:
+        errors.append(f"{label} target_duration_s must be > 0.")
+    if sb.get("audio_mode") not in VALID_AUDIO_MODES:
+        errors.append(f"{label} audio_mode must be in {sorted(VALID_AUDIO_MODES)}, got {sb.get('audio_mode')!r}.")
+    if "single_model_lock" in sb and not isinstance(sb.get("single_model_lock"), bool):
+        errors.append(f"{label} single_model_lock must be a boolean when provided.")
+    approved_hd_override = False
+    if "upscale_plan" in sb:
+        up = sb.get("upscale_plan")
+        if not isinstance(up, dict):
+            errors.append(f"{label} upscale_plan must be an object when provided.")
+        else:
+            if up.get("mode") not in VALID_UPSCALE_MODES:
+                errors.append(f"{label} upscale_plan.mode must be one of {sorted(VALID_UPSCALE_MODES)}, got {up.get('mode')!r}.")
+            up_ov = up.get("approved_native_hd_override")
+            if not isinstance(up_ov, bool):
+                errors.append(f"{label} upscale_plan.approved_native_hd_override must be a boolean.")
+            else:
+                approved_hd_override = up_ov
+            for cost_k in ("est_cost", "v2a_est"):
+                if cost_k in up and up.get(cost_k) is not None and (not _is_num(up[cost_k]) or float(up[cost_k]) < 0):
+                    errors.append(f"{label} upscale_plan.{cost_k} must be a non-negative finite number.")
+    bt = sb.get("benchmark_template")
+    if bt is not None:
+        if not isinstance(bt, dict):
+            errors.append(f"{label} benchmark_template must be an object when provided.")
+        else:
+            ss = bt.get("suitability_status")
+            if ss is not None and ss not in ("PENDING", "PASS", "FAIL"):
+                errors.append(f"{label} benchmark_template.suitability_status must be PENDING/PASS/FAIL, got {ss!r}.")
+            for bk in ("pixel_copy_free_verified", "pre_shoot_locked", "heat_verified", "cold_sku_swap_candidate"):
+                if bk in bt and not isinstance(bt.get(bk), bool):
+                    errors.append(f"{label} benchmark_template.{bk} must be a boolean.")
+            if bt.get("cold_sku_swap_candidate") is True and (bt.get("heat_verified") is True or ss == "PASS"):
+                errors.append(f"{label} benchmark_template.cold_sku_swap_candidate=true contradicts heat_verified={bt.get('heat_verified')!r}/suitability_status={ss!r}.")
+            if "comment_pain_points" in bt:
+                cpp = bt.get("comment_pain_points")
+                if not isinstance(cpp, list) or not all(isinstance(x, str) for x in cpp):
+                    errors.append(f"{label} benchmark_template.comment_pain_points must be a list of strings.")
+    sv_mode = _validate_storyboard_sourcing(sb, errors, mode=mode, label=label)
+    if mode == "project":
+        raw_fi_proj = sb.get("featured_items")
+        has_featured = isinstance(raw_fi_proj, list) and any(isinstance(x, str) and x.strip() for x in raw_fi_proj)
+        if not isinstance(bt, dict):
+            errors.append(f"{label} project mode requires a benchmark_template object (or track='non_product_exempt').")
+        elif bt.get("track") == "non_product_exempt":
+            if has_featured or sv_mode != "non_product_exempt":
+                errors.append(f"{label} project mode forbids benchmark_template.track='non_product_exempt' when featured_items is non-empty or sourcing_verification.mode != 'non_product_exempt'.")
+        else:
+            if bt.get("pre_shoot_locked") is not True:
+                errors.append(f"{label} project mode requires benchmark_template.pre_shoot_locked=true.")
+            if bt.get("heat_verified") is not True:
+                errors.append(f"{label} project mode requires benchmark_template.heat_verified=true.")
+            if bt.get("suitability_status") != "PASS":
+                errors.append(f"{label} project mode requires benchmark_template.suitability_status='PASS'.")
+            if bt.get("cold_sku_swap_candidate") is not False:
+                errors.append(f"{label} project mode requires benchmark_template.cold_sku_swap_candidate=false.")
+            url_err = _validate_detail_url(bt.get("source_url"), field_label=f"{label} benchmark_template.source_url")
+            if url_err:
+                errors.append(url_err)
+            else:
+                src_plat = bt.get("source_platform")
+                if not isinstance(src_plat, str) or not src_plat.strip():
+                    errors.append(f"{label} project mode requires non-empty benchmark_template.source_platform.")
+                elif not _url_host_matches_platform(str(bt.get("source_url")), src_plat):
+                    errors.append(f"{label} benchmark_template.source_url host does not match declared source_platform {src_plat!r}.")
+            em = bt.get("engagement_metrics")
+            views = em.get("views") if isinstance(em, dict) else None
+            views_hidden = isinstance(em, dict) and em.get("views_hidden_by_platform") is True
+            hidden_note = str(em.get("views_hidden_reason") or "").strip() if isinstance(em, dict) else ""
+            likes = em.get("likes") if isinstance(em, dict) else None
+            comments = em.get("comments") if isinstance(em, dict) else None
+            if views is not None:
+                if not _is_int(views) or views < MIN_BENCHMARK_VIEWS:
+                    errors.append(f"{label} project mode requires strict integer benchmark_template.engagement_metrics.views >= {MIN_BENCHMARK_VIEWS} (got {views!r}).")
+            elif views_hidden and len(hidden_note) >= 10 and ((_is_int(likes) and likes >= 500) or (_is_int(comments) and comments >= 50)):
+                pass
+            else:
+                errors.append(f"{label} project mode requires strict integer benchmark_template.engagement_metrics.views >= {MIN_BENCHMARK_VIEWS} (or explicit views_hidden_by_platform=true with views_hidden_reason and >=500 likes or >=50 comments).")
+    mc = sb.get("market_context")
+    if "market_context" in sb and not isinstance(mc, dict):
+        errors.append(f"{label} market_context must be an object when present.")
+    elif isinstance(mc, dict) and mc:
+        for req_s in ("target_country", "target_platform", "language_locale"):
+            if not isinstance(mc.get(req_s), str) or not mc[req_s].strip():
+                errors.append(f"{label} market_context.{req_s} must be a non-empty string.")
+        if mc.get("trend_hook_strategy") is not None and mc.get("trend_hook_strategy") not in ("evergreen_core", "timely_trend_hook"):
+            errors.append(f"{label} market_context.trend_hook_strategy invalid: {mc.get('trend_hook_strategy')!r}.")
+        for sk in ("holiday_or_seasonal_hook", "cultural_setting_details", "bgm_cultural_fit", "ad_disclosure_tag"):
+            if sk in mc and not isinstance(mc.get(sk), str):
+                errors.append(f"{label} market_context.{sk} must be a string.")
+        for lk in ("local_meme_or_slang", "taboo_checklist"):
+            if lk in mc and (not isinstance(mc.get(lk), list) or not all(isinstance(x, str) for x in mc.get(lk))):
+                errors.append(f"{label} market_context.{lk} must be a list of strings.")
+    if mode == "project":
+        if not isinstance(mc, dict) or not mc:
+            errors.append(f"{label} project mode requires a non-empty market_context object.")
+        elif ver_tuple >= (1, 1):
+            for rk in ("cultural_setting_details", "bgm_cultural_fit"):
+                if not isinstance(mc.get(rk), str) or not mc[rk].strip():
+                    errors.append(f"{label} project mode requires non-empty market_context.{rk}.")
+        if (isinstance(mc, dict) and mc.get("is_commercial") is True) or sb.get("is_commercial") is True:
+            ad_tag = mc.get("ad_disclosure_tag") if isinstance(mc, dict) else None
+            if not isinstance(ad_tag, str) or not ad_tag.strip():
+                errors.append(f"{label} project mode requires non-empty market_context.ad_disclosure_tag for commercial content.")
+    cc = sb.get("compliance_check")
+    if cc is not None:
+        if not isinstance(cc, dict):
+            errors.append(f"{label} compliance_check must be an object when provided.")
+        else:
+            for k, v in cc.items():
+                if not isinstance(v, bool):
+                    errors.append(f"{label} compliance_check.{k} must be boolean.")
+    bs = sb.get("budget_summary")
+    if not isinstance(bs, dict):
+        errors.append(f"{label} must contain a 'budget_summary' object.")
+    else:
+        nums = [bs.get(k) for k in ("image_est", "video_est", "audio_est", "total_est", "cap_limit")]
+        if not all(_is_num(x) and float(x) >= 0 for x in nums):
+            errors.append(f"{label} budget_summary est/cap fields must be non-negative finite numbers.")
+        else:
+            expected_total = float(bs["image_est"]) + float(bs["video_est"]) + float(bs["audio_est"])
+            if abs(expected_total - float(bs["total_est"])) > 1e-6:
+                errors.append(f"{label} budget_summary.total_est ({bs['total_est']}) != sum ({expected_total}).")
+            if float(bs["cap_limit"]) < float(bs["total_est"]) - 1e-6:
+                errors.append(f"{label} budget_summary.cap_limit must be >= total_est.")
+        if "v2a_est" in bs and bs.get("v2a_est") is not None and (not _is_num(bs["v2a_est"]) or float(bs["v2a_est"]) < 0):
+            errors.append(f"{label} budget_summary.v2a_est must be a non-negative finite number.")
+    vo = sb.get("voiceover")
+    if isinstance(vo, dict) and vo.get("enabled") is True:
+        if vo.get("capability") not in VALID_CAPABILITIES:
+            errors.append(f"{label} voiceover.capability invalid: {vo.get('capability')!r}.")
+        script = vo.get("script")
+        if not isinstance(script, str) or not script.strip():
+            errors.append(f"{label} voiceover.script must be a non-empty string when voiceover.enabled=true.")
+        else:
+            cc_val = vo.get("char_count")
+            if not _is_int(cc_val) or cc_val != len(script):
+                errors.append(f"{label} voiceover.char_count ({cc_val!r}) != len(script) ({len(script)}).")
+            is_cjk_thai = bool(CJK_OR_THAI_RE.search(script))
+            wc_val = vo.get("word_count")
+            if "word_count" in vo and wc_val is not None:
+                expected_wc = len(script.split())
+                if not _is_int(wc_val) or wc_val <= 0 or (not is_cjk_thai and expected_wc >= 1 and wc_val != expected_wc):
+                    errors.append(f"{label} voiceover.word_count ({wc_val!r}) != expected word count ({expected_wc}).")
+            for pat in NARROW_TEMPLATE_COPY_PATTERNS:
+                if m := pat.search(script):
+                    errors.append(f"{label} voiceover.script contains banned template phrase: '{m.group(0)}'.")
+            if mode == "project":
+                if pm := PLACEHOLDER_COPY_RE.search(script):
+                    errors.append(f"{label} voiceover.script contains unreplaced placeholder: '{pm.group(0)}'.")
+                if not is_cjk_thai:
+                    avail_s = vo.get("available_vo_s")
+                    if not _is_num(avail_s) or float(avail_s) <= 0:
+                        avail_s = sb.get("target_duration_s")
+                    if _is_num(avail_s) and float(avail_s) > 0:
+                        locale = str(mc.get("language_locale") or "").strip().lower() if isinstance(mc, dict) else ""
+                        max_wpm = 155.0 if (locale.startswith("es-") or locale == "es") else 145.0
+                        actual_wc = len(script.split())
+                        wpm = actual_wc / (float(avail_s) / 60.0)
+                        if wpm > max_wpm + 1e-6:
+                            errors.append(f"{label} voiceover speaking rate {wpm:.1f} WPM exceeds limit {max_wpm:.0f} WPM ({actual_wc} words in {float(avail_s):.2f}s).")
+    elif isinstance(vo, dict) and vo.get("enabled") is False:
+        if _is_num(vo.get("est_cost")) and float(vo["est_cost"]) > 0:
+            errors.append(f"{label} disabled voiceover must not carry positive est_cost ({vo.get('est_cost')}).")
+    bgm_obj = sb.get("bgm")
+    if isinstance(bgm_obj, dict):
+        if bgm_obj.get("enabled") is True and bgm_obj.get("capability") not in VALID_CAPABILITIES:
+            errors.append(f"{label} bgm.capability invalid: {bgm_obj.get('capability')!r}.")
+        elif bgm_obj.get("enabled") is False and _is_num(bgm_obj.get("est_cost")) and float(bgm_obj["est_cost"]) > 0:
+            errors.append(f"{label} disabled bgm must not carry positive est_cost ({bgm_obj.get('est_cost')}).")
+        for sk in ("cultural_fit", "batch_allocation_id"):
+            if sk in bgm_obj and not isinstance(bgm_obj.get(sk), str):
+                errors.append(f"{label} bgm.{sk} must be a string.")
+        if "intro_skip_s" in bgm_obj and (not _is_num(bgm_obj.get("intro_skip_s")) or float(bgm_obj["intro_skip_s"]) < 0):
+            errors.append(f"{label} bgm.intro_skip_s must be a non-negative finite number.")
+        if "seasonal_safe" in bgm_obj and not isinstance(bgm_obj.get("seasonal_safe"), bool):
+            errors.append(f"{label} bgm.seasonal_safe must be a boolean.")
+    kfs = sb.get("keyframes")
+    kf_ids: set[str] = set()
+    kf_parents: dict[str, list[str]] = {}
+    img_item_sum, has_img_items = 0.0, False
+    if not isinstance(kfs, list) or not kfs:
+        errors.append(f"{label} must contain a non-empty 'keyframes' array.")
+    else:
+        for idx, kf in enumerate(kfs):
+            if not isinstance(kf, dict):
+                errors.append(f"{label} keyframes[{idx}] must be an object.")
+                continue
+            kid = kf.get("id")
+            if not isinstance(kid, str) or not kid.strip():
+                errors.append(f"{label} keyframes[{idx}].id must be non-empty.")
+                continue
+            if kid in kf_ids:
+                errors.append(f"{label} duplicate keyframe id '{kid}'.")
+                continue
+            kf_ids.add(kid)
+            if not isinstance(kf.get("capability"), str) or kf.get("capability") not in VALID_CAPABILITIES:
+                errors.append(f"{label} keyframe '{kid}'.capability invalid: {kf.get('capability')!r}.")
+            if not isinstance(kf.get("prompt"), str) or not kf["prompt"].strip():
+                errors.append(f"{label} keyframe '{kid}'.prompt must be a non-empty string.")
+            refs = kf.get("refs")
+            if "refs" in kf and not isinstance(refs, list):
+                errors.append(f"{label} keyframe '{kid}'.refs must be a list when provided.")
+                refs = []
+            parents: list[str] = []
+            for r_idx, ref in enumerate(refs or []):
+                if not isinstance(ref, str):
+                    errors.append(f"{label} keyframe '{kid}'.refs[{r_idx}] must be a string.")
+                elif ref.startswith("@keyframe:"):
+                    parents.append(ref.split(":", 1)[1])
+            kf_parents[kid] = parents
+            if "est_cost" in kf and kf.get("est_cost") is not None:
+                if not _is_num(kf["est_cost"]) or float(kf["est_cost"]) < 0:
+                    errors.append(f"{label} keyframe '{kid}'.est_cost must be >= 0.")
+                else:
+                    has_img_items = True
+                    img_item_sum += float(kf["est_cost"])
+            elif mode == "project":
+                errors.append(f"{label} project mode requires explicit non-negative numeric keyframe '{kid}'.est_cost.")
+        for kid, parents in kf_parents.items():
+            for p in parents:
+                if p not in kf_ids:
+                    errors.append(f"{label} keyframe '{kid}' references missing '@keyframe:{p}'.")
+        reported_cycles: set[str] = set()
+        def _hop_depth(node: str, visiting: set[str]) -> int:
+            if node in visiting:
+                if node not in reported_cycles:
+                    reported_cycles.add(node)
+                    errors.append(f"{label} circular @keyframe reference involving '{node}'.")
+                return 99
+            ps = [p for p in kf_parents.get(node, []) if p in kf_ids]
+            if not ps:
+                return 0
+            visiting.add(node)
+            d = 1 + max(_hop_depth(p, visiting) for p in ps)
+            visiting.remove(node)
+            return d
+        for kid in sorted(kf_ids):
+            depth = _hop_depth(kid, set())
+            if 2 < depth < 99:
+                errors.append(f"{label} keyframe '{kid}' exceeds max 2-hop star anchor chain (depth={depth}).")
+    la = sb.get("lighting_anchor")
+    if not isinstance(la, dict):
+        errors.append(f"{label} must contain a 'lighting_anchor' object.")
+    elif not isinstance(la.get("anchor_keyframe_id"), str) or la.get("anchor_keyframe_id") not in kf_ids:
+        errors.append(f"{label} lighting_anchor.anchor_keyframe_id '{la.get('anchor_keyframe_id')}' not found in keyframes.")
+    vids = sb.get("videos")
+    vid_ids: set[str] = set()
+    vid_item_sum, has_vid_items = 0.0, False
+    if vids is not None and not isinstance(vids, list):
+        errors.append(f"{label} videos must be a list.")
+        vids = []
+    if isinstance(vids, list):
+        for idx, v in enumerate(vids):
+            if not isinstance(v, dict):
+                errors.append(f"{label} videos[{idx}] must be an object.")
+                continue
+            vid_id = v.get("id")
+            if not isinstance(vid_id, str) or not vid_id.strip():
+                errors.append(f"{label} videos[{idx}].id must be a non-empty string.")
+            elif vid_id.strip() in vid_ids:
+                errors.append(f"{label} duplicate video id '{vid_id.strip()}'.")
+            else:
+                vid_ids.add(vid_id.strip())
+            if not isinstance(v.get("first_frame"), str) or v.get("first_frame") not in kf_ids:
+                errors.append(f"{label} videos[{idx}].first_frame '{v.get('first_frame')}' not found in keyframes.")
+            if not isinstance(v.get("capability"), str) or v.get("capability") not in VALID_CAPABILITIES:
+                errors.append(f"{label} videos[{idx}].capability invalid: {v.get('capability')!r}.")
+            if not isinstance(v.get("prompt"), str) or not v["prompt"].strip():
+                errors.append(f"{label} videos[{idx}].prompt must be a non-empty string.")
+            vres = v.get("resolution")
+            if isinstance(vres, str) and vres.strip().lower() in NATIVE_HD_VIDEO_RESOLUTIONS and not approved_hd_override:
+                errors.append(f"{label} videos[{idx}].resolution '{vres}' requires upscale_plan.approved_native_hd_override=true.")
+            lf = v.get("last_frame")
+            if v.get("capability") == "video.fl2v_physics":
+                if not isinstance(lf, str) or not lf.strip():
+                    errors.append(f"{label} videos[{idx}] uses video.fl2v_physics and must specify a non-empty last_frame.")
+                for mk in ("preferred_model", "model"):
+                    mv = v.get(mk)
+                    if isinstance(mv, str) and any(tok in mv.strip().lower() for tok in FLASH_NO_LAST_FRAME_MODELS):
+                        errors.append(f"{label} videos[{idx}].{mk} '{mv}' cannot be used with video.fl2v_physics (no last_frame lock).")
+            if lf is not None and lf != "" and (not isinstance(lf, str) or lf not in kf_ids):
+                errors.append(f"{label} videos[{idx}].last_frame '{lf}' not found in keyframes.")
+            if "duration_s" in v and (not _is_num(v.get("duration_s")) or float(v["duration_s"]) <= 0):
+                errors.append(f"{label} videos[{idx}].duration_s must be > 0.")
+            if "est_cost" in v and v.get("est_cost") is not None:
+                if not _is_num(v["est_cost"]) or float(v["est_cost"]) < 0:
+                    errors.append(f"{label} videos[{idx}].est_cost must be >= 0.")
+                else:
+                    has_vid_items = True
+                    vid_item_sum += float(v["est_cost"])
+            elif mode == "project":
+                errors.append(f"{label} project mode requires explicit non-negative numeric videos[{idx}].est_cost.")
+        if mode == "project" and len(vids) > 0:
+            pvm = sb.get("primary_video_model")
+            pvm_valid = isinstance(pvm, str) and bool(pvm.strip()) and pvm.strip() != "auto_from_provider_config"
+            if not pvm_valid:
+                errors.append(f"{label} project mode requires a concrete primary_video_model (forbids 'auto_from_provider_config').")
+            if sb.get("single_model_lock") is not True:
+                errors.append(f"{label} project mode requires single_model_lock=true when videos is non-empty.")
+            if pvm_valid:
+                pvm_s = pvm.strip()
+                for idx, v in enumerate(vids):
+                    if not isinstance(v, dict):
+                        continue
+                    exc_ok = v.get("single_model_exception_approved") is True and isinstance(v.get("single_model_exception_reason"), str) and bool(v["single_model_exception_reason"].strip())
+                    shot_models = [(mk, v.get(mk)) for mk in ("preferred_model", "model") if mk in v and v.get(mk) is not None]
+                    if not shot_models:
+                        if not exc_ok:
+                            errors.append(f"{label} project mode videos[{idx}] must declare preferred_model or model matching primary_video_model '{pvm_s}'.")
+                    else:
+                        for mk, mv in shot_models:
+                            if (not isinstance(mv, str) or mv.strip() != pvm_s) and not exc_ok:
+                                errors.append(f"{label} videos[{idx}].{mk} ({mv!r}) does not match primary_video_model '{pvm_s}' without approved exception.")
+    if isinstance(bs, dict) and all(_is_num(bs.get(k)) for k in ("image_est", "video_est", "audio_est")):
+        if has_img_items and abs(img_item_sum - float(bs["image_est"])) > 1e-6:
+            errors.append(f"{label} budget_summary.image_est ({bs['image_est']}) != sum(keyframes[*].est_cost) ({img_item_sum}).")
+        if has_vid_items and abs(vid_item_sum - float(bs["video_est"])) > 1e-6:
+            errors.append(f"{label} budget_summary.video_est ({bs['video_est']}) != sum(videos[*].est_cost) ({vid_item_sum}).")
+        audio_items = [sb.get(k) for k in ("voiceover", "bgm") if isinstance(sb.get(k), dict) and sb[k].get("enabled") is not False and "est_cost" in sb[k]]
+        if audio_items and all(_is_num(x.get("est_cost")) for x in audio_items):
+            aud_sum = sum(float(x["est_cost"]) for x in audio_items)
+            if abs(aud_sum - float(bs["audio_est"])) > 1e-6:
+                errors.append(f"{label} budget_summary.audio_est ({bs['audio_est']}) != sum(enabled voiceover/bgm est_cost) ({aud_sum}).")
+        elif not audio_items and float(bs["audio_est"]) > 1e-6:
+            errors.append(f"{label} budget_summary.audio_est ({bs['audio_est']}) must be 0 when voiceover and bgm are disabled.")
+    prompt_blobs = [str(kf.get("prompt", "")) for kf in (kfs or []) if isinstance(kf, dict)] + [f"{v.get('prompt', '')}\n{v.get('fallback_prompt', '')}" for v in (vids or []) if isinstance(v, dict)]
+    joined = "\n".join(prompt_blobs)
+    for pat in BANNED_PROMPT_PATTERNS:
+        if m := pat.search(joined):
+            errors.append(f"{label} prompt contains banned stem: '{m.group(0)}'.")
+    if not any("porcelain" in e.lower() for e in errors):
+        if m_porc := PORCELAIN_MATERIAL_WARN_PATTERN.search(joined):
+            warnings.append(f"{label} prompt contains bare '{m_porc.group(0)}' (allowed only when describing real ceramic product, forbidden for skin/texture).")
+    return {"valid": not errors, "errors": errors, "warnings": warnings}
+
+
+def validate_provider_config(pc: object, *, label: str = "provider_config.json") -> dict[str, Any]:
+    errors: list[str] = []
+    if not isinstance(pc, dict):
+        return {"valid": False, "errors": [f"{label} must be a JSON object."], "warnings": []}
+    bg = pc.get("budget_guard")
+    if not isinstance(bg, dict):
+        errors.append(f"{label} must contain a 'budget_guard' object.")
+    else:
+        if bg.get("require_user_approval_before_paid_run") is not True:
+            errors.append(f"{label} budget_guard.require_user_approval_before_paid_run must strictly be boolean true.")
+        max_att = bg.get("max_generation_attempts_per_shot", bg.get("max_retries_per_shot"))
+        if not _is_int(max_att) or not (1 <= max_att <= 3):
+            errors.append(f"{label} budget_guard max attempts/retries per shot must be int in [1, 3], got {max_att!r}.")
+        stop_fail = bg.get("stop_after_consecutive_same_spot_failures")
+        if not _is_int(stop_fail) or not (1 <= stop_fail <= 2):
+            errors.append(f"{label} budget_guard.stop_after_consecutive_same_spot_failures must be int in [1, 2], got {stop_fail!r}.")
+        cap_mult = bg.get("default_cap_multiplier")
+        if not _is_num(cap_mult) or float(cap_mult) < 1.0:
+            errors.append(f"{label} budget_guard.default_cap_multiplier must be >= 1.0, got {cap_mult!r}.")
+    providers = pc.get("providers")
+    if not isinstance(providers, dict) or not providers:
+        errors.append(f"{label} must contain a non-empty 'providers' object.")
+        return {"valid": False, "errors": errors, "warnings": []}
+    declared = set(providers.keys())
+    sandbox_only = {k for k, v in providers.items() if isinstance(v, dict) and v.get("sandbox_probe_only") is True}
+    for k, v in providers.items():
+        if isinstance(v, dict):
+            if v.get("overflow_to_paid_when_busy") is True and v.get("require_approval_before_paid_overflow") is not True:
+                errors.append(f"{label} providers['{k}'].overflow_to_paid_when_busy=true requires require_approval_before_paid_overflow=true.")
+            if isinstance(v.get("error_classification_precedence"), list):
+                prec = v["error_classification_precedence"]
+                if "safety_policy" in prec and "invalid_input" in prec and prec.index("safety_policy") > prec.index("invalid_input"):
+                    errors.append(f"{label} providers['{k}'] must rank 'safety_policy' before 'invalid_input'.")
+    cb = pc.get("capability_bindings")
+    if not isinstance(cb, dict) or not cb:
+        errors.append(f"{label} must contain a non-empty 'capability_bindings' object.")
+        return {"valid": False, "errors": errors, "warnings": []}
+    for cap, bindings in cb.items():
+        if not isinstance(bindings, list) or not bindings:
+            errors.append(f"{label} capability_bindings['{cap}'] must be a non-empty array.")
+            continue
+        for entry in bindings:
+            if not isinstance(entry, str) or not entry.strip():
+                errors.append(f"{label} capability_bindings['{cap}'] entries must be non-empty strings.")
+                continue
+            prefix = entry.split(":", 1)[0]
+            if prefix not in declared:
+                errors.append(f"{label} capability_bindings['{cap}'] references undeclared provider '{prefix}'.")
+            if prefix in sandbox_only and cap != "video.sandbox_probe":
+                errors.append(f"{label} sandbox_probe_only provider '{prefix}' used outside 'video.sandbox_probe' (found in '{cap}').")
+    return {"valid": not errors, "errors": errors, "warnings": []}
+
+
+def validate_assembly_overlay_copy(asm: object, *, allow_post_exec: bool = False, label: str = "assembly_spec.json") -> list[str]:
+    errors: list[str] = []
+    if isinstance(asm, dict) and isinstance(asm.get("overlays"), list):
+        for ov in asm["overlays"]:
+            if not isinstance(ov, dict):
+                continue
+            for field in ("text", "headline", "button_text"):
+                val = str(ov.get(field, "") or "")
+                for pat in NARROW_TEMPLATE_COPY_PATTERNS:
+                    if m := pat.search(val):
+                        errors.append(f"{label} overlay '{ov.get('id')}' {field} contains banned template phrase: '{m.group(0)}'.")
+                if allow_post_exec and ov.get("enabled", True) is not False:
+                    if pm := PLACEHOLDER_COPY_RE.search(val):
+                        errors.append(f"{label} overlay '{ov.get('id')}' {field} contains unreplaced placeholder: '{pm.group(0)}'.")
+    return errors
+
+
+def validate_storyboard_assembly_consistency(sb: dict[str, Any], asm: dict[str, Any], asm_plan: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    if sb.get("video_id") != asm.get("video_id"):
+        errors.append(f"Template mismatch: storyboard.video_id ({sb.get('video_id')!r}) != assembly_spec.video_id ({asm.get('video_id')!r}).")
+    out = asm.get("output", {})
+    if isinstance(out, dict):
+        if sb.get("target_fps") != out.get("fps"):
+            errors.append(f"Template mismatch: storyboard.target_fps ({sb.get('target_fps')}) != assembly_spec.output.fps ({out.get('fps')}).")
+        exp_res = f"{out.get('width')}x{out.get('height')}"
+        if sb.get("target_resolution") != exp_res:
+            errors.append(f"Template mismatch: storyboard.target_resolution ({sb.get('target_resolution')!r}) != {exp_res!r}.")
+    if sb.get("audio_mode") != asm.get("audio_mode"):
+        errors.append(f"Template mismatch: storyboard.audio_mode ({sb.get('audio_mode')!r}) != assembly_spec.audio_mode ({asm.get('audio_mode')!r}).")
+    tdur, pdur = sb.get("target_duration_s"), asm_plan.get("total_dur_s")
+    if _is_num(tdur) and _is_num(pdur) and abs(float(tdur) - float(pdur)) > 1e-6:
+        errors.append(f"Template mismatch: storyboard.target_duration_s ({tdur}) != assembly planned duration ({pdur}).")
+    slice_windows: dict[str, list[tuple[float, float]]] = {}
+    for wc in sb.get("web_clips") or []:
+        if isinstance(wc, dict) and isinstance(wc.get("src"), str):
+            wins = slice_windows.setdefault(wc["src"], [])
+            for sl in wc.get("slices") or []:
+                if isinstance(sl, dict) and _is_num(sl.get("dur_s")):
+                    sl_in = float(sl.get("in_s", 0.0)) if _is_num(sl.get("in_s")) else 0.0
+                    wins.append((sl_in, sl_in + float(sl["dur_s"])))
+    all_video_ids: set[str] = set()
+    video_durs: dict[str, float] = {}
+    for v in sb.get("videos") or []:
+        if isinstance(v, dict) and isinstance(v.get("id"), str) and v["id"].strip():
+            vid_k = v["id"].strip()
+            all_video_ids.add(vid_k)
+            if _is_num(v.get("duration_s")):
+                video_durs[vid_k] = float(v["duration_s"])
+    tl = asm_plan.get("timeline", [])
+    for idx, seg in enumerate(asm.get("segments") or []):
+        if not isinstance(seg, dict):
+            continue
+        stype = seg.get("source_type")
+        consumed = tl[idx]["src_consumed_s"] if idx < len(tl) else float(seg.get("dur_s", 0)) * float(seg.get("speed", 1))
+        seg_in = float(seg.get("in_s", 0.0)) if _is_num(seg.get("in_s")) else 0.0
+        seg_end = seg_in + consumed
+        if stype == "web_recording":
+            p = str(seg.get("path", ""))
+            if p not in slice_windows:
+                errors.append(f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' references undeclared web_recording '{p}'.")
+            elif not any(w0 - 1e-6 <= seg_in and seg_end <= w1 + 1e-6 for w0, w1 in slice_windows[p]):
+                errors.append(f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' range [{seg_in:.3f}s, {seg_end:.3f}s] is not covered by any declared slice in storyboard.web_clips for '{p}' ({slice_windows[p]}).")
+        elif stype == "ai_clip":
+            vid_ref = seg.get("storyboard_video_id")
+            if vid_ref is not None:
+                vid_key = str(vid_ref).strip()
+                if not vid_key or vid_key not in all_video_ids:
+                    errors.append(f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' references missing storyboard_video_id '{vid_ref}'.")
+                elif vid_key in video_durs and seg_end > video_durs[vid_key] + 1e-6:
+                    errors.append(f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' ai_clip range [{seg_in:.3f}s, {seg_end:.3f}s] exceeds storyboard video '{vid_key}' duration_s ({video_durs[vid_key]:.3f}s).")
+            else:
+                stem = Path(str(seg.get("path", ""))).stem
+                if stem in video_durs and seg_end > video_durs[stem] + 1e-6:
+                    errors.append(f"Template mismatch: assembly_spec segment '{seg.get('seg_id')}' ai_clip range [{seg_in:.3f}s, {seg_end:.3f}s] exceeds storyboard video '{stem}' duration_s ({video_durs[stem]:.3f}s).")
+    return errors
+
+
+def validate_matched_bundle_consistency(hero: dict[str, Any] | None, sb: dict[str, Any] | None, asm: dict[str, Any] | None, asm_plan: dict[str, Any] | None, pc: dict[str, Any] | None, *, hero_label: str = "hero_refs.template.json", provider_label: str = "provider_config.template.json") -> list[str]:
+    errors: list[str] = []
+    if isinstance(sb, dict) and isinstance(asm, dict):
+        errors.extend(validate_storyboard_assembly_consistency(sb, asm, asm_plan or {}))
+    if isinstance(hero, dict) and isinstance(sb, dict):
+        hero_ids = {str(it.get("item_id")) for it in (hero.get("items") or []) if isinstance(it, dict) and it.get("item_id")}
+        sv_m = (sb.get("sourcing_verification") or {}).get("mode") if isinstance(sb.get("sourcing_verification"), dict) else None
+        if sv_m == "non_product_exempt" and hero_ids:
+            errors.append("Template mismatch: non_product_exempt storyboard cannot pair with non-empty hero_refs.items.")
+        for fid in sb.get("featured_items") or []:
+            if fid not in hero_ids:
+                errors.append(f"Template mismatch: storyboard.featured_items item '{fid}' missing in {hero_label}.")
+    if isinstance(pc, dict) and isinstance(sb, dict):
+        cb = pc.get("capability_bindings") or {}
+        req_caps: list[str] = []
+        for k in ("voiceover", "bgm"):
+            blk = sb.get(k)
+            if isinstance(blk, dict) and blk.get("enabled") is True and isinstance(blk.get("capability"), str):
+                req_caps.append(blk["capability"])
+        for coll in ("keyframes", "videos"):
+            for item in sb.get(coll) or []:
+                if isinstance(item, dict) and isinstance(item.get("capability"), str):
+                    req_caps.append(item["capability"])
+        for cap in sorted(set(req_caps)):
+            if cap not in cb:
+                errors.append(f"Template mismatch: storyboard capability '{cap}' not bound in {provider_label}.")
+        providers = pc.get("providers") or {}
+        sandbox_providers = {
+            k for k, v in providers.items()
+            if isinstance(v, dict) and v.get("sandbox_probe_only") is True
+        }
+        sandbox_models = {
+            entry.split(":", 1)[1].strip().lower()
+            for entry in (cb.get("video.sandbox_probe") or [])
+            if isinstance(entry, str) and ":" in entry and entry.split(":", 1)[0] in sandbox_providers
+        }
+        prod_models = {
+            entry.split(":", 1)[1].strip().lower()
+            for cap, entries in cb.items()
+            if cap != "video.sandbox_probe"
+            for entry in (entries or [])
+            if isinstance(entry, str) and ":" in entry and entry.split(":", 1)[0] not in sandbox_providers
+        }
+        sandbox_only_models = sandbox_models - prod_models
+        if sandbox_only_models:
+            for v in sb.get("videos") or []:
+                if not isinstance(v, dict) or v.get("capability") == "video.sandbox_probe":
+                    continue
+                vid = str(v.get("id") or "<unknown>")
+                cands: list[str] = []
+                if isinstance(v.get("preferred_model"), str) and v["preferred_model"].strip():
+                    cands.append(v["preferred_model"].strip())
+                if isinstance(v.get("fallback_models"), list):
+                    cands.extend(str(m).strip() for m in v["fallback_models"] if isinstance(m, str) and m.strip())
+                for tok in cands:
+                    if tok.lower() in sandbox_only_models:
+                        errors.append(
+                            f"Template mismatch: storyboard video '{vid}' references sandbox-only model '{tok}' "
+                            f"bound exclusively under video.sandbox_probe in {provider_label}."
+                        )
+    return errors
+
+
+def validate_project_bundle(*, spec: object | None = None, storyboard: object | None = None, hero: object | None = None, provider: object | None = None, mode: str = "template", labels: dict[str, str] | None = None) -> dict[str, Any]:
+    lbl = labels or {}
+    errors: list[str] = []
+    warnings: list[str] = []
+    per_file: dict[str, Any] = {}
+    asm_plan: dict[str, Any] = {}
+    if spec is not None:
+        sl = lbl.get("spec", "assembly_spec.json")
+        asm_plan = analyze_assembly_spec(spec, allow_post_exec=(mode == "project"))
+        cp_errs = validate_assembly_overlay_copy(spec, allow_post_exec=(mode == "project"), label=sl)
+        s_errs = [f"{sl} {e}" if not str(e).startswith(sl) else str(e) for e in asm_plan.get("errors", [])] + cp_errs
+        s_warns = [f"{sl} {w}" if not str(w).startswith(sl) else str(w) for w in asm_plan.get("warnings", [])]
+        errors.extend(s_errs)
+        warnings.extend(s_warns)
+        per_file["spec"] = {**asm_plan, "valid": not s_errs, "errors": s_errs, "warnings": s_warns}
+    if storyboard is not None:
+        sbl = lbl.get("storyboard", "storyboard.json")
+        sbr = validate_storyboard(storyboard, mode=mode, label=sbl)
+        errors.extend(sbr["errors"])
+        warnings.extend(sbr["warnings"])
+        per_file["storyboard"] = sbr
+    if hero is not None:
+        hl = lbl.get("hero", "hero_refs.json")
+        hr = validate_hero_refs(hero, mode=mode, label=hl)
+        errors.extend(hr["errors"])
+        warnings.extend(hr.get("warnings") or [])
+        per_file["hero"] = hr
+    if provider is not None:
+        pl = lbl.get("provider", "provider_config.json")
+        pr = validate_provider_config(provider, label=pl)
+        errors.extend(pr["errors"])
+        per_file["provider"] = pr
+    if len(per_file) > 1:
+        errors.extend(validate_matched_bundle_consistency(
+            hero if isinstance(hero, dict) else None,
+            storyboard if isinstance(storyboard, dict) else None,
+            spec if isinstance(spec, dict) else None,
+            asm_plan,
+            provider if isinstance(provider, dict) else None,
+            hero_label=lbl.get("hero", "hero_refs.json"),
+            provider_label=lbl.get("provider", "provider_config.json"),
+        ))
+    out: dict[str, Any] = {"valid": not errors, "mode": mode, "checked": sorted(per_file.keys()), "errors": errors, "warnings": warnings, "per_file": per_file}
+    if mode == "project" and any(any(m in str(e) for m in PROJECT_VERIFICATION_ERROR_MARKERS) for e in errors):
+        out["anti_fabrication_hint"] = (
+            "Live sourcing URLs or viral benchmark metrics are not yet verified. "
+            "For offline/draft plans, re-run with --mode template and leave unverified URLs/dates empty, metrics null, and verified flags false. "
+            "NEVER fabricate URLs, view counts, or true flags to satisfy --mode project."
+        )
+    if asm_plan:
+        for tk in ("total_frames", "total_dur_s", "timeline", "fps"):
+            if tk in asm_plan:
+                out[tk] = asm_plan[tk]
+    return out
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    spec_arg = getattr(args, "spec_opt", None) or getattr(args, "spec", None)
+    if getattr(args, "spec_opt", None) and getattr(args, "spec", None):
+        print(_dump_json({"valid": False, "errors": ["Specify assembly_spec either positionally or via --spec, not both."]}))
         return 1
-    res = analyze_assembly_spec(spec)
+    targets = [(k, v) for k, v in (("spec", spec_arg), ("storyboard", getattr(args, "storyboard", None)), ("hero", getattr(args, "hero", None)), ("provider", getattr(args, "provider", None))) if v]
+    if not targets:
+        print(_dump_json({"valid": False, "errors": ["Provide at least one JSON path: positional <spec> or --spec/--storyboard/--hero/--provider."]}))
+        return 1
+    mode = str(getattr(args, "mode", "template") or "template")
+    loaded: dict[str, Any] = {}
+    labels: dict[str, str] = {}
+    load_errs: list[str] = []
+    for kind, raw_p in targets:
+        fp = Path(raw_p)
+        labels[kind] = fp.name
+        if not fp.exists():
+            load_errs.append(f"File not found: {fp}")
+            continue
+        try:
+            loaded[kind] = load_json_strict(fp.read_text(encoding="utf-8"))
+        except (ValueError, json.JSONDecodeError, OSError) as exc:
+            load_errs.append(f"Invalid JSON ({fp.name}): {exc}")
+    if load_errs:
+        print(_dump_json({"valid": False, "errors": load_errs}))
+        return 1
+    if len(targets) == 1 and targets[0][0] == "spec" and mode == "template":
+        res = analyze_assembly_spec(loaded["spec"])
+        cp_errs = validate_assembly_overlay_copy(loaded["spec"], allow_post_exec=False, label=labels["spec"])
+        if cp_errs:
+            res["errors"] = list(res.get("errors") or []) + cp_errs
+            res["valid"] = False
+        print(_dump_json(res))
+        return 0 if res["valid"] else 1
+    res = validate_project_bundle(spec=loaded.get("spec"), storyboard=loaded.get("storyboard"), hero=loaded.get("hero"), provider=loaded.get("provider"), mode=mode, labels=labels)
     print(_dump_json(res))
     return 0 if res["valid"] else 1
 
@@ -3335,23 +4275,58 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
             shutil.rmtree(staging_dir, ignore_errors=True)
 
 
-def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_golden_s: float = 2.0) -> tuple[dict[str, Any], int]:
-    """Stream-inspect a raw clip at ~5-FPS, flag head/mid/tail jumps or static stalls, and render a frame-indexed triage sheet."""
+def _compare_rgb_images_f0(kf_im: Any, f0_im: Any, np_mod: Any, image_mod: Any, *, max_mad: float = 12.0, min_corr: float = 0.88, max_ar_diff: float = 0.04) -> dict[str, Any]:
+    kw, kh = kf_im.size
+    fw, fh = f0_im.size
+    kar = kw / float(max(1, kh))
+    far = fw / float(max(1, fh))
+    ar_diff = abs(kar - far)
+    aspect_match = ar_diff <= max_ar_diff
+    ka = np_mod.asarray(kf_im.resize((96, 96), image_mod.Resampling.BILINEAR), dtype=np_mod.float32)
+    fa = np_mod.asarray(f0_im.resize((96, 96), image_mod.Resampling.BILINEAR), dtype=np_mod.float32)
+    rgb_mad = float(np_mod.mean(np_mod.abs(ka - fa)))
+    la = 0.299 * ka[:, :, 0] + 0.587 * ka[:, :, 1] + 0.114 * ka[:, :, 2]
+    lb = 0.299 * fa[:, :, 0] + 0.587 * fa[:, :, 1] + 0.114 * fa[:, :, 2]
+    luma_mad = float(np_mod.mean(np_mod.abs(la - lb)))
+    da, db = la - float(np_mod.mean(la)), lb - float(np_mod.mean(lb))
+    denom = float(np_mod.sqrt(float(np_mod.sum(da * da)) * float(np_mod.sum(db * db))))
+    luma_corr = float(np_mod.sum(da * db) / denom) if denom > 1e-6 else (1.0 if luma_mad < 1.0 else 0.0)
+    reasons: list[str] = []
+    if not aspect_match:
+        reasons.append(f"aspect_ratio_mismatch({kar:.3f} vs {far:.3f})")
+    if rgb_mad > max_mad:
+        reasons.append(f"rgb_mad={rgb_mad:.2f}>{max_mad:.1f}")
+    if luma_corr < min_corr:
+        reasons.append(f"luma_corr={luma_corr:.3f}<{min_corr:.2f}")
+    return {
+        "aspect_match": aspect_match, "aspect_diff": round(ar_diff, 4),
+        "rgb_mad": round(rgb_mad, 3), "luma_mad": round(luma_mad, 3), "luma_corr": round(luma_corr, 4),
+        "thresholds": {"max_f0_mad": round(float(max_mad), 3), "min_f0_corr": round(float(min_corr), 3), "max_ar_diff": max_ar_diff},
+        "pass": not reasons, "reason": "; ".join(reasons) if reasons else None,
+    }
+
+
+def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_golden_s: float = 2.0, keyframe_path: Path | None = None, max_f0_mad: float = 12.0, min_f0_corr: float = 0.88) -> tuple[dict[str, Any], int]:
+    """Stream-inspect a raw clip at ~5-FPS, flag head/mid/tail jumps, static stalls, or F0-vs-keyframe mismatch, and render a triage sheet."""
     if not _is_num(interval_s) or not (0.0 < float(interval_s) <= 1.0):
         return {"ok": False, "error_code": "INVALID_INTERVAL", "message": f"interval_s must be in (0, 1.0], got {interval_s!r}."}, 2
     if not clip_path.is_file():
         return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Clip not found: {clip_path}"}, 2
+    if keyframe_path is not None and not keyframe_path.is_file():
+        return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Keyframe not found: {keyframe_path}"}, 2
     if missing := [m for m in ("av", "numpy", "PIL") if not _has_mod(m)]:
         return {"ok": False, "error_code": "MISSING_DEPENDENCY", "message": f"clip-triage requires {missing}."}, 2
 
     import av  # type: ignore
     import numpy as np  # type: ignore
-    from PIL import Image, ImageDraw  # type: ignore
+    from PIL import Image, ImageDraw, ImageOps  # type: ignore
 
     interval_f = float(interval_s)
     cwarns: set[str] = set()
     mads, fts, tiles, s_idx = [], [], [], set()
     prev_s = first_s = mid_s = last_s = last_fr = last_meta = None
+    kf_tile: Any = None
+    kf_match: dict[str, Any] | None = None
 
     def _fast_luma_small(av_f: Any) -> Any:
         try:
@@ -3407,6 +4382,12 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
                 im.close()
             return {"ok": False, "error_code": "TOO_FEW_FRAMES", "message": f"Clip has only {fidx} frame(s)."}, 2
 
+        if keyframe_path is not None and tiles:
+            with Image.open(keyframe_path) as raw_kf:
+                kf_tile = ImageOps.exif_transpose(raw_kf).convert("RGB")
+            kf_match = _compare_rgb_images_f0(kf_tile, tiles[0][3], np, Image, max_mad=float(max_f0_mad), min_corr=float(min_f0_corr))
+            kf_match["keyframe"] = str(keyframe_path)
+
         nz = mads[1:]
         med_m = sorted(nz)[len(nz) // 2] if nz else 0.0
         mean_m = (sum(nz) / float(len(nz))) if nz else 0.0
@@ -3417,6 +4398,8 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
         j_thr = max(12.0, 4.0 * max(med_m, 1.0))
         j_frames = [i for i in range(1, fidx) if mads[i] >= j_thr]
         anoms = [{"frame_index": i, "t_s": round(fts[i], 3), "kind": "jump_spike", "mad": round(mads[i], 2)} for i in j_frames]
+        if kf_match is not None and not kf_match["pass"]:
+            anoms.insert(0, {"frame_index": 0, "t_s": 0.0, "kind": "keyframe_f0_mismatch", "rgb_mad": kf_match["rgb_mad"], "luma_corr": kf_match["luma_corr"], "reason": kf_match["reason"]})
 
         hg, tg = min(fidx // 4, max(2, int(round(0.5 * fps)))), min(fidx // 3, max(2, int(round(0.8 * fps))))
         sf, ef = 0, fidx - 1
@@ -3439,18 +4422,29 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
         gdur, tdur = gf / fps, fidx / fps
         frozen = (frz_r > 0.65 and cum_disp < 2.5) or (mean_m < 0.12 and cum_disp < 1.5)
         mcls = "FROZEN" if frozen else ("SUBTLE_STEADY" if mean_m < 0.9 else "DYNAMIC")
-        verdict = "RETAKE_OR_DROP" if (frozen or gdur < float(min_golden_s)) else ("TRIM_RECOMMENDED" if (ts_f or te_f or anoms) else "CLEAN")
+        kf_fail = bool(kf_match is not None and not kf_match["pass"])
+        verdict = "RETAKE_OR_DROP" if (frozen or kf_fail or gdur < float(min_golden_s)) else ("TRIM_RECOMMENDED" if (ts_f or te_f or anoms) else "CLEAN")
 
         out_png.parent.mkdir(parents=True, exist_ok=True)
         cols, tw_s = 5, min(216, tiles[0][3].size[0])
         th_s = max(1, int(round(tiles[0][3].size[1] * (tw_s / float(max(1, tiles[0][3].size[0]))))))
         pad, hh, lh = 8, 28, 22
-        canvas = Image.new("RGB", (pad + cols * (tw_s + pad), hh + pad + max(1, math.ceil(len(tiles) / cols)) * (th_s + lh + pad)), (18, 20, 24))
+        total_cells = len(tiles) + (1 if kf_tile is not None else 0)
+        canvas = Image.new("RGB", (pad + cols * (tw_s + pad), hh + pad + max(1, math.ceil(total_cells / cols)) * (th_s + lh + pad)), (18, 20, 24))
         draw = ImageDraw.Draw(canvas)
         draw.text((pad, 6), f"CLIP-TRIAGE {clip_path.name} | {fidx}f @ {fps:.1f}fps ({tdur:.2f}s) | {verdict} | trim=[{ts_f}, {te_f}] -> {gdur:.2f}s"[:120], fill=(235, 240, 245))
         jset = set(j_frames)
+        cell_offset = 0
+        if kf_tile is not None and kf_match is not None:
+            rz_kf = kf_tile.resize((tw_s, th_s), Image.Resampling.BILINEAR)
+            canvas.paste(rz_kf, (pad, hh + pad)); rz_kf.close(); kf_tile.close(); kf_tile = None
+            kcol = (60, 190, 110) if kf_match["pass"] else (230, 60, 60)
+            ktag = "OK" if kf_match["pass"] else "MISMATCH!"
+            draw.rectangle([pad, hh + pad, pad + tw_s - 1, hh + pad + th_s - 1], outline=kcol, width=2)
+            draw.text((pad + 2, hh + pad + th_s + 3), f"KF REF mad={kf_match['rgb_mad']:.1f} {ktag}"[:32], fill=kcol)
+            cell_offset = 1
         for ti, (fi, st_s, smad, im) in enumerate(tiles):
-            ri, ci = divmod(ti, cols)
+            ri, ci = divmod(ti + cell_offset, cols)
             x0, y0 = pad + ci * (tw_s + pad), hh + pad + ri * (th_s + lh + pad)
             rz = im.resize((tw_s, th_s), Image.Resampling.BILINEAR)
             canvas.paste(rz, (x0, y0)); rz.close(); im.close()
@@ -3468,8 +4462,16 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
                     tmp.unlink()
                 except OSError:
                     pass
-        return {"ok": True, "clip": str(clip_path), "fps": round(fps, 3), "total_frames": fidx, "duration_s": round(tdur, 3), "mean_mad": round(mean_m, 3), "median_mad": round(med_m, 3), "frozen_ratio": round(frz_r, 4), "static_ratio": round(stat_r, 4), "cumulative_displacement_mad": round(cum_disp, 3), "motion_class": mcls, "anomalies": anoms[:20], "suggested_trim": {"start_frame": sf, "end_frame": ef, "trim_start_frames": ts_f, "trim_end_frames": te_f, "golden_frames": gf, "golden_duration_s": round(gdur, 3)}, "verdict": verdict, "triage_sheet_path": str(out_png), "triage_sheet_sha256": _sha256_file(out_png), "color_warnings": sorted(cwarns)}, 0
+        out_doc: dict[str, Any] = {"ok": True, "clip": str(clip_path), "fps": round(fps, 3), "total_frames": fidx, "duration_s": round(tdur, 3), "mean_mad": round(mean_m, 3), "median_mad": round(med_m, 3), "frozen_ratio": round(frz_r, 4), "static_ratio": round(stat_r, 4), "cumulative_displacement_mad": round(cum_disp, 3), "motion_class": mcls, "anomalies": anoms[:20], "suggested_trim": {"start_frame": sf, "end_frame": ef, "trim_start_frames": ts_f, "trim_end_frames": te_f, "golden_frames": gf, "golden_duration_s": round(gdur, 3)}, "verdict": verdict, "triage_sheet_path": str(out_png), "triage_sheet_sha256": _sha256_file(out_png), "color_warnings": sorted(cwarns)}
+        if kf_match is not None:
+            out_doc["keyframe_match"] = kf_match
+        return out_doc, 0
     except Exception as exc:
+        if kf_tile is not None:
+            try:
+                kf_tile.close()
+            except Exception:
+                pass
         for _, _, _, im in tiles:
             try:
                 im.close()
@@ -3601,8 +4603,454 @@ def preflight_keyframes(target: Path, *, sku_ref: Path | None = None, expected_a
     return {"ok": ok_all, "expected_aspect": expected_aspect, "checked_count": len(rows), "passed_count": sum(1 for r in rows if r["ok"]), "failed_count": sum(1 for r in rows if not r["ok"]), "errors": all_errs, "warnings": all_warns, "keyframes": rows, "strip_path": strip_p}, (0 if ok_all else 1)
 
 
+def _pacing_fit_size(src_w: int, src_h: int, max_w: int, max_h: int) -> tuple[int, int]:
+    sw, sh = max(1, int(src_w)), max(1, int(src_h))
+    scale = min(float(max_w) / sw, float(max_h) / sh)
+    return max(2, int(round(sw * scale))), max(2, int(round(sh * scale)))
+
+
+def _decode_pacing_frames_pyav(video_path: Path, np_mod: Any, *, max_w: int = 160, max_h: int = 284) -> list[tuple[float, Any]]:
+    import av  # type: ignore
+    frames: list[tuple[float, Any]] = []
+    with av.open(str(video_path)) as c:
+        vstreams = [s for s in c.streams if s.type == "video"]
+        if not vstreams:
+            raise ValueError(f"No video stream in {video_path}")
+        vs = vstreams[0]
+        rate = vs.average_rate or vs.guessed_rate
+        fps = float(rate) if (rate and float(rate) > 0) else 24.0
+        sar = vs.sample_aspect_ratio or Fraction(1, 1)
+        rot = _extract_stream_rotation(vs)
+        for idx, fr in enumerate(c.decode(video=0)):
+            t = float(fr.time) if fr.time is not None else (idx / fps)
+            cur_rot = getattr(fr, "rotation", 0) or rot
+            q = (int(cur_rot) // 90) % 4 if int(cur_rot) % 90 == 0 else 0
+            bw, bh = (max_h, max_w) if q % 2 else (max_w, max_h)
+            fw, fh = _pacing_fit_size(fr.width * sar.numerator, fr.height * sar.denominator, bw, bh)
+            arr = fr.reformat(width=fw, height=fh, format="rgb24").to_ndarray()
+            if q:
+                arr = np_mod.ascontiguousarray(np_mod.rot90(arr, q))
+            frames.append((t, arr))
+    return frames
+
+
+def _decode_pacing_frames_ffmpeg(video_path: Path, np_mod: Any, ffmpeg_bin: str, ffprobe_bin: str, *, max_w: int = 160, max_h: int = 284) -> list[tuple[float, Any]]:
+    pinfo = subprocess.run([ffprobe_bin, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate,avg_frame_rate", "-of", "json", str(video_path)], capture_output=True, text=True, timeout=30)
+    if pinfo.returncode != 0:
+        raise ValueError(f"ffprobe failed on {video_path}")
+    streams = (json.loads(pinfo.stdout).get("streams") or [])
+    if not streams:
+        raise ValueError(f"No video stream in {video_path}")
+    st = streams[0]
+    sw, sh = int(st.get("width") or max_w), int(st.get("height") or max_h)
+    r_raw = st.get("avg_frame_rate") or st.get("r_frame_rate") or "24/1"
+    try:
+        fps = float(Fraction(str(r_raw)))
+        if fps <= 0:
+            fps = 24.0
+    except Exception:
+        fps = 24.0
+    fw, fh = _pacing_fit_size(sw, sh, max_w, max_h)
+    proc = subprocess.run([ffmpeg_bin, "-v", "error", "-i", str(video_path), "-vf", f"scale={fw}:{fh}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=120)
+    if proc.returncode != 0:
+        raise ValueError(f"ffmpeg decode failed on {video_path}")
+    fbytes = fw * fh * 3
+    n = len(proc.stdout) // fbytes
+    buf = np_mod.frombuffer(proc.stdout[: n * fbytes], dtype=np_mod.uint8).reshape(n, fh, fw, 3)
+    return [(i / fps, buf[i]) for i in range(n)]
+
+
+def _detect_pacing_cuts(frames: list[tuple[float, Any]], np_mod: Any, *, mad_thresh: float = 22.0, min_gap_sec: float = 0.25) -> list[int]:
+    cuts = [0]
+    prev_small = None
+    for i, (t, arr) in enumerate(frames):
+        small = arr[::6, ::6, :].astype(np_mod.float32)
+        if prev_small is not None and float(np_mod.mean(np_mod.abs(small - prev_small))) > mad_thresh and (float(t) - float(frames[cuts[-1]][0])) >= min_gap_sec:
+            cuts.append(i)
+        prev_small = small
+    return cuts
+
+
+def probe_video_pacing(cand_path: Path, *, benchmark_path: Path | None = None, motion_profile: str = "standard", benchmark_single_take: bool = False, min_enforcement_dur_sec: float = 4.5) -> tuple[dict[str, Any], int]:
+    """Deterministic physical cut-density, shot-drag, slow-motion, and opening-hook pacing probe."""
+    if not cand_path.is_file():
+        return {"ok": False, "error_code": "CANDIDATE_VIDEO_MISSING", "hard_failures": [f"CANDIDATE_VIDEO_MISSING: {cand_path}"], "alerts": []}, 2
+    if benchmark_path is not None and not benchmark_path.is_file():
+        return {"ok": False, "error_code": "BENCHMARK_VIDEO_MISSING", "hard_failures": [f"BENCHMARK_VIDEO_MISSING: {benchmark_path}"], "alerts": []}, 2
+    if not _has_mod("numpy"):
+        return {"ok": False, "error_code": "MISSING_DEPENDENCY", "hard_failures": ["MISSING_DEPENDENCY: numpy required for probe-pacing"], "alerts": []}, 2
+    has_pyav = _has_mod("av")
+    ff_bin, fp_bin = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not has_pyav and not (ff_bin and fp_bin):
+        return {"ok": False, "error_code": "MISSING_DEPENDENCY", "hard_failures": ["MISSING_DEPENDENCY: PyAV or ffmpeg+ffprobe required for probe-pacing"], "alerts": []}, 2
+
+    import numpy as np  # type: ignore
+
+    def _decode(p: Path) -> list[tuple[float, Any]]:
+        return _decode_pacing_frames_pyav(p, np) if has_pyav else _decode_pacing_frames_ffmpeg(p, np, ff_bin or "", fp_bin or "")
+
+    def _shot_durs(seq: list[tuple[float, Any]], idxs: list[int], tdur: float) -> list[float]:
+        if not seq:
+            return []
+        t0 = float(seq[0][0])
+        bnds = [float(seq[i][0]) - t0 for i in idxs] + [max(tdur, 0.0)]
+        durs = [round(max(0.0, bnds[i + 1] - bnds[i]), 3) for i in range(len(bnds) - 1) if bnds[i + 1] > bnds[i]]
+        return durs or ([round(tdur, 3)] if tdur > 0.0 else [])
+
+    def _med_mot(imgs: list[Any]) -> float:
+        if len(imgs) < 2:
+            return 0.0
+        st = max(1, min(imgs[0].shape[:2]) // 48)
+        return round(float(np.median([float(np.mean(np.abs(imgs[i][::st, ::st].astype(np.float32) - imgs[i - 1][::st, ::st].astype(np.float32)))) for i in range(1, len(imgs))])), 3)
+
+    try:
+        cf = _decode(cand_path)
+        of = _decode(benchmark_path) if benchmark_path is not None else None
+    except Exception as exc:
+        return {"ok": False, "error_code": "PACING_DECODE_ERROR", "hard_failures": [f"PACING_DECODE_ERROR: {exc}"], "alerts": []}, 2
+    if len(cf) < 2:
+        return {"ok": False, "error_code": "TOO_FEW_FRAMES", "hard_failures": [f"TOO_FEW_FRAMES: candidate has {len(cf)} frame(s)"], "alerts": []}, 2
+
+    cand_cuts = _detect_pacing_cuts(cf, np)
+    cand_n = max(1, len(cand_cuts))
+    cand_dur = round(float(cf[-1][0] - cf[0][0]), 3)
+    cand_sd = _shot_durs(cf, cand_cuts, cand_dur)
+    cand_cut_times = [round(float(cf[i][0] - cf[0][0]), 3) for i in cand_cuts if i > 0]
+    cand_max_s = max(cand_sd) if cand_sd else cand_dur
+    cand_avg_s = round(sum(cand_sd) / len(cand_sd), 3) if cand_sd else cand_dur
+    cand_mot = _med_mot([a for _, a in cf])
+    f3_cand = _med_mot([a for t, a in cf if (t - float(cf[0][0])) <= 3.0])
+
+    prof = str(motion_profile or "standard").strip().lower()
+    non_std = prof in ("screen_rec", "screen_recording", "stop_motion_replica")
+    alerts: list[dict[str, Any]] = []
+    hard_failures: list[str] = []
+
+    if of is not None and len(of) >= 2:
+        orig_cuts = _detect_pacing_cuts(of, np)
+        orig_n = max(1, len(orig_cuts))
+        orig_dur = round(float(of[-1][0] - of[0][0]), 3)
+        orig_sd = _shot_durs(of, orig_cuts, orig_dur)
+        orig_cut_times = [round(float(of[i][0] - of[0][0]), 3) for i in orig_cuts if i > 0]
+        orig_max_s = max(orig_sd) if orig_sd else orig_dur
+        orig_mot = _med_mot([a for _, a in of])
+        f3_orig = _med_mot([a for t, a in of if (t - float(of[0][0])) <= 3.0])
+        cut_cov = round(cand_n / float(orig_n), 3)
+        enforce = bool((not non_std) and max(cand_dur, orig_dur) >= float(min_enforcement_dur_sec))
+        orig_single = bool(benchmark_single_take or (orig_n <= 2 and orig_max_s > 3.5))
+
+        def _emit(code: str, detail: str) -> None:
+            sev = "P0_HARD_FAIL" if enforce else "P0_CANDIDATE"
+            alerts.append({"alert_id": code, "code": code, "severity": sev, "message": detail})
+            if enforce:
+                hard_failures.append(f"{code}: {detail}")
+
+        req_cuts = min(5, max(4, int(round(orig_n * 0.65)))) if orig_n >= 4 else 3
+        if (not benchmark_single_take) and ((orig_n >= 4 and cand_n < req_cuts) or (cand_dur >= 4.5 and orig_n >= 3 and cand_n <= 2)):
+            _emit("PACING_TOO_STATIC", f"Benchmark has ~{orig_n} shots but candidate has {cand_n} (coverage={cut_cov:.0%}, required>={req_cuts})")
+        slow_th = min(6.0, orig_mot * 0.55)
+        if orig_mot >= 2.2 and cand_mot < slow_th:
+            _emit("SLOW_MOTION_PACING_ALERT", f"Candidate median motion ({cand_mot:.2f}) < 55% benchmark threshold ({slow_th:.2f}, orig={orig_mot:.2f})")
+        if (not orig_single) and cand_dur >= 4.5 and ((orig_n >= 3 and (cand_max_s > 3.5 or (cand_n <= 3 and cand_avg_s > 2.8))) or (cand_n <= 2 and cand_max_s > 3.5 and cand_dur >= 5.0)):
+            _emit("SHOT_TOO_LONG_DRAG", f"Candidate shot drag: {cand_n} shots over {cand_dur:.2f}s (max_shot={cand_max_s:.2f}s, avg_shot={cand_avg_s:.2f}s)")
+        hook_th = min(4.5, f3_orig * 0.45)
+        if cand_dur >= 4.5 and f3_orig >= 4.0 and f3_cand < hook_th:
+            _emit("OPENING_HOOK_TOO_STATIC", f"First 3s motion ({f3_cand:.2f}) < 45% benchmark opening threshold ({hook_th:.2f}, orig={f3_orig:.2f})")
+        res: dict[str, Any] = {
+            "ok": not hard_failures, "candidate": str(cand_path), "benchmark": str(benchmark_path), "motion_profile": prof,
+            "benchmark_single_take": orig_single, "orig_duration_sec": orig_dur, "cand_duration_sec": cand_dur,
+            "orig_cuts_detected": orig_n, "cand_cuts_detected": cand_n, "cut_coverage_ratio": cut_cov,
+            "orig_cut_times_s": orig_cut_times, "cand_cut_times_s": cand_cut_times,
+            "orig_shot_durations_sec": orig_sd,
+            "orig_max_shot_sec": round(orig_max_s, 3), "cand_max_shot_sec": round(cand_max_s, 3), "cand_avg_shot_sec": round(cand_avg_s, 3),
+            "cand_shot_durations_sec": cand_sd, "orig_median_motion": orig_mot, "cand_median_motion": cand_mot,
+            "first3s_orig_motion": f3_orig, "first3s_cand_motion": f3_cand, "enforced": enforce,
+            "alerts": alerts, "hard_failures": hard_failures,
+        }
+        return res, (0 if res["ok"] else 1)
+
+    enforce = bool((not non_std) and cand_dur >= float(min_enforcement_dur_sec))
+    def _emit_solo(code: str, detail: str) -> None:
+        sev = "P0_HARD_FAIL" if enforce else "P0_CANDIDATE"
+        alerts.append({"alert_id": code, "code": code, "severity": sev, "message": detail})
+        if enforce:
+            hard_failures.append(f"{code}: {detail}")
+
+    if (not benchmark_single_take) and cand_dur >= 4.5 and cand_n < 4:
+        _emit_solo("PACING_TOO_STATIC", f"Standalone standard clip ({cand_dur:.2f}s) has only {cand_n} distinct shot(s) (recommend >=4 or pass --benchmark-single-take)")
+    if (not benchmark_single_take) and cand_dur >= 4.5 and cand_max_s > 3.5:
+        _emit_solo("SHOT_TOO_LONG_DRAG", f"Standalone shot drag: max_shot={cand_max_s:.2f}s > 3.5s (pass --benchmark-single-take if intentional single-take)")
+    if cand_dur >= 4.5 and f3_cand < 1.2:
+        _emit_solo("OPENING_HOOK_TOO_STATIC", f"First 3s opening motion ({f3_cand:.2f}) is nearly static (<1.2)")
+    res_solo: dict[str, Any] = {
+        "ok": not hard_failures, "candidate": str(cand_path), "benchmark": None, "motion_profile": prof,
+        "benchmark_single_take": bool(benchmark_single_take), "cand_duration_sec": cand_dur,
+        "cand_cuts_detected": cand_n, "cand_max_shot_sec": round(cand_max_s, 3), "cand_avg_shot_sec": round(cand_avg_s, 3),
+        "cand_cut_times_s": cand_cut_times,
+        "cand_shot_durations_sec": cand_sd, "cand_median_motion": cand_mot, "first3s_cand_motion": f3_cand,
+        "enforced": enforce, "alerts": alerts, "hard_failures": hard_failures,
+    }
+    return res_solo, (0 if res_solo["ok"] else 1)
+
+
+_FAMILY_ALIAS_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?:^|[/:_ -])(?:openai|gpt|o1|o3|o4)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "openai"),
+    (re.compile(r"(?:^|[/:_ -])(?:google|gemini)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "gemini"),
+    (re.compile(r"(?:^|[/:_ -])(?:deepseek)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "deepseek"),
+    (re.compile(r"(?:^|[/:_ -])(?:qwen|alibaba)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "qwen"),
+    (re.compile(r"(?:^|[/:_ -])(?:llama|meta)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "meta"),
+    (re.compile(r"(?:^|[/:_ -])(?:mistral|mixtral)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "mistral"),
+    (re.compile(r"(?:^|[/:_ -])(?:grok|xai)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "xai"),
+    (re.compile(r"(?:^|[/:_ -])(?:doubao|seed|bytedance)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "bytedance"),
+    (re.compile(r"(?:^|[/:_ -])(?:kimi|moonshot)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "moonshot"),
+    (re.compile(r"(?:^|[/:_ -])(?:minimax)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "minimax"),
+    (re.compile(r"(?:^|[/:_ -])(?:glm|zhipu)(?:$|[/:_ .-]|[0-9])", re.IGNORECASE), "zhipu"),
+)
+
+
+def normalize_model_family(raw: Any, aliases: dict[str, str] | None = None) -> str:
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    s = raw.strip().lower()
+    alias_map = {str(k).strip().lower(): str(v).strip().lower() for k, v in (aliases or {}).items() if str(k).strip() and str(v).strip()}
+    if alias_map:
+        if s in alias_map:
+            return alias_map[s]
+        for tok in re.split(r"[/:_\s.-]+", s):
+            if tok in alias_map:
+                return alias_map[tok]
+    for pat, fam in _FAMILY_ALIAS_RULES:
+        if pat.search(s):
+            return alias_map.get(fam, fam)
+    tail = s.rsplit("/", 1)[-1]
+    m = re.match(r"([a-z][a-z0-9]*)", tail)
+    base = m.group(1) if m else re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+    return alias_map.get(base, base)
+
+
+def _unwrap_review_payload(obj: Any, rid: str | None) -> tuple[dict[str, Any] | None, str | None]:
+    target = str(rid).strip().lower() if isinstance(rid, str) and rid.strip() else None
+    def _match(cand: str, tgt: str) -> bool:
+        c, t = re.sub(r"[^a-z0-9]+", "_", cand.strip().lower()).strip("_"), re.sub(r"[^a-z0-9]+", "_", tgt).strip("_")
+        return bool(c and t) and (c == t or c.startswith(t + "_") or (f"_{t}_" in f"_{c}_"))
+    if isinstance(obj, list):
+        items = [x for x in obj if isinstance(x, dict)]
+        if not items:
+            return None, "Review array contains no JSON objects."
+        if target:
+            for it in items:
+                for kf in ("rid", "name", "id", "episode_id", "video_id"):
+                    if isinstance(it.get(kf), str) and _match(it[kf], target):
+                        return it, None
+            return None, f"RID {rid!r} not found in review array ({len(items)} items)."
+        return (items[0], None) if len(items) == 1 else (None, f"Review array has {len(items)} items; specify --rid.")
+    if isinstance(obj, dict):
+        if "verdict" not in obj:
+            nested = [(str(k), v) for k, v in obj.items() if isinstance(v, dict) and "verdict" in v]
+            if nested:
+                if target:
+                    for k, v in nested:
+                        if _match(k, target):
+                            return v, None
+                    return None, f"RID {rid!r} not found in review map ({len(nested)} keys)."
+                return (nested[0][1], None) if len(nested) == 1 else (None, f"Review map has {len(nested)} entries; specify --rid.")
+        return obj, None
+    return None, "Review payload must be a JSON object, RID-keyed map, or review array."
+
+
+def _parse_single_review_entry(obj: dict[str, Any], *, min_score: float, explicit_family: str | None = None, label: str = "critic_a", family_aliases: dict[str, str] | None = None) -> tuple[dict[str, Any] | None, str | None]:
+    raw_v = obj.get("verdict")
+    verdict = str(raw_v).strip().upper() if isinstance(raw_v, str) else ""
+    if not verdict:
+        return None, f"{label} missing non-empty string 'verdict'."
+    raw_score = obj.get("score_100", obj.get("total_score_100", obj.get("score")))
+    score_val: float | None = None
+    if _is_num(raw_score):
+        score_val = float(raw_score)
+    elif raw_score is not None:
+        return None, f"{label} score must be finite numeric, got {raw_score!r}."
+    p0_list = obj.get("p0_issues") if isinstance(obj.get("p0_issues"), list) else []
+    p1_list = obj.get("p1_issues") if isinstance(obj.get("p1_issues"), list) else []
+    p0_cnt = max(int(obj["p0_count"]) if _is_int(obj.get("p0_count")) else len(p0_list), len(p0_list))
+    p1_cnt = max(int(obj["p1_count"]) if _is_int(obj.get("p1_count")) else len(p1_list), len(p1_list))
+    minor_list = obj.get("minor_notes") if isinstance(obj.get("minor_notes"), list) else []
+    fam_raw = explicit_family or obj.get("reviewer_family") or obj.get("reviewer_model") or obj.get("model")
+    fam = normalize_model_family(fam_raw, aliases=family_aliases) if fam_raw else ""
+    reasons: list[str] = []
+    if verdict != "APPROVE":
+        reasons.append(f"{label}: verdict={verdict!r} (expected 'APPROVE')")
+    if score_val is None:
+        reasons.append(f"{label}: missing score_100")
+    elif score_val < float(min_score):
+        reasons.append(f"{label}: score_100={score_val:.1f} < min_score={float(min_score):.1f}")
+    if p0_cnt > 0:
+        reasons.append(f"{label}: p0_count={p0_cnt} > 0")
+    if p1_cnt > 0:
+        reasons.append(f"{label}: p1_count={p1_cnt} > 0")
+    return {"verdict": verdict, "score_100": score_val, "p0_count": p0_cnt, "p1_count": p1_cnt, "minor_notes_count": len(minor_list), "family": fam, "passed": not reasons, "reasons": reasons}, None
+
+
+def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict[str, Any] | list[Any] | None = None, builder_family: str | None = None, critic_a_family: str | None = None, critic_b_family: str | None = None, min_score: float = 90.0, rid: str | None = None, family_aliases: dict[str, str] | None = None, layer1_failed: bool = False) -> tuple[dict[str, Any], int]:
+    """Zero-cost L1 sequential short-circuit and 3-way cross-model-family mutual-exclusion gate."""
+    l1_note = "Any Critic A/B APPROVE is invalid if Layer 1 mechanical probes (probe/probe-pacing/mix-check) failed."
+    a_obj, a_err = _unwrap_review_payload(critic_a, rid)
+    if a_err or a_obj is None:
+        return {"ok": False, "approved": False, "run_second_reviewer": False, "action": "INVALID_REVIEW_INPUT", "reasons": [a_err or "Invalid critic_a"], "saved_second_review": False}, 2
+    a_eval, a_perr = _parse_single_review_entry(a_obj, min_score=min_score, explicit_family=critic_a_family, label="critic_a", family_aliases=family_aliases)
+    if a_perr or a_eval is None:
+        return {"ok": False, "approved": False, "run_second_reviewer": False, "action": "INVALID_REVIEW_INPUT", "reasons": [a_perr or "Invalid critic_a"], "saved_second_review": False}, 2
+    b_fam_raw = builder_family or a_obj.get("builder_family") or a_obj.get("builder_model")
+    b_fam = normalize_model_family(b_fam_raw, aliases=family_aliases) if b_fam_raw else ""
+    a_fam = a_eval["family"]
+    if layer1_failed:
+        reasons = ["LAYER1_HARD_FAIL_INVALIDATES_APPROVAL: Layer 1 mechanical probes failed; all prior Critic A/B approvals are invalid until hard fails are fixed."]
+        fams: dict[str, str | None] = {"builder": b_fam or None, "critic_a": a_fam or None}
+        if b_fam and a_fam and b_fam == a_fam:
+            reasons.append(f"SAME_FAMILY_VIOLATION: critic_a family {a_fam!r} matches builder family {b_fam!r}.")
+        b_eval_l1 = None
+        if critic_b is not None:
+            b_obj_l1, b_err_l1 = _unwrap_review_payload(critic_b, rid)
+            if b_err_l1 or b_obj_l1 is None:
+                reasons.append(b_err_l1 or "Invalid critic_b")
+            else:
+                b_eval_l1, b_perr_l1 = _parse_single_review_entry(b_obj_l1, min_score=min_score, explicit_family=critic_b_family, label="critic_b", family_aliases=family_aliases)
+                if b_perr_l1 or b_eval_l1 is None:
+                    reasons.append(b_perr_l1 or "Invalid critic_b")
+                else:
+                    c2_fam_l1 = b_eval_l1["family"]
+                    fams["critic_b"] = c2_fam_l1 or None
+                    if not c2_fam_l1:
+                        reasons.append("SAME_FAMILY_VIOLATION: critic_b family is required to verify 3-way model-family independence.")
+                    if b_fam and c2_fam_l1 and c2_fam_l1 == b_fam:
+                        reasons.append(f"SAME_FAMILY_VIOLATION: critic_b family {c2_fam_l1!r} matches builder family {b_fam!r}.")
+                    if a_fam and c2_fam_l1 and c2_fam_l1 == a_fam:
+                        reasons.append(f"SAME_FAMILY_VIOLATION: critic_b family {c2_fam_l1!r} matches critic_a family {a_fam!r}.")
+        payload_l1: dict[str, Any] = {
+            "ok": False, "approved": False, "run_second_reviewer": False, "action": "LAYER1_HARD_FAIL_BLOCK",
+            "families": fams, "critic_a": a_eval, "reasons": reasons, "saved_second_review": True, "layer1_prerequisite": l1_note,
+        }
+        if b_eval_l1 is not None:
+            payload_l1["critic_b"] = b_eval_l1
+        return payload_l1, 1
+    if b_fam and a_fam and b_fam == a_fam:
+        return {
+            "ok": False, "approved": False, "run_second_reviewer": False, "action": "SAME_FAMILY_VIOLATION",
+            "families": {"builder": b_fam, "critic_a": a_fam},
+            "reasons": [f"SAME_FAMILY_VIOLATION: critic_a family {a_fam!r} matches builder family {b_fam!r}."],
+            "saved_second_review": True, "layer1_prerequisite": l1_note,
+        }, 1
+    if not a_eval["passed"]:
+        return {
+            "ok": True, "approved": False, "run_second_reviewer": False, "action": "SHORT_CIRCUIT_REJECT",
+            "families": {"builder": b_fam or None, "critic_a": a_fam or None},
+            "critic_a": a_eval, "reasons": a_eval["reasons"], "saved_second_review": True, "layer1_prerequisite": l1_note,
+        }, 1
+    if critic_b is None:
+        return {
+            "ok": True, "approved": False, "run_second_reviewer": True, "action": "PROCEED_TO_SECOND_REVIEWER",
+            "families": {"builder": b_fam or None, "critic_a": a_fam or None},
+            "excluded_second_families": sorted({f for f in (b_fam, a_fam) if f}),
+            "critic_a": a_eval, "reasons": [], "saved_second_review": False, "layer1_prerequisite": l1_note,
+        }, 0
+    b_obj, b_err = _unwrap_review_payload(critic_b, rid)
+    if b_err or b_obj is None:
+        return {"ok": False, "approved": False, "run_second_reviewer": False, "action": "INVALID_REVIEW_INPUT", "reasons": [b_err or "Invalid critic_b"], "saved_second_review": False}, 2
+    b_eval, b_perr = _parse_single_review_entry(b_obj, min_score=min_score, explicit_family=critic_b_family, label="critic_b", family_aliases=family_aliases)
+    if b_perr or b_eval is None:
+        return {"ok": False, "approved": False, "run_second_reviewer": False, "action": "INVALID_REVIEW_INPUT", "reasons": [b_perr or "Invalid critic_b"], "saved_second_review": False}, 2
+    c2_fam = b_eval["family"]
+    fam_errs: list[str] = []
+    if not c2_fam:
+        fam_errs.append("SAME_FAMILY_VIOLATION: critic_b family is required to verify 3-way model-family independence.")
+    if b_fam and c2_fam and c2_fam == b_fam:
+        fam_errs.append(f"SAME_FAMILY_VIOLATION: critic_b family {c2_fam!r} matches builder family {b_fam!r}.")
+    if a_fam and c2_fam and c2_fam == a_fam:
+        fam_errs.append(f"SAME_FAMILY_VIOLATION: critic_b family {c2_fam!r} matches critic_a family {a_fam!r}.")
+    if fam_errs:
+        return {
+            "ok": False, "approved": False, "run_second_reviewer": False, "action": "SAME_FAMILY_VIOLATION",
+            "families": {"builder": b_fam or None, "critic_a": a_fam or None, "critic_b": c2_fam or None},
+            "critic_a": a_eval, "critic_b": b_eval, "reasons": fam_errs, "saved_second_review": False, "layer1_prerequisite": l1_note,
+        }, 1
+    if not b_eval["passed"]:
+        return {
+            "ok": True, "approved": False, "run_second_reviewer": False, "action": "REJECTED_BY_CRITIC_B",
+            "families": {"builder": b_fam or None, "critic_a": a_fam or None, "critic_b": c2_fam or None},
+            "critic_a": a_eval, "critic_b": b_eval, "reasons": b_eval["reasons"], "saved_second_review": False, "layer1_prerequisite": l1_note,
+        }, 1
+    return {
+        "ok": True, "approved": True, "run_second_reviewer": False, "action": "FINAL_APPROVE",
+        "families": {"builder": b_fam or None, "critic_a": a_fam or None, "critic_b": c2_fam or None},
+        "critic_a": a_eval, "critic_b": b_eval, "reasons": [], "saved_second_review": False, "layer1_prerequisite": l1_note,
+    }, 0
+
+
+def cmd_probe_pacing(args: argparse.Namespace) -> int:
+    res, rc = probe_video_pacing(
+        Path(args.final),
+        benchmark_path=Path(args.benchmark) if args.benchmark else None,
+        motion_profile=args.motion_profile,
+        benchmark_single_take=bool(args.benchmark_single_take),
+        min_enforcement_dur_sec=float(args.min_dur),
+    )
+    print(_dump_json(res))
+    return rc
+
+
+def cmd_review_gate(args: argparse.Namespace) -> int:
+    def _load(p: str, lbl: str) -> tuple[Any, str | None]:
+        fp = Path(p)
+        if not fp.is_file():
+            return None, f"{lbl} file not found: {fp}"
+        try:
+            return load_json_strict(fp.read_text(encoding="utf-8")), None
+        except (ValueError, json.JSONDecodeError, OSError) as exc:
+            return None, f"Invalid JSON in {lbl} ({fp.name}): {exc}"
+    a_obj, a_err = _load(args.critic_a_json, "critic_a")
+    if a_err:
+        print(_dump_json({"ok": False, "approved": False, "action": "INVALID_REVIEW_INPUT", "reasons": [a_err]}))
+        return 2
+    b_obj = None
+    if args.critic_b:
+        b_obj, b_err = _load(args.critic_b, "critic_b")
+        if b_err:
+            print(_dump_json({"ok": False, "approved": False, "action": "INVALID_REVIEW_INPUT", "reasons": [b_err]}))
+            return 2
+    aliases: dict[str, str] = {}
+    for spec in (args.family_alias or []):
+        if "=" not in spec:
+            print(_dump_json({"ok": False, "approved": False, "action": "INVALID_REVIEW_INPUT", "reasons": [f"Invalid --family-alias {spec!r}; expected ALIAS=CANONICAL."]}))
+            return 2
+        k, v = spec.split("=", 1)
+        if not k.strip() or not v.strip():
+            print(_dump_json({"ok": False, "approved": False, "action": "INVALID_REVIEW_INPUT", "reasons": [f"Invalid --family-alias {spec!r}; alias and canonical must be non-empty."]}))
+            return 2
+        aliases[k.strip()] = v.strip()
+    res, rc = evaluate_review_gate(
+        a_obj,
+        critic_b=b_obj,
+        builder_family=args.builder_family,
+        critic_a_family=args.critic_a_family,
+        critic_b_family=args.critic_b_family,
+        min_score=float(args.min_score),
+        rid=args.rid,
+        family_aliases=aliases or None,
+        layer1_failed=bool(args.layer1_failed),
+    )
+    print(_dump_json(res))
+    return rc
+
+
 def cmd_clip_triage(args: argparse.Namespace) -> int:
-    res, rc = triage_clip(Path(args.clip), Path(args.out), interval_s=args.interval, min_golden_s=args.min_golden)
+    res, rc = triage_clip(
+        Path(args.clip),
+        Path(args.out),
+        interval_s=args.interval,
+        min_golden_s=args.min_golden,
+        keyframe_path=Path(args.keyframe) if args.keyframe else None,
+        max_f0_mad=float(args.max_f0_mad),
+        min_f0_corr=float(args.min_f0_corr),
+    )
     print(_dump_json(res))
     return rc
 
@@ -3658,7 +5106,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_env = sub.add_parser("env"); p_env.add_argument("--json", action="store_true"); p_env.set_defaults(func=cmd_env)
-    p_plan = sub.add_parser("plan"); p_plan.add_argument("spec"); p_plan.add_argument("--json", action="store_true"); p_plan.set_defaults(func=cmd_plan)
+    p_plan = sub.add_parser("plan", help="Validate assembly_spec and/or storyboard/hero/provider bundle.")
+    p_plan.add_argument("spec", nargs="?", default=None); p_plan.add_argument("--spec", dest="spec_opt", default=None)
+    p_plan.add_argument("--storyboard", default=None); p_plan.add_argument("--hero", default=None); p_plan.add_argument("--provider", default=None)
+    p_plan.add_argument("--mode", choices=("template", "project"), default="template"); p_plan.add_argument("--json", action="store_true")
+    p_plan.set_defaults(func=cmd_plan)
 
     p_sc = sub.add_parser("scaffold")
     p_sc.add_argument("--video-id", required=True); p_sc.add_argument("--out-dir", required=True); p_sc.add_argument("--force", action="store_true")
@@ -3680,6 +5132,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_ct = sub.add_parser("clip-triage")
     p_ct.add_argument("clip"); p_ct.add_argument("--out", required=True)
+    p_ct.add_argument("--keyframe", default=None, help="Optional reference keyframe image to verify clip frame-0 visual consistency.")
+    p_ct.add_argument("--max-f0-mad", type=float, default=12.0); p_ct.add_argument("--min-f0-corr", type=float, default=0.88)
     p_ct.add_argument("--interval", type=float, default=0.2); p_ct.add_argument("--min-golden", type=float, default=2.0)
     p_ct.add_argument("--json", action="store_true"); p_ct.set_defaults(func=cmd_clip_triage)
 
@@ -3688,6 +5142,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_kg.add_argument("--aspect", default="9:16", choices=sorted(_KF_ASPECT_MAP.keys()))
     p_kg.add_argument("--min-short-edge", type=int, default=540); p_kg.add_argument("--strip-out", default=None)
     p_kg.add_argument("--json", action="store_true"); p_kg.set_defaults(func=cmd_keyframe_gate)
+
+    p_pp = sub.add_parser("probe-pacing", help="Run physical cut-density, shot-drag, slow-motion, and opening-hook pacing audit.")
+    p_pp.add_argument("final"); p_pp.add_argument("--benchmark", default=None)
+    p_pp.add_argument("--motion-profile", choices=sorted(VALID_MOTION_PROFILES), default="standard")
+    p_pp.add_argument("--benchmark-single-take", action="store_true")
+    p_pp.add_argument("--min-dur", type=float, default=4.5); p_pp.add_argument("--json", action="store_true")
+    p_pp.set_defaults(func=cmd_probe_pacing)
+
+    p_rg = sub.add_parser("review-gate", help="Evaluate L1 sequential short-circuit and 3-way cross-family blind QA gate.")
+    p_rg.add_argument("critic_a_json"); p_rg.add_argument("--critic-b", default=None)
+    p_rg.add_argument("--builder-family", default=None); p_rg.add_argument("--critic-a-family", default=None); p_rg.add_argument("--critic-b-family", default=None)
+    p_rg.add_argument("--family-alias", action="append", default=[], help="Repeatable ALIAS=CANONICAL vendor/model family binding.")
+    p_rg.add_argument("--layer1-failed", action="store_true", help="Flag that Layer 1 mechanical probes (probe/probe-pacing/mix-check) failed, invalidating all prior approvals.")
+    p_rg.add_argument("--min-score", type=float, default=90.0); p_rg.add_argument("--rid", "--key", dest="rid", default=None)
+    p_rg.add_argument("--json", action="store_true"); p_rg.set_defaults(func=cmd_review_gate)
     return parser
 
 

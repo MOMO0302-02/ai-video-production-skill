@@ -4,7 +4,20 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
-## [Unreleased]
+## [0.12.0-beta] - 2026-12-30
+
+### 新增（Added）
+- **P3 五项零成本可分发质量门禁（`scripts/postprod_kit.py` 与 `scripts/image_qa_kit.py`）**：
+  - **4 层 JSON 联合契约自检与防编造护栏**：`postprod_kit.py plan --hero/--storyboard/--spec/--provider --mode {template,project}` 离线核验 4 份 JSON Schema、禁词、单模锁、溯源直链（拦截伪造占位路径与非数字 TikTok 视频 ID）、沙盒专模回退泄露、空外链 `brand_text_2x_verified` 预警、语速、预算算术与跨文件一致性；未实核外链/数据时默认 `--mode template`（误用 `--mode project` 自动输出 `anti_fabrication_hint` 阻止编造）；同步收口 [tools/validate_skill.py](tools/validate_skill.py) 委托至 `postprod_kit.py`（体积 `130.2 KB → 73.8 KB`，净减 `-43.3%`）。
+  - **物理切镜与反慢动作探针**：新增 `postprod_kit.py probe-pacing <final.mp4> [--benchmark <bench.mp4>] [--benchmark-single-take]`，输出精确 `orig_cut_times_s` / `cand_cut_times_s` / `orig_shot_durations_sec`，离线机检 `PACING_TOO_STATIC`、`SLOW_MOTION_PACING_ALERT`、`SHOT_TOO_LONG_DRAG`、`OPENING_HOOK_TOO_STATIC`。
+  - **首帧一致性机检**：`postprod_kit.py clip-triage --keyframe <kf>` 机检 `clip_f0_vs_kf` 视觉偏差并自动在审片条首格置顶 `[KF REF]` 对照图卡。
+  - **跨模型家族 L1 盲审裁决闸**：新增 `postprod_kit.py review-gate <critic_a.json> [--critic-b <critic_b.json>] --builder-family <fam> [--family-alias ALIAS=CANONICAL] [--layer1-failed]`，强制 Layer 1 探针硬失败一票作废既有 `APPROVE`（`LAYER1_HARD_FAIL_BLOCK`）、`Critic A` 顺序短接止损、三方模型家族两两互斥（含供应商/代理前缀归一与自定义别名）及 `minor_notes` 非阻断放行。
+  - **TikTok 轮播底栏安全区硬校验**：[scripts/image_qa_kit.py](skill/ai-video-production/scripts/image_qa_kit.py) 对 `tiktok_carousel` 数值硬拦 `safe_bottom_px < 180`（`TIKTOK_SAFE_BOTTOM_VIOLATION`）。
+
+### 变更（Changed）
+- **P2 模板瘦身与脚手架真源合一**：7 份 JSON 模板精简去冗（`27.9 KB → 23.0 KB`，`-17.5%`），`image_qa_kit.py:scaffold_suite()` 改为直读 `assets/templates/image_suite.template.json` 动态修补。
+- **P0+P1 深度去重瘦身（参考卡 21 → 11 份，文档净减 `-33.4%` / 单条视频读取上下文净减 `-81.4%`）**：消除合仓跨分支重复说明，收口为 11 份唯一真源参考卡（视频与共通 `7` · 静图 `2` · 配乐 `2`；可分发文件 `32 → 22`，[SKILL.md](skill/ai-video-production/SKILL.md) 仅 `38` 行 / `~1,075` tokens），补齐旧草稿音频同步跑 `bgm_kit.py mix-check --stage post_aac`、未确认配件隔离/充电口位核验/旧片复用同源单模锁，并在总控明示 CLI 脚本仅调 `--help`/子命令、禁通读 `scripts/*.py` 源码。
+- **P0 坏账清理与跨模型真实视频 A/B 实测闭环**：修复 [evals/evals.json](evals/evals.json) 第 21 题路由断言自相矛盾、删除 [scripts/bgm_kit.py](skill/ai-video-production/scripts/bgm_kit.py) 中 2 个零调用死函数、移除 [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) `collect_env()` 误导性 `remotion` 自动回退分支，同步更新 [evals/trigger_suite.json](evals/trigger_suite.json) 与 [tools/validate_skill.py](tools/validate_skill.py) 白名单（`1,140/1,140` 严测全过：视频 `824` + 静图 `284` + 配乐 `32`，`0` 跳过；在多套不同模型家族 × 3 组真实电商视频 A/B 基准上实测提速 `-13.9% ~ -20.8%`、4 份 JSON 联合校验 `4/4` 零错、跨模型家族独立盲评均分提升 `+10.25 ~ +20` 分）。
 
 ## [0.11.0-beta] - 2026-12-29
 

@@ -1478,6 +1478,20 @@ def run_suite_b(passed: list[int], strict: bool) -> int:
         r_dup_vd = image_qa_kit.verify_delivery(tt_dup_suite, dup_car_dir)
         _assert(r_dup_vd["pass"] is False and any(e["code"] == "DUPLICATE_SLIDE_IMAGE" for e in r_dup_vd["errors"]), f"Duplicate carousel slides must fail verify_delivery: {r_dup_vd}", passed)
 
+        # 25. P3 Gate 5: TikTok carousel numeric safe_bottom_px >= 180 hard check
+        tt_sb_low = copy.deepcopy(tt_doc)
+        tt_sb_low["shots"][0]["text_overlays"][0]["safe_bottom_px"] = 120
+        r_sb_low = image_qa_kit.analyze_image_suite(tt_sb_low)
+        _assert(r_sb_low["valid"] is False and any("TIKTOK_SAFE_BOTTOM_VIOLATION" in e for e in r_sb_low["errors"]), f"TikTok safe_bottom_px=120 must fail: {r_sb_low}", passed)
+        tt_sb_miss = copy.deepcopy(tt_doc)
+        tt_sb_miss["shots"][0]["text_overlays"][0].pop("safe_bottom_px", None)
+        r_sb_miss = image_qa_kit.analyze_image_suite(tt_sb_miss)
+        _assert(r_sb_miss["valid"] is False and any("TIKTOK_SAFE_BOTTOM_VIOLATION" in e for e in r_sb_miss["errors"]), f"TikTok missing safe_bottom_px must fail: {r_sb_miss}", passed)
+        tt_sb_ok = copy.deepcopy(tt_doc)
+        tt_sb_ok["shots"][0]["text_overlays"][0]["safe_bottom_px"] = 180
+        r_sb_ok = image_qa_kit.analyze_image_suite(tt_sb_ok)
+        _assert(r_sb_ok["valid"] is True, f"TikTok safe_bottom_px=180 must pass: {r_sb_ok}", passed)
+
     print(f"  PASS: Suite B ({passed[0] - before} image QA assertions verified).")
     return 0
 

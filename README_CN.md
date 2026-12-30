@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.11.0--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.12.0--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Beta%20公测-yellow" />
-  <img alt="Tests" src="https://img.shields.io/badge/严格测试-1115%2F1115%20全过-brightgreen" />
+  <img alt="Tests" src="https://img.shields.io/badge/严格测试-1140%2F1140%20全过-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/评测集-21%20场景%20%7C%20135%20断言%20%2B%2026%20路由题-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-49%20行-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-38%20行-informational" />
 </p>
 
 ---
 
 一套 Skill 统一覆盖公域电商全形态内容生产：**带货短视频与静音动态商详主图 MP4**、**纯白底主图/场景图/商详套图与社媒图文轮播**、**三级配乐授权/多账号 336h 防撞冷却/副歌切点/人声闪避与 R128 母带**。兼容聚合网关 API、官方直连 API、MCP 工具池、本地 ComfyUI 开源栈及零 API 网页版工具。
 
-唯一可分发真源位于 [skill/ai-video-production/](skill/ai-video-production/)（共 `32` 个文件，三分支按需渐进加载），开箱支持 Magpie、Cursor、OpenCode 及各类兼容 Agent Skills 规范的客户端。
+唯一可分发真源位于 [skill/ai-video-production/](skill/ai-video-production/)（共 `22` 个文件，三分支 11 卡按需渐进加载），开箱支持 Magpie、Cursor、OpenCode 及各类兼容 Agent Skills 规范的客户端。
 
 ## 三分支职责与私域边界
 
@@ -61,8 +61,8 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 
 | CLI 工具 | 核心子命令与用途 |
 | :--- | :--- |
-| [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) | `env` · `scaffold` · `plan` · `probe`（画幅/黑边/模糊垫边/CFR/R128）· `review-sheet` · `keyframe-gate` · `clip-triage` |
-| [scripts/image_qa_kit.py](skill/ai-video-production/scripts/image_qa_kit.py) | `env` · `scaffold` · `plan` · `probe`（sRGB/纯白底 `#FFFFFF`/像素尺寸/轮播门禁/局部放大/交付核验） |
+| [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) | `env` · `scaffold` · `plan`（4 层 JSON 联合自检）· `probe`（画幅/黑边/模糊垫边/CFR/R128）· `probe-pacing` · `review-sheet` · `keyframe-gate` · `clip-triage`（`--keyframe`）· `review-gate` |
+| [scripts/image_qa_kit.py](skill/ai-video-production/scripts/image_qa_kit.py) | `env` · `scaffold` · `plan`（`safe_bottom_px>=180` 等轮播门禁）· `probe`（sRGB/纯白底 `#FFFFFF`/像素尺寸/局部放大/交付核验） |
 | [scripts/bgm_kit.py](skill/ai-video-production/scripts/bgm_kit.py) | `env` · `scaffold` · `audit-catalog`（单声道折叠/负相/蜂鸣）· `detect-hook` · `allocate-batch`（原子锁与 `336h` 冷却）· `mix-check` |
 
 **6 种触发模式**：`/create`（全流程生产）· `/probe`（3 镜新模型摸底）· `/fix`（Wave 1–3 定点修复）· `/digest`（爆款/错题提炼模板）· `/research`（联网核价与文档巡检）· `/init`（初始化工具配置）。
@@ -74,21 +74,21 @@ git clone https://github.com/MOMO0302-02/ai-video-production-skill.git
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_all.py --strict
-python -B -X utf8 tools/build_release.py --version 0.11.0-beta
+python -B -X utf8 tools/build_release.py --version 0.12.0-beta
 ```
 
-`v0.11.0-beta` 实测结果：
-- `validate_skill.py`：**0 错误**（`SKILL.md` 49 行 / ~1,532 tokens；32 个可分发文件；与私域重叠校验 0 错）
-- `test_all.py --strict`：**`1,115/1,115` 全过**（视频 `802/802` + 静图 `281/281` + 配乐 `32/32`，`0` 跳过）
+本地最新严测（`v0.12.0-beta`）：
+- `validate_skill.py`：**0 错误**（`SKILL.md` 38 行 / ~1,075 tokens；22 个可分发文件；与私域重叠校验 0 错）
+- `test_all.py --strict`：**`1,140/1,140` 全过**（视频 `824/824` + 静图 `284/284` + 配乐 `32/32`，`0` 跳过）
 - 双构建确定性校验：`.zip` 与 `.skill` 字节级 SHA-256 完全一致
 
 ## 仓库目录
 
 ```text
 ai-video-production-skill/
-├── skill/ai-video-production/         # 唯一纯净可分发 Skill 真源（32 文件）
-│   ├── SKILL.md                       # 49 行统一总控与三分支按需加载导航
-│   ├── references/                    # 21 份按需参考手册（视频 10 · 静图 6 · 配乐 5）
+├── skill/ai-video-production/         # 唯一纯净可分发 Skill 真源（22 文件）
+│   ├── SKILL.md                       # 37 行统一总控与三分支按需加载导航
+│   ├── references/                    # 11 份去重按需参考手册（视频与共通 7 · 静图 2 · 配乐 2）
 │   ├── assets/templates/              # 7 份标准 JSON 工程模板
 │   └── scripts/                       # postprod_kit.py · image_qa_kit.py · bgm_kit.py
 ├── evals/                             # 21 场景（135 断言）+ 26 路由题 + runs/
@@ -100,4 +100,4 @@ ai-video-production-skill/
 
 ## 更新日志
 
-完整版本记录见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），收录 `v0.0.1-beta` 至 `v0.11.0-beta`。
+完整版本记录见 [CHANGELOG_CN.md](CHANGELOG_CN.md)（简体中文）或 [CHANGELOG.md](CHANGELOG.md)（English），收录 `v0.0.1-beta` 至 `v0.12.0-beta`。

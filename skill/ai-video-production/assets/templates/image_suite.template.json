@@ -1,53 +1,26 @@
 {
-  "schema_version": "1.1",
-  "suite_id": "AMZ_THERMOGIP_S2_US",
-  "platform": "amazon_us",
-  "deliverable_format": "jpg",
-  "color_space": "sRGB",
+  "schema_version": "1.1", "suite_id": "AMZ_THERMOGIP_S2_US", "platform": "amazon_us",
+  "deliverable_format": "jpg", "color_space": "sRGB",
   "market_context": {
-    "target_country": "US",
-    "language_locale": "en-US",
-    "currency": "USD",
-    "unit_system": "imperial",
-    "holiday_window": "evergreen",
-    "ad_disclosure_tag": ""
+    "target_country": "US", "language_locale": "en-US", "currency": "USD",
+    "unit_system": "imperial", "holiday_window": "evergreen", "ad_disclosure_tag": ""
   },
   "benchmark_notes": {
-    "pre_gen_checked": false,
-    "source_urls": [],
-    "ecom_sales_evidence": {},
+    "pre_gen_checked": false, "source_urls": [], "ecom_sales_evidence": {},
     "review_objections_addressed": ["Does the lid leak?", "Does the printed logo peel?"],
     "cold_sku_swap_candidate": false
   },
   "product_refs": [
     {
-      "item_id": "SKU-S2-BLK",
-      "source_file": "refs/SKU-S2-BLK_front.png",
-      "has_brand_text": true,
-      "dense_text": true,
-      "color_name": "matte charcoal black",
-      "hex_color": "#26282B",
-      "min_short_edge_px": 1000,
-      "watermark_free": true,
-      "visual_lock_anchors": [
-        "matte charcoal stainless bottle",
-        "white 'THERMOGIP S2' front wordmark",
-        "hinged loop cap with silicone gasket"
-      ]
+      "item_id": "SKU-S2-BLK", "source_file": "refs/SKU-S2-BLK_front.png",
+      "has_brand_text": true, "dense_text": true, "color_name": "matte charcoal black", "hex_color": "#26282B",
+      "min_short_edge_px": 1000, "watermark_free": true,
+      "visual_lock_anchors": ["matte charcoal bottle", "white 'THERMOGIP S2' wordmark", "hinged loop cap with silicone gasket"]
     }
   ],
   "sourcing_verification": {
     "mode": "direct_brand_or_store",
-    "items": [
-      {
-        "item_id": "SKU-S2-BLK",
-        "verified_product_source_url": "",
-        "overseas_hot_source_url": "",
-        "same_item_visual_match_verified": false,
-        "same_item_match_features": [],
-        "verified_at": ""
-      }
-    ]
+    "items": [{"item_id": "SKU-S2-BLK", "verified_product_source_url": "", "overseas_hot_source_url": "", "same_item_visual_match_verified": false, "same_item_match_features": [], "verified_at": ""}]
   },
   "capability_bindings": {
     "image.realism_reflock": ["primary_provider:image_reflock_default"],
@@ -56,86 +29,32 @@
   },
   "shots": [
     {
-      "id": "IMG01",
-      "role": "white_bg_main",
-      "capability": "image.brand_commercial",
-      "aspect_ratio": "1:1",
-      "width": 2000,
-      "height": 2000,
-      "refs": ["refs/SKU-S2-BLK_front.png"],
-      "prompt": "Commercial product photo of matte charcoal black insulated bottle with crisp 'THERMOGIP S2' front logo on pure white RGB(255,255,255) background, 85% frame height, 5400K neutral key light, grounded contact shadow, zero badges or props.",
-      "text_overlays": [],
-      "est_cost": 0.05
+      "id": "IMG01", "role": "white_bg_main", "capability": "image.brand_commercial",
+      "aspect_ratio": "1:1", "width": 2000, "height": 2000, "refs": ["refs/SKU-S2-BLK_front.png"],
+      "prompt": "Commercial product photo of matte charcoal bottle with crisp 'THERMOGIP S2' logo on pure white RGB(255,255,255), 85% height, 5400K light, grounded shadow, zero badges.",
+      "text_overlays": [], "est_cost": 0.05
     },
     {
-      "id": "IMG02",
-      "role": "scene_hero",
-      "capability": "image.realism_reflock",
-      "aspect_ratio": "1:1",
-      "width": 2000,
-      "height": 2000,
+      "id": "IMG02", "role": "scene_hero", "capability": "image.realism_reflock",
+      "aspect_ratio": "1:1", "width": 2000, "height": 2000,
       "refs": ["@shot:IMG01", "refs/SKU-S2-BLK_front.png"],
-      "prompt": "Candid desktop photo of matte charcoal 'THERMOGIP S2' bottle on oak desk beside grey notebook, clean left-third negative space for typography, 5500K side window daylight, dark contact shadow, natural depth of field, blank overlay surface.",
-      "text_overlays": [
-        {
-          "id": "OV01",
-          "layer": "code_overlay",
-          "role": "headline",
-          "text": "Double-Wall Vacuum Insulation",
-          "claim_evidence": "spec_sheet_p1",
-          "safe_margin_pct": 8,
-          "max_width_px": 506,
-          "auto_wrap": true
-        }
-      ],
+      "prompt": "Candid desktop photo of matte charcoal 'THERMOGIP S2' bottle on oak desk, clean left-third negative space for overlay, 5500K window light, dark contact shadow, blank overlay surface.",
+      "text_overlays": [{"id": "OV01", "layer": "code_overlay", "role": "headline", "text": "Double-Wall Vacuum Insulation", "claim_evidence": "spec_sheet_p1", "safe_margin_pct": 8, "max_width_px": 506, "auto_wrap": true}],
       "est_cost": 0.05
     },
     {
-      "id": "IMG03",
-      "role": "pdp_callout",
-      "capability": "image.dense_text",
-      "aspect_ratio": "1:1",
-      "width": 2000,
-      "height": 2000,
-      "refs": ["@shot:IMG01"],
-      "prompt": "Overhead tabletop detail of matte charcoal 'THERMOGIP S2' bottle with crisp wordmark next to open loop cap showing grey silicone seal ring on neutral stone slab, 5400K light, grounded shadows, clean right-half space for callouts.",
-      "text_overlays": [
-        {
-          "id": "OV02",
-          "layer": "code_overlay",
-          "role": "feature_callout",
-          "text": "Removable Silicone Seal Ring",
-          "claim_evidence": "physical_photo_ref",
-          "safe_margin_pct": 8,
-          "max_width_px": 840,
-          "auto_wrap": true
-        }
-      ],
+      "id": "IMG03", "role": "pdp_callout", "capability": "image.dense_text",
+      "aspect_ratio": "1:1", "width": 2000, "height": 2000, "refs": ["@shot:IMG01"],
+      "prompt": "Overhead tabletop detail of matte charcoal 'THERMOGIP S2' bottle next to open cap showing grey silicone gasket on neutral stone, 5400K light, clean right-half negative space.",
+      "text_overlays": [{"id": "OV02", "layer": "code_overlay", "role": "feature_callout", "text": "Removable Silicone Seal Ring", "claim_evidence": "physical_photo_ref", "safe_margin_pct": 8, "max_width_px": 840, "auto_wrap": true}],
       "est_cost": 0.05
     }
   ],
-  "anchor_approval": {
-    "anchor_shot_id": "IMG01",
-    "approved": false,
-    "asset_sha256": null,
-    "invalidate_downstream_on_change": true
-  },
-  "budget_summary": {
-    "image_est": 0.15,
-    "total_est": 0.15,
-    "cap_limit": 0.18,
-    "require_user_approval_before_paid_run": true
-  },
+  "anchor_approval": {"anchor_shot_id": "IMG01", "approved": false, "asset_sha256": null, "invalidate_downstream_on_change": true},
+  "budget_summary": {"image_est": 0.15, "total_est": 0.15, "cap_limit": 0.18, "require_user_approval_before_paid_run": true},
   "qa_checklist": {
-    "white_bg_pure_255": false,
-    "logo_2x_verified": false,
-    "srgb_verified": false,
-    "no_baked_text_in_base": false,
-    "multi_sku_consistent": false,
-    "third_party_logo_clear": false,
-    "non_occluded_labels": false,
-    "price_arithmetic_verified": false,
-    "safe_bottom_verified": false,
-    "mobile_375_verified": false
+    "white_bg_pure_255": false, "logo_2x_verified": false, "srgb_verified": false, "no_baked_text_in_base": false,
+    "multi_sku_consistent": false, "third_party_logo_clear": false, "non_occluded_labels": false,
+    "price_arithmetic_verified": false, "safe_bottom_verified": false, "mobile_375_verified": false
   }
 }

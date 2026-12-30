@@ -163,14 +163,6 @@ def canonicalize_account_id(raw: str) -> str:
     return f"{int(cleaned):03d}" if cleaned.isdigit() else re.sub(r"\s+", "_", cleaned).upper()
 
 
-def compute_sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def check_pid_alive(pid: int) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return True
@@ -1737,11 +1729,6 @@ def _estimate_lufs_and_peak_raw(channels: list[list[float]], sr: int) -> tuple[f
     g2 = [e for e in g1 if e > rel_e]
     fe = sum(g2) / len(g2) if g2 else sum(g1) / len(g1)
     return -0.691 + 10.0 * math.log10(max(fe, 1e-12)), peak_dbfs, tp_dbtp
-
-
-def _estimate_lufs_and_peak(channels: list[list[float]], sr: int) -> tuple[float, float, float]:
-    l, p, tp = _estimate_lufs_and_peak_raw(channels, sr)
-    return round(l, 2), round(p, 2), round(tp, 2)
 
 
 def detect_short_beeps(mono: list[float], sr: int) -> list[dict[str, Any]]:

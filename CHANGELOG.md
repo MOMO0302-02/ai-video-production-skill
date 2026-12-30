@@ -6,7 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 **English** · [简体中文](CHANGELOG_CN.md)
 
-## [Unreleased]
+## [0.12.0-beta] - 2026-12-30
+
+### Added
+- **P3 Distributable Zero-Cost Quality Gates (`scripts/postprod_kit.py` & `scripts/image_qa_kit.py`)**:
+  - Multi-layer 4-JSON contract validation (`postprod_kit.py plan --hero/--storyboard/--spec/--provider --mode {template,project}`) checking schema, banned prompt stems, single-model lock, sourcing detail URLs (rejecting synthetic/placeholder tokens and non-numeric TikTok video IDs), sandbox-only fallback leakage, empty-URL `brand_text_2x_verified` warnings, WPM, budget arithmetic, and cross-file consistency offline at `$0` — defaulting to `--mode template` for unverified drafts with an explicit `anti_fabrication_hint` if `--mode project` is invoked before live verification; deduplicated [tools/validate_skill.py](tools/validate_skill.py) (`130.2 KB → 73.8 KB`, `-43.3%`) to delegate directly to `postprod_kit.py`.
+  - Physical pacing & anti-slow-motion probe (`postprod_kit.py probe-pacing <final.mp4> [--benchmark <bench.mp4>] [--benchmark-single-take]`) outputting exact `orig_cut_times_s` / `cand_cut_times_s` / `orig_shot_durations_sec` and detecting `PACING_TOO_STATIC`, `SLOW_MOTION_PACING_ALERT`, `SHOT_TOO_LONG_DRAG`, and `OPENING_HOOK_TOO_STATIC`.
+  - Frame-0 vs keyframe visual consistency gate (`postprod_kit.py clip-triage --keyframe <kf>`) flagging `keyframe_f0_mismatch` and pinning a `[KF REF]` comparison tile on the triage contact sheet.
+  - Provider-agnostic L1 blind QA gate (`postprod_kit.py review-gate <critic_a.json> [--critic-b <critic_b.json>] --builder-family <fam> [--family-alias ALIAS=CANONICAL] [--layer1-failed]`) enforcing Layer 1 hard-fail invalidation (`LAYER1_HARD_FAIL_BLOCK`), sequential short-circuit rejection (`<90` or `p0/p1>0`), 3-way model-family mutual exclusion (including vendor/proxy prefix normalization), and non-blocking `minor_notes`.
+  - Numeric TikTok carousel floor check (`TIKTOK_SAFE_BOTTOM_VIOLATION` when `safe_bottom_px < 180`) in [scripts/image_qa_kit.py](skill/ai-video-production/scripts/image_qa_kit.py).
+
+### Changed
+- **P2 Template Slim-Down & Scaffold SSOT**: Compacted all `7` JSON templates (`27.9 KB → 23.0 KB`, `-17.5%`) without losing schema coverage and refactored `image_qa_kit.py:scaffold_suite()` to derive directly from `assets/templates/image_suite.template.json`.
+- **P0+P1 Skill Slim-Down (21 → 11 Deduplicated Reference Manuals, `-33.4%` Markdown / `-81.4%` Single-Video Context Load)**: Consolidated cross-branch duplicate manuals into 11 single-source-of-truth references (`7` Video/Common + `2` Static Image + `2` BGM; `22` distributable files total, [SKILL.md](skill/ai-video-production/SKILL.md) at `38` lines / `~1,075` tokens), paired draft MP4 audits with `bgm_kit.py mix-check --stage post_aac`, added unverified-accessory / port-position / salvaged-clip lineage locks, and added an explicit guard to invoke `scripts/*.py` via `--help`/subcommands instead of reading full script source into context.
+- **P0 Hygiene, Anti-Fabrication Hardening & Multi-Model Real-Video Empirical Proof**: Fixed self-contradictory routing text in scenario #21 of [evals/evals.json](evals/evals.json), removed 2 dead zero-caller helpers (`compute_sha256_file`, `_estimate_lufs_and_peak`) from [scripts/bgm_kit.py](skill/ai-video-production/scripts/bgm_kit.py), removed the misleading auto-`remotion` fallback branch in `collect_env()` of [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py), and remapped [evals/trigger_suite.json](evals/trigger_suite.json) & [tools/validate_skill.py](tools/validate_skill.py) allowlists (`1,140/1,140` strict tests passing: `824` video/postprod + `284` image QA + `32` BGM, `0` skipped; empirically verified across multiple distinct frontier model families on 3 real-video A/B benchmarks: `-13.9%` to `-20.8%` faster end-to-end execution, `4/4` zero-error JSON validation, and `+10.25` to `+20` higher independent cross-family blind quality scores).
 
 ## [0.11.0-beta] - 2026-12-29
 

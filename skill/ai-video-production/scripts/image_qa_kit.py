@@ -725,6 +725,12 @@ def analyze_image_suite(obj: object, *, label: str = "image_suite.json", strict_
                         errors.append(f"{label}.shots[{i}].text_overlays[{oi}].safe_margin_pct must be >= 5.")
                     if mw is not None and (not is_num(mw) or float(mw) <= 0 or float(mw) > max_allowed):
                         errors.append(f"{label}.shots[{i}].text_overlays[{oi}].max_width_px ({mw}) exceeds 90% width limit ({max_allowed}).")
+                    sb_px = ov.get("safe_bottom_px")
+                    if plat_key == "tiktok_carousel":
+                        if not is_num(sb_px) or float(sb_px) < 180:
+                            errors.append(f"{label}.shots[{i}].text_overlays[{oi}]: TIKTOK_SAFE_BOTTOM_VIOLATION safe_bottom_px must be >= 180 for tiktok_carousel (got {sb_px!r}).")
+                    elif sb_px is not None and (not is_num(sb_px) or float(sb_px) < 0):
+                        errors.append(f"{label}.shots[{i}].text_overlays[{oi}].safe_bottom_px must be >= 0 (got {sb_px!r}).")
                     ov_text = str(ov.get("text", "") or "")
                     if m_sup := SUPPLIER_JARGON_RE.search(ov_text):
                         errors.append(f"{label}.shots[{i}].text_overlays[{oi}]: BANNED_SUPPLIER_JARGON forbidden dropshipper/supplier disclaimer '{m_sup.group(0)}'.")
@@ -1875,22 +1881,21 @@ def scaffold_suite(platform: str, out_dir: Path, suite_id: str | None = None, *,
         raise FileExistsError(f"Refusing to overwrite existing {out_path} without force=True (--force).")
     preset = PLATFORM_PRESETS[platform]
     w, h = int(preset["width"]), int(preset["height"])
+    tmpl_path = Path(__file__).resolve().parent.parent / "assets" / "templates" / "image_suite.template.json"
+    doc: dict[str, Any] = load_json_strict(tmpl_path.read_text(encoding="utf-8")) if tmpl_path.is_file() else {"schema_version": "1.1", "color_space": "sRGB"}
     ov_base = lambda oid, role, text: {
         "id": oid, "layer": "code_overlay", "role": role, "text": text, "claim_evidence": "spec_sheet",
         "safe_margin_pct": 8, "max_width_px": math.floor(w * 0.80), "auto_wrap": True,
         **({"safe_bottom_px": 180} if platform == "tiktok_carousel" else {}),
     }
-    if platform in CAROUSEL_PLATFORMS:
-        shots = [
-            {"id": "IMG01", "role": "carousel_slide", "capability": "image.brand_commercial", "aspect_ratio": preset["aspect_ratio"], "width": w, "height": h, "refs": ["refs/SKU-001_front.png"], "prompt": "Everyday candid cover photo of the matte slate grey SKU centered in clean natural 5500K window light on a matte countertop, grounded contact shadow, clear upper negative space reserved for vector headline overlay, zero baked-in text.", "text_overlays": [ov_base("OV01", "headline", "Replace With Verified Hook")], "est_cost": 0.05},
-            {"id": "IMG02", "role": "carousel_slide", "capability": "image.realism_reflock", "aspect_ratio": preset["aspect_ratio"], "width": w, "height": h, "refs": ["@shot:IMG01", "refs/SKU-001_front.png"], "prompt": "Everyday candid detail photo of the matte slate grey SKU on a light oak surface matching the cover lighting, neutral 5500K window light, strong dark contact shadow, clean uncluttered side negative space reserved for vector overlay text.", "text_overlays": [ov_base("OV02", "callout", "Replace With Verified Feature")], "est_cost": 0.05},
-        ]
-    else:
-        shots = [
-            {"id": "IMG01", "role": "white_bg_main", "capability": "image.brand_commercial", "aspect_ratio": preset["aspect_ratio"], "width": w, "height": h, "refs": ["refs/SKU-001_front.png"], "prompt": "Commercial product photo of the matte slate grey SKU centered upright on pure white RGB(255,255,255), occupying 86 percent of frame height, neutral 5400K key light, soft natural grounded contact shadow, zero overlaid badges or props.", "text_overlays": [], "est_cost": 0.05},
-            {"id": "IMG02", "role": "scene_hero", "capability": "image.realism_reflock", "aspect_ratio": preset["aspect_ratio"], "width": w, "height": h, "refs": ["@shot:IMG01", "refs/SKU-001_front.png"], "prompt": "Everyday candid desktop photo of the matte slate grey SKU on a light oak surface, neutral 5500K window light, strong dark contact shadow, clean uncluttered negative space on the left side reserved for vector overlay text.", "text_overlays": [ov_base("OV01", "headline", "Replace With Verified Feature")], "est_cost": 0.05},
-        ]
-    doc = {
+    is_car = platform in CAROUSEL_PLATFORMS
+    s1_p = "Candid cover photo of matte slate grey SKU in 5500K window light on matte countertop, grounded shadow, clean upper negative space for overlay, zero baked text." if is_car else "Commercial photo of matte slate grey SKU upright on pure white RGB(255,255,255), 86% frame height, 5400K light, grounded shadow, zero badges."
+    s2_p = "Candid detail photo of matte slate grey SKU on oak surface matching cover 5500K light, dark contact shadow, clean side negative space for overlay."
+    shots = [
+        {"id": "IMG01", "role": "carousel_slide" if is_car else "white_bg_main", "capability": "image.brand_commercial", "aspect_ratio": preset["aspect_ratio"], "width": w, "height": h, "refs": ["refs/SKU-001_front.png"], "prompt": s1_p, "text_overlays": [ov_base("OV01", "headline", "Replace With Verified Hook")] if is_car else [], "est_cost": 0.05},
+        {"id": "IMG02", "role": "carousel_slide" if is_car else "scene_hero", "capability": "image.realism_reflock", "aspect_ratio": preset["aspect_ratio"], "width": w, "height": h, "refs": ["@shot:IMG01", "refs/SKU-001_front.png"], "prompt": s2_p, "text_overlays": [ov_base("OV02" if is_car else "OV01", "callout" if is_car else "headline", "Replace With Verified Feature")], "est_cost": 0.05},
+    ]
+    doc.update({
         "schema_version": "1.1", "suite_id": suite_id or f"{platform.upper()}_DEMO_SUITE", "platform": platform,
         "deliverable_format": preset["deliverable_format"], "color_space": "sRGB",
         "market_context": {"target_country": preset["country"], "language_locale": preset["locale"], "currency": preset["currency"], "unit_system": preset["unit_system"], "holiday_window": "evergreen", "ad_disclosure_tag": ""},
@@ -1902,7 +1907,7 @@ def scaffold_suite(platform: str, out_dir: Path, suite_id: str | None = None, *,
         "anchor_approval": {"anchor_shot_id": "IMG01", "approved": False, "asset_sha256": None, "invalidate_downstream_on_change": True},
         "budget_summary": {"image_est": 0.10, "total_est": 0.10, "cap_limit": 0.12, "require_user_approval_before_paid_run": True},
         "qa_checklist": {k: False for k in sorted(ALL_STANDARD_QA_KEYS)},
-    }
+    })
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return out_path

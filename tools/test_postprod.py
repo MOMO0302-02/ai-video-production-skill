@@ -3474,6 +3474,161 @@ def run_suite_b(counters: dict[str, int]) -> None:
             f"keyframe-gate failed to catch white cutout: {rk_wb}",
         )
 
+        # 13. P3 Gate 1: postprod_kit.py plan multi-layer 4-JSON contract validation CLI
+        p4_ok = subprocess.run(
+            [
+                sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "plan",
+                "--hero", str(HERO_PATH), "--storyboard", str(STORYBOARD_PATH),
+                "--spec", str(TEMPLATE_PATH), "--provider", str(PROVIDER_PATH),
+                "--mode", "template", "--json",
+            ],
+            capture_output=True, text=True, check=False,
+        )
+        d4_ok = json.loads(p4_ok.stdout)
+        _check(
+            p_cnt,
+            p4_ok.returncode == 0 and d4_ok["valid"] is True and d4_ok["total_frames"] == 132 and sorted(d4_ok["checked"]) == ["hero", "provider", "spec", "storyboard"],
+            f"postprod_kit plan 4-JSON bundle failed on templates: {d4_ok}",
+        )
+        bad_sb_fp = tri_dir / "bad_sb_banned.json"
+        bad_sb_obj = json.loads(STORYBOARD_PATH.read_text(encoding="utf-8"))
+        bad_sb_obj["videos"][0]["prompt"] += " warm golden hour 8K morphing"
+        bad_sb_fp.write_text(json.dumps(bad_sb_obj, indent=2), encoding="utf-8")
+        p4_bad = subprocess.run(
+            [sys.executable, "-B", "-X", "utf8", str(KIT_PATH), "plan", "--storyboard", str(bad_sb_fp), "--spec", str(TEMPLATE_PATH), "--json"],
+            capture_output=True, text=True, check=False,
+        )
+        d4_bad = json.loads(p4_bad.stdout)
+        _check(
+            p_cnt,
+            p4_bad.returncode == 1 and d4_bad["valid"] is False and any("banned stem" in e for e in d4_bad["errors"]),
+            f"postprod_kit plan failed to catch banned prompt stem in storyboard: {d4_bad}",
+        )
+
+        # 14. P3 Gate 2: clip-triage --keyframe (clip_f0_vs_kf visual consistency)
+        kf_match_p = tri_dir / "kf_match.png"
+        kf_wrong_p = tri_dir / "kf_wrong.png"
+        _PILImage.fromarray(slow_frs[0]).save(kf_match_p)
+        _PILImage.fromarray(_make_rich_scene(320, 180, 99, seed=77)).save(kf_wrong_p)
+        r_kfm, rc_kfm = postprod_kit.triage_clip(p_tri_slow, tri_dir / "tri_kfm.png", interval_s=0.2, keyframe_path=kf_match_p)
+        _check(
+            p_cnt,
+            rc_kfm == 0 and r_kfm["keyframe_match"]["pass"] is True and r_kfm["verdict"] != "RETAKE_OR_DROP",
+            f"clip-triage --keyframe matching pair should pass: {r_kfm}",
+        )
+        r_kfw, rc_kfw = postprod_kit.triage_clip(p_tri_slow, tri_dir / "tri_kfw.png", interval_s=0.2, keyframe_path=kf_wrong_p)
+        _check(
+            p_cnt,
+            rc_kfw == 0 and r_kfw["keyframe_match"]["pass"] is False and r_kfw["verdict"] == "RETAKE_OR_DROP" and any(a["kind"] == "keyframe_f0_mismatch" for a in r_kfw["anomalies"]),
+            f"clip-triage --keyframe mismatch must escalate RETAKE_OR_DROP: {r_kfw}",
+        )
+
+        # 15. P3 Gate 3: probe-pacing physical cut density, slow-motion & single-take exemption
+        fast_frs = []
+        for seg_idx, sd in enumerate((11, 23, 37, 53, 71)):
+            for fi in range(28):
+                fast_frs.append(_make_rich_scene(180, 320, fi * 7 + seg_idx * 13, seed=sd))
+        p_fast = tri_dir / "pacing_fast.mp4"
+        _write_fp_mp4(p_fast, fast_frs, fps=24)
+        r_pf, rc_pf = postprod_kit.probe_video_pacing(p_fast)
+        _check(
+            p_cnt,
+            rc_pf == 0 and r_pf["ok"] is True and r_pf["cand_cuts_detected"] >= 4,
+            f"probe-pacing fast multi-cut video should pass: {r_pf}",
+        )
+        drag_base = _make_rich_scene(180, 320, 0, seed=19).astype(np.float32)
+        drag_frs = [np.clip(drag_base + (fi % 6) * 0.25, 0, 255).astype(np.uint8) for fi in range(132)]
+        p_drag = tri_dir / "pacing_drag.mp4"
+        _write_fp_mp4(p_drag, drag_frs, fps=24)
+        r_pd, rc_pd = postprod_kit.probe_video_pacing(p_drag, benchmark_path=p_fast)
+        pd_codes = {a["code"] for a in r_pd["alerts"]}
+        _check(
+            p_cnt,
+            rc_pd == 1 and r_pd["ok"] is False and {"PACING_TOO_STATIC", "SLOW_MOTION_PACING_ALERT", "SHOT_TOO_LONG_DRAG", "OPENING_HOOK_TOO_STATIC"}.issubset(pd_codes),
+            f"probe-pacing slow single-shot vs fast benchmark must trigger all 4 alerts: {r_pd}",
+        )
+        r_st, rc_st = postprod_kit.probe_video_pacing(p_drag, benchmark_single_take=True, motion_profile="screen_rec")
+        _check(
+            p_cnt,
+            rc_st == 0 and r_st["ok"] is True and r_st["enforced"] is False,
+            f"probe-pacing screen_rec + single-take exemption should not hard-fail: {r_st}",
+        )
+
+        # 16. P3 Gate 4: review-gate L1 sequential short-circuit & 3-way cross-family exclusion
+        rev_a_pass = {"verdict": "APPROVE", "score_100": 92, "p0_issues": [], "p1_issues": [], "minor_notes": ["tiny nit"], "reviewer_family": "deepseek"}
+        rev_a_low = {"verdict": "REVISE", "score_100": 84, "p0_issues": ["logo drift"], "p1_issues": [], "reviewer_family": "deepseek"}
+        rev_b_pass = {"verdict": "APPROVE", "score_100": 91, "p0_issues": [], "p1_issues": [], "minor_notes": ["polish"], "reviewer_family": "qwen"}
+        rg_same, rc_same = postprod_kit.evaluate_review_gate(rev_a_pass, builder_family="deepseek-v4")
+        _check(p_cnt, rc_same == 1 and rg_same["action"] == "SAME_FAMILY_VIOLATION", f"Same family builder/critic_a must fail: {rg_same}")
+        rg_sc, rc_sc = postprod_kit.evaluate_review_gate(rev_a_low, builder_family="gpt-5")
+        _check(p_cnt, rc_sc == 1 and rg_sc["action"] == "SHORT_CIRCUIT_REJECT" and rg_sc["saved_second_review"] is True, f"Short-circuit reject failed: {rg_sc}")
+        rg_p2, rc_p2 = postprod_kit.evaluate_review_gate(rev_a_pass, builder_family="gpt-5")
+        _check(p_cnt, rc_p2 == 0 and rg_p2["action"] == "PROCEED_TO_SECOND_REVIEWER" and rg_p2["run_second_reviewer"] is True, f"Proceed-to-B failed: {rg_p2}")
+        rg_b_dup, rc_b_dup = postprod_kit.evaluate_review_gate(rev_a_pass, critic_b=rev_b_pass, builder_family="qwen-3")
+        _check(p_cnt, rc_b_dup == 1 and rg_b_dup["action"] == "SAME_FAMILY_VIOLATION", f"Same family builder/critic_b must fail: {rg_b_dup}")
+        rg_fin, rc_fin = postprod_kit.evaluate_review_gate({"EP01": rev_a_pass}, critic_b=[{"rid": "EP01", **rev_b_pass}], builder_family="gpt-5", rid="EP01")
+        _check(p_cnt, rc_fin == 0 and rg_fin["approved"] is True and rg_fin["action"] == "FINAL_APPROVE", f"3-way distinct FINAL_APPROVE with RID unwrap failed: {rg_fin}")
+        _check(
+            p_cnt,
+            postprod_kit.normalize_model_family("openrouter/vendor_x/acme-5.5") == postprod_kit.normalize_model_family("agy-tui/acme-pro-5.5") == "acme",
+            "Multi-slash model ID normalization should extract consistent leaf family token",
+        )
+        rg_alias, rc_alias = postprod_kit.evaluate_review_gate(
+            {**rev_a_pass, "reviewer_family": "acme-5.5"},
+            builder_family="vendor_x",
+            family_aliases={"vendor_x": "acme"},
+        )
+        _check(p_cnt, rc_alias == 1 and rg_alias["action"] == "SAME_FAMILY_VIOLATION", f"Custom family_aliases same-vendor collision must fail: {rg_alias}")
+        rg_gem, rc_gem = postprod_kit.evaluate_review_gate(
+            {**rev_a_pass, "reviewer_family": "proxy/gemini-2.5-flash"},
+            builder_family="google/gemini-2.5-pro",
+        )
+        _check(p_cnt, rc_gem == 1 and rg_gem["action"] == "SAME_FAMILY_VIOLATION", f"Same Google/Gemini family variants must fail: {rg_gem}")
+        rg_l1, rc_l1 = postprod_kit.evaluate_review_gate(
+            {**rev_a_pass, "reviewer_family": "gpt-5"},
+            critic_b={**rev_b_pass, "reviewer_family": "proxy/gemini-2.5-flash"},
+            builder_family="google/gemini-2.5-pro",
+            layer1_failed=True,
+        )
+        _check(
+            p_cnt,
+            rc_l1 == 1
+            and rg_l1["action"] == "LAYER1_HARD_FAIL_BLOCK"
+            and any("LAYER1_HARD_FAIL_INVALIDATES_APPROVAL" in r for r in rg_l1["reasons"])
+            and any("SAME_FAMILY_VIOLATION" in r for r in rg_l1["reasons"]),
+            f"layer1_failed must invalidate Critic A/B AND surface same-family collision: {rg_l1}",
+        )
+        _check(
+            p_cnt,
+            postprod_kit._validate_detail_url("https://www.tiktok.com/@creator/video/benchmark_viral_local_ref", field_label="u") is not None
+            and postprod_kit._validate_detail_url("https://shop.brand-demo.com/products/placeholder_item", field_label="u") is not None
+            and postprod_kit._validate_detail_url("https://www.tiktok.com/@creator/video/not_numeric", field_label="u") is not None
+            and postprod_kit._validate_detail_url("https://www.tiktok.com/@creator/video/7400000000000000001", field_label="u") is None,
+            "Synthetic/non-numeric TikTok URL guard failed.",
+        )
+        sb_tpl = json.loads(STORYBOARD_PATH.read_text(encoding="utf-8"))
+        sb_tpl["sourcing_verification"]["items"][0]["verified_product_source_url"] = ""
+        sb_tpl["sourcing_verification"]["items"][0]["verified_at"] = ""
+        sb_tpl["benchmark_template"]["source_url"] = ""
+        sb_tpl["benchmark_template"]["pre_shoot_locked"] = False
+        sb_tpl["benchmark_template"]["heat_verified"] = False
+        sb_tpl["benchmark_template"]["suitability_status"] = "PENDING"
+        sb_tpl["benchmark_template"]["engagement_metrics"] = {"views": None, "likes": None, "comments": None}
+        res_tpl_ok = postprod_kit.validate_project_bundle(storyboard=sb_tpl, mode="template")
+        res_proj_hint = postprod_kit.validate_project_bundle(storyboard=sb_tpl, mode="project")
+        _check(p_cnt, res_tpl_ok["valid"] is True and "anti_fabrication_hint" not in res_tpl_ok, f"Template mode must accept unverified blank/false fields: {res_tpl_ok}")
+        _check(p_cnt, res_proj_hint["valid"] is False and "--mode template" in res_proj_hint.get("anti_fabrication_hint", ""), f"Project mode must emit anti_fabrication_hint on missing verification: {res_proj_hint}")
+        hr_warn = json.loads(HERO_PATH.read_text(encoding="utf-8"))
+        hr_warn["items"][0]["source_url"] = ""
+        hr_warn["items"][0]["brand_text_2x_verified"] = True
+        res_hr_warn = postprod_kit.validate_project_bundle(hero=hr_warn, mode="template")
+        _check(p_cnt, res_hr_warn["valid"] is True and any("brand_text_2x_verified" in w for w in res_hr_warn["warnings"]), f"Empty source_url with brand_text_2x_verified=true must emit warning: {res_hr_warn}")
+        pc_sbx = json.loads(PROVIDER_PATH.read_text(encoding="utf-8"))
+        pc_sbx["capability_bindings"]["video.sandbox_probe"] = ["custom_rest_example:veo_3_1_lite_fl2v"]
+        res_sbx_leak = postprod_kit.validate_project_bundle(storyboard=sb_tpl, provider=pc_sbx, mode="template")
+        _check(p_cnt, res_sbx_leak["valid"] is False and any("sandbox-only model 'veo_3_1_lite_fl2v'" in e for e in res_sbx_leak["errors"]), f"Sandbox-only model in storyboard fallback_models must fail bundle validation: {res_sbx_leak}")
+        _check(p_cnt, isinstance(r_pd.get("orig_cut_times_s"), list) and isinstance(r_pd.get("cand_cut_times_s"), list) and isinstance(r_pd.get("orig_shot_durations_sec"), list), f"probe-pacing must expose exact cut timestamps: {r_pd}")
+
     counters["passed"] += p_cnt[0]
     print(f"  PASS: Suite B ({p_cnt[0]} media & boundary assertions verified).")
 

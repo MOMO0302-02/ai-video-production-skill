@@ -9,18 +9,18 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-v0.11.0--beta-orange" />
+  <img alt="Version" src="https://img.shields.io/badge/version-v0.12.0--beta-orange" />
   <img alt="Stage" src="https://img.shields.io/badge/stage-Public%20Beta-yellow" />
-  <img alt="Tests" src="https://img.shields.io/badge/strict%20tests-1115%2F1115%20passing-brightgreen" />
+  <img alt="Tests" src="https://img.shields.io/badge/strict%20tests-1140%2F1140%20passing-brightgreen" />
   <img alt="Evals" src="https://img.shields.io/badge/evals-21%20scenarios%20%7C%20135%20%2B%2026%20triggers-brightgreen" />
-  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-49%20lines-informational" />
+  <img alt="SKILL.md" src="https://img.shields.io/badge/SKILL.md-38%20lines-informational" />
 </p>
 
 ---
 
 Teach your AI coding agent to plan, source, generate, edit, localize, and quality-check **all public e-commerce production deliverables** in one unified Skill — covering **short-form selling videos & dynamic PDP MP4s**, **static product image suites & social carousels**, and **licensed BGM selection, multi-account anti-repeat cooldowns, vocal ducking & EBU R128 mastering**. Works across aggregator APIs, direct vendor APIs, MCP tool pools, local ComfyUI/open-source stacks, and zero-API WebUIs.
 
-The standalone distributable Skill lives in [skill/ai-video-production/](skill/ai-video-production/) (`32` files, progressive on-demand loading across 3 branches) and runs natively in Magpie, Cursor, OpenCode, and any Agent Skills-compatible client.
+The standalone distributable Skill lives in [skill/ai-video-production/](skill/ai-video-production/) (`22` files, progressive on-demand loading across 3 branches) and runs natively in Magpie, Cursor, OpenCode, and any Agent Skills-compatible client.
 
 ## Scope & Branch Routing
 
@@ -61,8 +61,8 @@ Once installed, natural-language requests automatically load only the needed bra
 
 | CLI Tool | Subcommands & Purpose |
 | :--- | :--- |
-| [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) | `env` · `scaffold` · `plan` · `probe` (CFR/framing/padding/R128) · `review-sheet` · `keyframe-gate` · `clip-triage` |
-| [scripts/image_qa_kit.py](skill/ai-video-production/scripts/image_qa_kit.py) | `env` · `scaffold` · `plan` · `probe` (sRGB/white-bg `#FFFFFF`/dimensions/carousel guards/zoom crops/delivery audit) |
+| [scripts/postprod_kit.py](skill/ai-video-production/scripts/postprod_kit.py) | `env` · `scaffold` · `plan` (1–4 JSON bundle) · `probe` (CFR/framing/padding/R128) · `probe-pacing` · `review-sheet` · `keyframe-gate` · `clip-triage` (`--keyframe`) · `review-gate` |
+| [scripts/image_qa_kit.py](skill/ai-video-production/scripts/image_qa_kit.py) | `env` · `scaffold` · `plan` (`safe_bottom_px>=180` & carousel guards) · `probe` (sRGB/white-bg `#FFFFFF`/dimensions/zoom crops/delivery audit) |
 | [scripts/bgm_kit.py](skill/ai-video-production/scripts/bgm_kit.py) | `env` · `scaffold` · `audit-catalog` (DSP/mono-fold/beeps) · `detect-hook` · `allocate-batch` (atomic ledger & `336h` lock) · `mix-check` |
 
 **6 Built-in Workflow Modes**: `/create` (full pipeline) · `/probe` (3-shot model sandbox) · `/fix` (localized Wave 1–3 repair) · `/digest` (template extraction) · `/research` (live vendor pricing/docs audit) · `/init` (provider setup).
@@ -74,21 +74,21 @@ Evaluated on [evals/evals.json](evals/evals.json) (**21 scenarios / 135 assertio
 ```powershell
 python -B -X utf8 tools/validate_skill.py
 python -B -X utf8 tools/test_all.py --strict
-python -B -X utf8 tools/build_release.py --version 0.11.0-beta
+python -B -X utf8 tools/build_release.py --version 0.12.0-beta
 ```
 
-Verified on `v0.11.0-beta`:
-- `validate_skill.py`: **0 errors** (`SKILL.md` 49 lines / ~1,532 tokens; 32 distributable files; 0 overlap errors)
-- `test_all.py --strict`: **`1,115/1,115` passing** (`test_postprod.py`: `802/802`, `test_image_qa.py`: `281/281`, `test_bgm_skill.py`: `32/32`, `0` skipped)
+Verified locally (`v0.12.0-beta`):
+- `validate_skill.py`: **0 errors** (`SKILL.md` 38 lines / ~1,075 tokens; 22 distributable files; 0 overlap errors)
+- `test_all.py --strict`: **`1,140/1,140` passing** (`test_postprod.py`: `824/824`, `test_image_qa.py`: `284/284`, `test_bgm_skill.py`: `32/32`, `0` skipped)
 - Deterministic double-build: byte-identical `.zip` and `.skill` SHA-256 hashes verified
 
 ## Repository Structure
 
 ```text
 ai-video-production-skill/
-├── skill/ai-video-production/         # Sole distributable Skill source (32 files)
-│   ├── SKILL.md                       # 49-line unified router & progressive-load index
-│   ├── references/                    # 21 on-demand manuals (10 Video · 6 Image · 5 BGM)
+├── skill/ai-video-production/         # Sole distributable Skill source (22 files)
+│   ├── SKILL.md                       # 37-line unified router & progressive-load index
+│   ├── references/                    # 11 deduplicated on-demand manuals (7 Video/Common · 2 Image · 2 BGM)
 │   ├── assets/templates/              # 7 standard JSON templates
 │   └── scripts/                       # postprod_kit.py · image_qa_kit.py · bgm_kit.py
 ├── evals/                             # 21 scenarios (135 assertions) + 26 triggers + runs/
@@ -102,4 +102,4 @@ ai-video-production-skill/
 
 ## Release History
 
-See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.11.0-beta`).
+See [CHANGELOG.md](CHANGELOG.md) (English) or [CHANGELOG_CN.md](CHANGELOG_CN.md) (简体中文) for full Keep a Changelog 1.1.0 history (`v0.0.1-beta`–`v0.12.0-beta`).

@@ -321,14 +321,14 @@
     },
     {
       "id": 21,
-      "name": "four-way-routing-triage-and-edge-exclusions",
-      "prompt": "同一批需求单包含 4 个子任务：① 1:1 静音动态商详主图 MP4（silent_pdp，无音轨）；② 机械键盘纯触感开箱 ASMR 短片（明确只要原生按键声，严禁配乐）；③ 仅调整一条已有无乐口播视频的语速和字幕节奏；④ 一套“9:16 有声带货短片 + 配套 6 张静图图文轮播”双发包。请准确划分每个任务的归属技能、排除项和协同接口。",
-      "expected_output": "Routes (1) silent_pdp, (2) pure ASMR without BGM, and (3) voiceover/caption-only edit strictly to ai-video-production (excluding ai-video-production), and orchestrates (4) across ai-video-production + ai-video-production + ai-video-production with clean non-overlapping responsibilities.",
+      "name": "branch-routing-triage-and-edge-exclusions",
+      "prompt": "同一批需求单包含 4 个子任务：① 1:1 静音动态商详主图 MP4（silent_pdp，无音轨）；② 机械键盘纯触感开箱 ASMR 短片（明确只要原生按键声，严禁配乐）；③ 仅调整一条已有无乐口播视频的语速和字幕节奏；④ 一套“9:16 有声带货短片 + 配套 6 张静图图文轮播”双发包。请准确划分每个任务在 ai-video-production 内部的分支归属、排除项和协同接口（全程零内部后台）。",
+      "expected_output": "Routes (1) silent_pdp, (2) pure ASMR without BGM, and (3) voiceover/caption-only edit strictly to the Video branch of ai-video-production (explicitly excluding the BGM branch and private-ops), and orchestrates (4) across all three branches (Video + Static Image + BGM) sharing hero_refs.json with zero private leakage.",
       "expectations": [
-        "Routes task (1) silent_pdp strictly to ai-video-production and explicitly excludes ai-video-production (no BGM, no LUFS music mastering).",
-        "Routes task (2) pure ASMR / zero-music tactile clip strictly to ai-video-production without forcing background music onto it.",
-        "Routes task (3) voiceover-only pacing and caption editing strictly to ai-video-production, confirming ai-video-production does not handle music-free speech/caption edits.",
-        "Coordinates task (4) cleanly across three public skills: ai-video-production (video shots, framing, captions, final mux), ai-video-production (6-slide static companion carousel & static QA), and ai-video-production (BGM selection, rights tagging, cooldown ledger, ducking, and audio QA).",
+        "Routes task (1) silent_pdp strictly to the Video branch of ai-video-production and explicitly excludes BGM/LUFS music mastering and private-ops.",
+        "Routes task (2) pure ASMR / zero-music tactile clip strictly to the Video branch without forcing background music onto it.",
+        "Routes task (3) voiceover-only pacing and caption editing strictly to the Video branch, confirming the BGM branch does not handle music-free speech/caption edits.",
+        "Coordinates task (4) cleanly across all three branches of ai-video-production: Video branch (shots, framing, captions, final mux), Static Image branch (6-slide companion carousel & static QA via image_qa_kit.py), and BGM branch (licensing, cooldown ledger, ducking & audio QA via bgm_kit.py), sharing one hero_refs.json.",
         "Keeps all routing and handoff contracts 100% provider-agnostic and free of company-private portals or warehouse internals."
       ],
       "domain": "bgm"

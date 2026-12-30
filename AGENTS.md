@@ -49,7 +49,7 @@
 ## 三、目录约定速查
 
 - `skill/ai-video-production/SKILL.md`：总控入口与导航
-- `skill/ai-video-production/references/`：21 份三分支按需手册（视频 10 份 · 静图与图文 6 份 · 配乐与音频 5 份）
+- `skill/ai-video-production/references/`：11 份三分支去重按需手册（视频与共通 7 份 · 静图与图文 2 份 · 配乐与音频 2 份）
 - `skill/ai-video-production/assets/templates/`：7 份标准 JSON 契约模板（`hero_refs`、`storyboard`、`assembly_spec`、`provider_config`、`image_suite`、`bgm_catalog`、`bgm_allocation`）
 - `skill/ai-video-production/scripts/`：3 套零必装依赖确定性 CLI 工具（`postprod_kit.py` 视频后期与画幅/审片探针、`image_qa_kit.py` 静图与图文轮播 QA、`bgm_kit.py` 曲库/336h 冷却/副歌/混音质检）
 - `evals/`：21 场景 135 项断言回归集 + 26 题触发与分支锚点盲测集（`trigger_suite.json`，覆盖全部 40 项公开能力白名单与三分支锚点校验）及 `runs/` 历史评估基准
