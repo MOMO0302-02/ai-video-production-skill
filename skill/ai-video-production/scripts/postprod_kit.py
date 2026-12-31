@@ -43,6 +43,9 @@ VALID_MOTION_PROFILES = {"standard", "stop_motion_replica", "screen_rec"}
 VALID_BACKENDS = {"auto", "pyav", "ffmpeg_cli"}
 VALID_STATIC_CARD_SOURCE_TYPES = {"still_card", "spec_card", "end_card", "title_card"}
 VALID_SEGMENT_SOURCE_TYPES = {"ai_clip", "web_recording", "live_action", "real_footage", "b_roll", "screen_recording"} | VALID_STATIC_CARD_SOURCE_TYPES
+VALID_PROOF_MODES = {"causal", "display"}
+VALID_CAUSAL_SUB_VERDICTS = {"PASS", "FAIL", "OCCLUDED"}
+STATIC_PAN_ZOOM_MOTION_MODES = {"still_pan_zoom", "static_pan_zoom", "static_zoom", "static_pan", "photo_pan", "ken_burns"}
 VALID_CAPABILITIES = {
     "image.realism_reflock", "image.dense_text", "image.brand_commercial",
     "video.i2v_workhorse", "video.fl2v_physics", "video.r2v_multiref", "video.native_audio_cinema", "video.sandbox_probe",
@@ -1976,6 +1979,22 @@ def _validate_storyboard_sourcing(sb: dict[str, Any], errors: list[str], *, mode
     return sv_mode
 
 
+def _validate_state_delta_causal(raw: object) -> str | None:
+    if not isinstance(raw, str) or len(raw.strip()) < 8:
+        return "must be a non-empty string describing '<workpiece before> -> <workpiece after>'."
+    s = raw.strip()
+    sep = "->" if "->" in s else ("→" if "→" in s else None)
+    if sep is None:
+        return "must express a '<workpiece before> -> <workpiece after>' state transition (tool-only motion without workpiece outcome is rejected)."
+    lhs, rhs = s.split(sep, 1)
+    lhs_s, rhs_s = lhs.strip(), rhs.strip()
+    if len(lhs_s) < 3 or len(rhs_s) < 3:
+        return "must have non-empty before and after workpiece states around '->' (each >= 3 chars)."
+    if lhs_s.lower() == rhs_s.lower():
+        return "before and after states must differ (static or unchanged workpiece is not a causal state_delta)."
+    return None
+
+
 def validate_storyboard(sb: object, *, mode: str = "template", label: str = "storyboard.json") -> dict[str, Any]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -2285,6 +2304,25 @@ def validate_storyboard(sb: object, *, mode: str = "template", label: str = "sto
                     vid_item_sum += float(v["est_cost"])
             elif mode == "project":
                 errors.append(f"{label} project mode requires explicit non-negative numeric videos[{idx}].est_cost.")
+            pm = v.get("proof_mode")
+            if pm is None or (isinstance(pm, str) and not pm.strip()):
+                if mode == "project":
+                    errors.append(f"{label} project mode requires explicit videos[{idx}].proof_mode ('causal' or 'display'); missing proof_mode never defaults to 'display'.")
+            elif not isinstance(pm, str) or pm not in VALID_PROOF_MODES:
+                errors.append(f"{label} videos[{idx}].proof_mode must be in {sorted(VALID_PROOF_MODES)}, got {pm!r}.")
+            elif pm == "causal":
+                if sd_err := _validate_state_delta_causal(v.get("state_delta")):
+                    errors.append(f"{label} videos[{idx}] (proof_mode='causal') state_delta {sd_err}")
+                act_v = v.get("action")
+                if not isinstance(act_v, str) or len(act_v.strip()) < 4:
+                    errors.append(f"{label} videos[{idx}] (proof_mode='causal') requires non-empty 'action' describing the applied physical action.")
+                inv_v = v.get("invariants")
+                if not isinstance(inv_v, list) or not inv_v or any(not isinstance(x, str) or len(x.strip()) < 3 for x in inv_v):
+                    errors.append(f"{label} videos[{idx}] (proof_mode='causal') requires non-empty 'invariants' list of physical/component conservation rules.")
+            elif pm == "display":
+                sd_raw = v.get("state_delta")
+                if isinstance(sd_raw, str) and ("->" in sd_raw or "→" in sd_raw):
+                    errors.append(f"{label} videos[{idx}] (proof_mode='display') cannot declare a causal state_delta transition ({sd_raw!r}); set proof_mode='causal' or clear state_delta.")
         if mode == "project" and len(vids) > 0:
             pvm = sb.get("primary_video_model")
             pvm_valid = isinstance(pvm, str) and bool(pvm.strip()) and pvm.strip() != "auto_from_provider_config"
@@ -2425,12 +2463,15 @@ def validate_storyboard_assembly_consistency(sb: dict[str, Any], asm: dict[str, 
                     wins.append((sl_in, sl_in + float(sl["dur_s"])))
     all_video_ids: set[str] = set()
     video_durs: dict[str, float] = {}
+    video_proof_modes: dict[str, str] = {}
     for v in sb.get("videos") or []:
         if isinstance(v, dict) and isinstance(v.get("id"), str) and v["id"].strip():
             vid_k = v["id"].strip()
             all_video_ids.add(vid_k)
             if _is_num(v.get("duration_s")):
                 video_durs[vid_k] = float(v["duration_s"])
+            if isinstance(v.get("proof_mode"), str) and v["proof_mode"] in VALID_PROOF_MODES:
+                video_proof_modes[vid_k] = v["proof_mode"]
     tl = asm_plan.get("timeline", [])
     for idx, seg in enumerate(asm.get("segments") or []):
         if not isinstance(seg, dict):
@@ -2439,6 +2480,15 @@ def validate_storyboard_assembly_consistency(sb: dict[str, Any], asm: dict[str, 
         consumed = tl[idx]["src_consumed_s"] if idx < len(tl) else float(seg.get("dur_s", 0)) * float(seg.get("speed", 1))
         seg_in = float(seg.get("in_s", 0.0)) if _is_num(seg.get("in_s")) else 0.0
         seg_end = seg_in + consumed
+        vid_ref_raw = seg.get("storyboard_video_id")
+        vid_lookup = str(vid_ref_raw).strip() if vid_ref_raw is not None else Path(str(seg.get("path", ""))).stem
+        eff_pm = seg.get("proof_mode") if seg.get("proof_mode") in VALID_PROOF_MODES else video_proof_modes.get(vid_lookup)
+        if eff_pm == "causal":
+            if stype in VALID_STATIC_CARD_SOURCE_TYPES:
+                errors.append(f"Template mismatch: causal proof segment '{seg.get('seg_id')}' cannot use static source_type '{stype}'.")
+            mm_val = str(seg.get("motion_mode") or "").strip().lower()
+            if mm_val in STATIC_PAN_ZOOM_MOTION_MODES:
+                errors.append(f"Template mismatch: causal proof segment '{seg.get('seg_id')}' forbids static pan/zoom motion_mode '{mm_val}'.")
         if stype == "web_recording":
             p = str(seg.get("path", ""))
             if p not in slice_windows:
@@ -3970,7 +4020,182 @@ def _render_review_page(entries: list[dict[str, Any]], out_path: Path, *, has_be
 
 
 def _is_managed_review_file(name: str) -> bool:
-    return name == "review_sheet_manifest.json" or bool(re.fullmatch(r"review_page_\d+\.png", name))
+    return name == "review_sheet_manifest.json" or bool(re.fullmatch(r"(?:review|causal)_page_\d+\.png", name))
+
+
+def _warp_similarity_interior(src: Any, scale: float, tx: float, ty: float, y0: int, y1: int, x0: int, x1: int, np_mod: Any) -> Any:
+    h, w = src.shape
+    yy, xx = np_mod.mgrid[y0:y1, x0:x1].astype(np_mod.float32)
+    cy, cx = (h - 1) * 0.5, (w - 1) * 0.5
+    sy = np_mod.clip((yy - cy) / scale + cy - ty, 0.0, float(h - 1) - 1e-4)
+    sx = np_mod.clip((xx - cx) / scale + cx - tx, 0.0, float(w - 1) - 1e-4)
+    iy = np_mod.floor(sy).astype(np_mod.int32)
+    ix = np_mod.floor(sx).astype(np_mod.int32)
+    fy, fx = sy - iy, sx - ix
+    iy1, ix1 = np_mod.minimum(iy + 1, h - 1), np_mod.minimum(ix + 1, w - 1)
+    return (
+        src[iy, ix] * (1.0 - fy) * (1.0 - fx)
+        + src[iy, ix1] * (1.0 - fy) * fx
+        + src[iy1, ix] * fy * (1.0 - fx)
+        + src[iy1, ix1] * fy * fx
+    )
+
+
+def _detect_f1_affine_static_pan_zoom(f_a: Any, f_b: Any, np_mod: Any) -> dict[str, Any]:
+    from PIL import Image, ImageFilter
+    def _prep(arr: Any) -> Any:
+        ah, aw = arr.shape
+        im = Image.fromarray(np_mod.clip(arr, 0, 255).astype(np_mod.uint8))
+        sc_d = 72.0 / float(max(1, ah, aw))
+        if sc_d < 1.0:
+            im = im.resize((max(16, int(round(aw * sc_d))), max(16, int(round(ah * sc_d)))), Image.Resampling.BOX)
+        return np_mod.asarray(im.filter(ImageFilter.GaussianBlur(radius=0.8)), dtype=np_mod.float32)
+    a = _prep(f_a)
+    b = _prep(f_b)
+    h, w = a.shape
+    if h < 12 or w < 12 or a.shape != b.shape:
+        return {"suspected": False, "raw_mad": 0.0, "affine_residual_mad": 0.0, "affine_p50_residual": 0.0, "contact_p95_residual": 0.0, "motion_explained_ratio": 0.0, "estimated_scale": 1.0, "estimated_shift_px": [0.0, 0.0], "advisory_only": True}
+    y0, y1 = max(1, int(round(h * 0.18))), min(h - 1, int(round(h * 0.74)))
+    x0, x1 = max(1, int(round(w * 0.10))), min(w - 1, int(round(w * 0.90)))
+    tgt = b[y0:y1, x0:x1]
+    raw_mad = float(np_mod.mean(np_mod.abs(tgt - a[y0:y1, x0:x1])))
+    best = (float("inf"), 1.0, 0.0, 0.0)
+    for sc in (0.86, 0.93, 1.0, 1.07, 1.14):
+        for tx in (-6.0, -3.0, 0.0, 3.0, 6.0):
+            for ty in (-6.0, -3.0, 0.0, 3.0, 6.0):
+                m = float(np_mod.mean(np_mod.abs(tgt - _warp_similarity_interior(a, sc, tx, ty, y0, y1, x0, x1, np_mod))))
+                if m < best[0]:
+                    best = (m, sc, tx, ty)
+    for ds, dt in ((0.025, 1.2), (0.008, 0.4), (0.003, 0.15)):
+        _, bs0, btx0, bty0 = best
+        for sc in (max(0.75, bs0 - ds), bs0, min(1.30, bs0 + ds)):
+            for tx in (btx0 - dt, btx0, btx0 + dt):
+                for ty in (bty0 - dt, bty0, bty0 + dt):
+                    m = float(np_mod.mean(np_mod.abs(tgt - _warp_similarity_interior(a, sc, tx, ty, y0, y1, x0, x1, np_mod))))
+                    if m < best[0]:
+                        best = (m, sc, tx, ty)
+    _, bs, btx, bty = best
+    res = np_mod.abs(tgt - _warp_similarity_interior(a, bs, btx, bty, y0, y1, x0, x1, np_mod))
+    aff_mad = float(np_mod.mean(res))
+    p50_res = float(np_mod.percentile(res, 50))
+    p95_res = float(np_mod.percentile(res, 95))
+    explained = max(0.0, 1.0 - aff_mad / max(raw_mad, 1e-6))
+    has_aff_motion = abs(bs - 1.0) >= 0.015 or abs(btx) >= 0.8 or abs(bty) >= 0.8
+    suspected = bool(
+        raw_mad >= 0.8
+        and (
+            (has_aff_motion and aff_mad <= 2.8 and p95_res <= 9.5 and explained >= 0.50)
+            or (has_aff_motion and p50_res <= 2.2 and aff_mad <= 4.8 and explained >= 0.72 and p95_res <= 18.0 and raw_mad >= 11.0)
+            or (raw_mad <= 2.5 and aff_mad <= 1.8 and p95_res <= 7.0)
+        )
+    )
+    return {
+        "suspected": suspected,
+        "raw_mad": round(raw_mad, 3),
+        "affine_residual_mad": round(aff_mad, 3),
+        "affine_p50_residual": round(p50_res, 3),
+        "contact_p95_residual": round(p95_res, 3),
+        "motion_explained_ratio": round(explained, 3),
+        "estimated_scale": round(bs, 4),
+        "estimated_shift_px": [round(btx, 2), round(bty, 2)],
+        "advisory_only": True,
+    }
+
+
+def _active_region_crop_box(images_rgb: list[Any], np_mod: Any) -> tuple[int, int, int, int]:
+    w0, h0 = images_rgb[0].size
+    cw, ch = max(16, w0 // 2), max(16, h0 // 2)
+    if len(images_rgb) < 2 or w0 < 32 or h0 < 32:
+        return ((w0 - cw) // 2, (h0 - ch) // 2, (w0 - cw) // 2 + cw, (h0 - ch) // 2 + ch)
+    tw = 72
+    th = max(16, int(round(h0 * (tw / float(w0)))))
+    arrs = [np_mod.asarray(im.resize((tw, th)), dtype=np_mod.float32) for im in images_rgb[:3]]
+    dmap = np_mod.zeros((th, tw), dtype=np_mod.float32)
+    for i in range(len(arrs) - 1):
+        dmap += np_mod.mean(np_mod.abs(arrs[i + 1] - arrs[i]), axis=2)
+    dmap += np_mod.mean(np_mod.abs(arrs[-1] - arrs[0]), axis=2)
+    if float(np_mod.max(dmap)) < 2.0:
+        return ((w0 - cw) // 2, (h0 - ch) // 2, (w0 - cw) // 2 + cw, (h0 - ch) // 2 + ch)
+    my, mx = max(1, int(th * 0.12)), max(1, int(tw * 0.10))
+    dmap[:my, :] = 0.0; dmap[th - my :, :] = 0.0; dmap[:, :mx] = 0.0; dmap[:, tw - mx :] = 0.0
+    win_y, win_x = max(4, th // 4), max(4, tw // 4)
+    best_s, best_cy, best_cx = -1.0, th // 2, tw // 2
+    for y in range(my, max(my + 1, th - my - win_y + 1), max(1, win_y // 3)):
+        for x in range(mx, max(mx + 1, tw - mx - win_x + 1), max(1, win_x // 3)):
+            sc = float(np_mod.sum(dmap[y : y + win_y, x : x + win_x]))
+            if sc > best_s:
+                best_s, best_cy, best_cx = sc, y + win_y // 2, x + win_x // 2
+    cx = int(round((best_cx / float(tw)) * w0))
+    cy = int(round((best_cy / float(th)) * h0))
+    x0 = max(0, min(w0 - cw, cx - cw // 2))
+    y0 = max(0, min(h0 - ch, cy - ch // 2))
+    return (x0, y0, x0 + cw, y0 + ch)
+
+
+def _render_causal_proof_page(seg_blocks: list[dict[str, Any]], out_path: Path, *, image_mod: Any, draw_mod: Any, np_mod: Any) -> dict[str, Any]:
+    pad, hdr_h, lbl_h, gap = 10, 44, 18, 6
+    tw_hi, tw_strip, strip_cols = 192, 144, 8
+    ref_im = seg_blocks[0]["frames"][0][2]
+    ar = ref_im.height / float(max(1, ref_im.width))
+    th_hi = max(16, int(round(tw_hi * ar)))
+    th_strip = max(16, int(round(tw_strip * ar)))
+    page_w = max(pad * 2 + 6 * tw_hi + 5 * gap, pad * 2 + strip_cols * tw_strip + (strip_cols - 1) * gap)
+    block_heights: list[int] = []
+    for blk in seg_blocks:
+        srows = max(1, math.ceil(len(blk["frames"]) / float(strip_cols)))
+        block_heights.append(hdr_h + gap + (th_hi + lbl_h) + gap + srows * (th_strip + lbl_h + gap) + pad)
+    canvas_h = pad + sum(block_heights)
+    canvas = image_mod.new("RGB", (page_w, canvas_h), (18, 20, 24))
+    draw = draw_mod.Draw(canvas)
+    seg_ids: list[str] = []
+    try:
+        cur_y = pad
+        for blk, bh in zip(seg_blocks, block_heights):
+            sid = blk["seg_id"]
+            seg_ids.append(sid)
+            frs = blk["frames"]
+            draw.rectangle([pad, cur_y, page_w - pad, cur_y + hdr_h], fill=(38, 46, 58))
+            hdr1 = f"{sid} [CAUSAL] T={blk['out_t0']:.2f}..{blk['out_t1']:.2f}s (src {blk['src_in_s']:.2f}..{blk['src_end_s']:.2f}s @{blk['speed']:.2f}x) | delta: {blk['state_delta']}"
+            hdr2 = f"action: {blk['action']} | copy: {'; '.join(blk['overlapping_captions']) or '(none)'}"
+            draw.text((pad + 6, cur_y + 4), hdr1[:150], fill=(245, 248, 252))
+            draw.text((pad + 6, cur_y + 24), hdr2[:150], fill=(205, 222, 240))
+            row1_y = cur_y + hdr_h + gap
+            tri_idx = [0, len(frs) // 2, len(frs) - 1]
+            tri_imgs = [frs[i][2] for i in tri_idx]
+            cbox = _active_region_crop_box(tri_imgs, np_mod)
+            hi_items = [
+                (f"START T={frs[tri_idx[0]][0]:.2f}s", tri_imgs[0]),
+                (f"MID T={frs[tri_idx[1]][0]:.2f}s", tri_imgs[1]),
+                (f"END T={frs[tri_idx[2]][0]:.2f}s", tri_imgs[2]),
+                (f"2x START T={frs[tri_idx[0]][0]:.2f}s", tri_imgs[0].crop(cbox)),
+                (f"2x MID T={frs[tri_idx[1]][0]:.2f}s", tri_imgs[1].crop(cbox)),
+                (f"2x END T={frs[tri_idx[2]][0]:.2f}s", tri_imgs[2].crop(cbox)),
+            ]
+            for hi_i, (hlbl, him) in enumerate(hi_items):
+                x0 = pad + hi_i * (tw_hi + gap)
+                rz = him.resize((tw_hi, th_hi), image_mod.Resampling.BILINEAR)
+                canvas.paste(rz, (x0, row1_y))
+                rz.close()
+                if hi_i >= 3:
+                    him.close()
+                bcol = (70, 195, 130) if hi_i < 3 else (235, 175, 65)
+                draw.rectangle([x0, row1_y, x0 + tw_hi - 1, row1_y + th_hi - 1], outline=bcol, width=2)
+                draw.text((x0 + 3, row1_y + th_hi + 2), hlbl[:26], fill=bcol)
+            row2_y = row1_y + th_hi + lbl_h + gap
+            for fi_pos, (t_f, fidx_f, fim) in enumerate(frs):
+                sr, sc = divmod(fi_pos, strip_cols)
+                x0 = pad + sc * (tw_strip + gap)
+                y0 = row2_y + sr * (th_strip + lbl_h + gap)
+                rz = fim.resize((tw_strip, th_strip), image_mod.Resampling.BILINEAR)
+                canvas.paste(rz, (x0, y0))
+                rz.close()
+                draw.rectangle([x0, y0, x0 + tw_strip - 1, y0 + th_strip - 1], outline=(100, 140, 190), width=1)
+                draw.text((x0 + 2, y0 + th_strip + 2), f"T={t_f:.2f}s #{fidx_f}", fill=(220, 228, 236))
+            cur_y += bh
+        canvas.save(out_path, format="PNG", compress_level=3)
+        return {"filename": out_path.name, "sha256": _sha256_file(out_path), "width": page_w, "height": canvas_h, "seg_ids": seg_ids}
+    finally:
+        canvas.close()
 
 
 def _commit_staged_review_dir(staging_dir: Path, out_dir_resolved: Path) -> None:
@@ -4023,7 +4248,7 @@ def _commit_staged_review_dir(staging_dir: Path, out_dir_resolved: Path) -> None
     shutil.rmtree(staging_dir, ignore_errors=True)
 
 
-def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: Path | None = None, interval_s: float = 1.0, pairs_per_page: int = MAX_REVIEW_PAIRS_PER_PAGE) -> tuple[dict[str, Any], int]:
+def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: Path | None = None, interval_s: float = 1.0, pairs_per_page: int = MAX_REVIEW_PAIRS_PER_PAGE, spec_path: Path | None = None, storyboard_path: Path | None = None) -> tuple[dict[str, Any], int]:
     if not _is_num(interval_s) or not (0.0 < float(interval_s) <= 1.0):
         return {"ok": False, "error_code": "INVALID_INTERVAL", "message": f"interval_s must be finite and in (0, 1.0] (got {interval_s!r})."}, 2
     if not _is_int(pairs_per_page) or not (1 <= pairs_per_page <= MAX_REVIEW_PAIRS_PER_PAGE):
@@ -4032,6 +4257,10 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
         return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Final video not found: {final_path}"}, 2
     if benchmark_path is not None and not benchmark_path.is_file():
         return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Benchmark video not found: {benchmark_path}"}, 2
+    if spec_path is not None and not spec_path.is_file():
+        return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Assembly spec not found: {spec_path}"}, 2
+    if storyboard_path is not None and not storyboard_path.is_file():
+        return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Storyboard not found: {storyboard_path}"}, 2
     if missing := [m for m in ("av", "numpy", "PIL") if not _has_mod(m)]:
         return {"ok": False, "error_code": "MISSING_DEPENDENCY", "message": f"review-sheet requires av, numpy, PIL; missing: {missing}."}, 2
 
@@ -4041,6 +4270,10 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
     page_buf: list[dict[str, Any]] = []
     pend_reg: deque[dict[str, Any]] = deque()
     tail_ring: deque[tuple[float, int, Any]] = deque()
+    causal_trackers: list[dict[str, Any]] = []
+    display_seg_records: list[dict[str, Any]] = []
+    spec_sha = sb_sha = None
+    vo_script_txt = ""
 
     def _cleanup() -> None:
         nonlocal prev_item, last_item
@@ -4049,6 +4282,14 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
                 if e.get(k) is not None:
                     e[k].close()
         page_buf.clear()
+        for ct in causal_trackers:
+            for item in ct.get("frames") or []:
+                if item[2] is not None:
+                    item[2].close()
+            ct["frames"] = []
+            if ct.get("last_seen") is not None and ct["last_seen"][2] is not None:
+                ct["last_seen"][2].close()
+                ct["last_seen"] = None
         while pend_reg:
             if (t := pend_reg.popleft().get("tile")) is not None:
                 t.close()
@@ -4074,6 +4315,61 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
         staging_dir = Path(tempfile.mkdtemp(prefix=".review_sheet_stage_", dir=str(out_res.parent)))
 
         final_sha, bench_sha = _sha256_file(final_path), (_sha256_file(benchmark_path) if benchmark_path else None)
+        if spec_path is not None:
+            spec_sha = _sha256_file(spec_path)
+            asm_obj = load_json_strict(spec_path.read_text(encoding="utf-8"))
+            asm_plan = analyze_assembly_spec(asm_obj, allow_post_exec=True)
+            if not asm_plan.get("valid"):
+                raise ValueError(f"INVALID_SPEC: assembly_spec failed plan validation: {asm_plan.get('errors')[:3]}")
+            sb_vid_map: dict[str, dict[str, Any]] = {}
+            if storyboard_path is not None:
+                sb_sha = _sha256_file(storyboard_path)
+                sb_obj = load_json_strict(storyboard_path.read_text(encoding="utf-8"))
+                if isinstance(sb_obj, dict):
+                    vo_b = sb_obj.get("voiceover")
+                    if isinstance(vo_b, dict) and isinstance(vo_b.get("script"), str):
+                        vo_script_txt = vo_b["script"].strip()
+                    for vv in sb_obj.get("videos") or []:
+                        if isinstance(vv, dict) and isinstance(vv.get("id"), str) and vv["id"].strip():
+                            sb_vid_map[vv["id"].strip()] = vv
+            ov_list = [o for o in (asm_obj.get("overlays") or []) if isinstance(o, dict) and o.get("enabled", True) is not False]
+            for idx_s, seg in enumerate(asm_obj.get("segments") or []):
+                if not isinstance(seg, dict) or idx_s >= len(asm_plan.get("timeline") or []):
+                    continue
+                tl_i = asm_plan["timeline"][idx_s]
+                ot0, ot1 = float(tl_i["out_t0"]), float(tl_i["out_t1"])
+                vid_ref = seg.get("storyboard_video_id")
+                vid_k = str(vid_ref).strip() if vid_ref is not None else Path(str(seg.get("path", ""))).stem
+                sb_v = sb_vid_map.get(vid_k) or {}
+                pm_s = seg.get("proof_mode") if seg.get("proof_mode") in VALID_PROOF_MODES else sb_v.get("proof_mode")
+                ov_caps = [str(o.get("text") or o.get("headline") or "").strip() for o in ov_list if _is_num(o.get("t0")) and _is_num(o.get("t1")) and float(o["t0"]) < ot1 and float(o["t1"]) > ot0]
+                ov_caps = [c for c in ov_caps if c]
+                if pm_s == "causal":
+                    causal_trackers.append({
+                        "seg_id": str(seg.get("seg_id") or f"SEG_{idx_s + 1:02d}"),
+                        "storyboard_video_id": vid_k or None,
+                        "out_t0": round(ot0, 4),
+                        "out_t1": round(ot1, 4),
+                        "src_in_s": round(float(seg.get("in_s", 0.0)), 4),
+                        "src_end_s": round(float(seg.get("in_s", 0.0)) + float(tl_i["src_consumed_s"]), 4),
+                        "speed": round(float(seg.get("speed", 1.0)), 4),
+                        "action": str(sb_v.get("action") or seg.get("action") or ""),
+                        "state_delta": str(sb_v.get("state_delta") or seg.get("state_delta") or ""),
+                        "invariants": list(sb_v.get("invariants") or seg.get("invariants") or []),
+                        "overlapping_captions": ov_caps,
+                        "next_t": ot0,
+                        "frames": [],
+                        "last_seen": None,
+                    })
+                else:
+                    display_seg_records.append({
+                        "seg_id": str(seg.get("seg_id") or f"SEG_{idx_s + 1:02d}"),
+                        "storyboard_video_id": vid_k or None,
+                        "source_type": str(seg.get("source_type") or ""),
+                        "out_t0": round(ot0, 4),
+                        "out_t1": round(ot1, 4),
+                        "overlapping_captions": ov_caps,
+                    })
         final_container = av.open(str(final_path))
         vstreams = [s for s in final_container.streams if s.type == "video"]
         if not vstreams:
@@ -4152,6 +4448,15 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
             tile = _frame_to_review_tile(frame, vs, np, Image, cwarns)
             fidx = fc
             fc += 1
+            for ct in causal_trackers:
+                if ct["out_t0"] - 1e-3 <= t_s < ct["out_t1"] - 1e-4:
+                    if ct["last_seen"] is not None:
+                        ct["last_seen"][2].close()
+                    ct["last_seen"] = (t_s, fidx, tile.copy())
+                    if (not ct["frames"] or t_s >= ct["next_t"] - 1e-6) and len(ct["frames"]) < 16:
+                        ct["frames"].append((t_s, fidx, tile.copy()))
+                        while ct["next_t"] <= t_s + 1e-6:
+                            ct["next_t"] += 0.2
             tail_ring.append((t_s, fidx, tile.copy()))
             while (len(tail_ring) > 2 and (t_s - tail_ring[1][0]) > REVIEW_TAIL_HOLDBACK_S) or len(tail_ring) > MAX_TAIL_RING_ITEMS:
                 tail_ring.popleft()[2].close()
@@ -4221,6 +4526,39 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
                 if cand.get("tile") is not None:
                     cand["tile"].close()
         _flush()
+        causal_pages_meta: list[dict[str, Any]] = []
+        required_causal_meta: list[dict[str, Any]] = []
+        if causal_trackers:
+            for ct in causal_trackers:
+                if ct["last_seen"] is not None:
+                    ls_t, ls_idx, ls_im = ct["last_seen"]
+                    ct["last_seen"] = None
+                    if not ct["frames"] or ct["frames"][-1][1] != ls_idx:
+                        ct["frames"].append((ls_t, ls_idx, ls_im))
+                    else:
+                        ls_im.close()
+            ready_blocks = [ct for ct in causal_trackers if ct["frames"]]
+            for bpos in range(0, len(ready_blocks), 2):
+                chunk = ready_blocks[bpos : bpos + 2]
+                cp_idx = len(causal_pages_meta) + 1
+                cpi = _render_causal_proof_page(chunk, staging_dir / f"causal_page_{cp_idx:03d}.png", image_mod=Image, draw_mod=ImageDraw, np_mod=np)
+                cpi["page_index"] = cp_idx
+                causal_pages_meta.append(cpi)
+            for ct in causal_trackers:
+                required_causal_meta.append({
+                    "seg_id": ct["seg_id"],
+                    "storyboard_video_id": ct["storyboard_video_id"],
+                    "out_t0": ct["out_t0"],
+                    "out_t1": ct["out_t1"],
+                    "src_in_s": ct["src_in_s"],
+                    "src_end_s": ct["src_end_s"],
+                    "speed": ct["speed"],
+                    "action": ct["action"],
+                    "state_delta": ct["state_delta"],
+                    "invariants": ct["invariants"],
+                    "overlapping_captions": ct["overlapping_captions"],
+                    "sampled_timestamps_s": [round(float(x[0]), 4) for x in ct["frames"]],
+                })
 
         gaps = [raw_ts[i + 1] - raw_ts[i] for i in range(len(raw_ts) - 1)]
         neg_g = [g for g in gaps if g <= 0.0]
@@ -4248,6 +4586,17 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
             "actual_sample_timestamps_s": [float(sm["actual_t_s"]) for sm in samples_meta], "max_sample_gap_s": max_gd,
             "max_sample_gap_s_raw": max_gr, "coverage_complete": cov_ok, "coverage_issues": issues, "pages": pages_meta, "samples": samples_meta,
         }
+        if spec_path is not None:
+            manifest["causal_evidence_manifest"] = {
+                "schema_version": "1.0",
+                "final_mp4_sha256": final_sha,
+                "assembly_spec_sha256": spec_sha,
+                "storyboard_sha256": sb_sha,
+                "voiceover_script": vo_script_txt,
+                "causal_pages": causal_pages_meta,
+                "required_causal_segments": required_causal_meta,
+                "display_segments": display_seg_records,
+            }
         mstage = staging_dir / "review_sheet_manifest.json"
         mstage.write_text(_dump_json(manifest) + "\n", encoding="utf-8")
         msha = _sha256_file(mstage)
@@ -4257,7 +4606,12 @@ def generate_review_sheets(final_path: Path, out_dir: Path, *, benchmark_path: P
         if final_container:
             final_container.close(); final_container = None
         _commit_staged_review_dir(staging_dir, out_res)
-        return {"ok": cov_ok, "status": "OK" if cov_ok else "INCOMPLETE_COVERAGE", "layout": manifest["layout"], "manual_review_required": True, "out_dir": str(out_res), "manifest_path": str(out_res / "review_sheet_manifest.json"), "manifest_sha256": msha, "page_count": len(pages_meta), "sample_count": len(samples_meta), "max_sample_gap_s": max_gd, "coverage_complete": cov_ok, "coverage_issues": issues, "vfr_detected": vfr_det}, (0 if cov_ok else 1)
+        ret_doc = {"ok": cov_ok, "status": "OK" if cov_ok else "INCOMPLETE_COVERAGE", "layout": manifest["layout"], "manual_review_required": True, "out_dir": str(out_res), "manifest_path": str(out_res / "review_sheet_manifest.json"), "manifest_sha256": msha, "page_count": len(pages_meta), "sample_count": len(samples_meta), "max_sample_gap_s": max_gd, "coverage_complete": cov_ok, "coverage_issues": issues, "vfr_detected": vfr_det}
+        if spec_path is not None:
+            ret_doc["causal_page_count"] = len(causal_pages_meta)
+            ret_doc["required_causal_seg_ids"] = [x["seg_id"] for x in required_causal_meta]
+            ret_doc["display_seg_ids"] = [x["seg_id"] for x in display_seg_records]
+        return ret_doc, (0 if cov_ok else 1)
     except Exception as exc:
         msg = str(exc)
         code = msg.split(":", 1)[0].strip() if (":" in msg and msg.split(":", 1)[0].isupper()) else ("MISSING_DEPENDENCY" if isinstance(exc, ImportError) else ("OUTPUT_DIR_ERROR" if isinstance(exc, OSError) else "REVIEW_SHEET_ERROR"))
@@ -4306,7 +4660,7 @@ def _compare_rgb_images_f0(kf_im: Any, f0_im: Any, np_mod: Any, image_mod: Any, 
     }
 
 
-def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_golden_s: float = 2.0, keyframe_path: Path | None = None, max_f0_mad: float = 12.0, min_f0_corr: float = 0.88) -> tuple[dict[str, Any], int]:
+def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_golden_s: float = 2.0, keyframe_path: Path | None = None, max_f0_mad: float = 12.0, min_f0_corr: float = 0.88, proof_mode: str | None = None, storyboard_path: Path | None = None, video_id: str | None = None) -> tuple[dict[str, Any], int]:
     """Stream-inspect a raw clip at ~5-FPS, flag head/mid/tail jumps, static stalls, or F0-vs-keyframe mismatch, and render a triage sheet."""
     if not _is_num(interval_s) or not (0.0 < float(interval_s) <= 1.0):
         return {"ok": False, "error_code": "INVALID_INTERVAL", "message": f"interval_s must be in (0, 1.0], got {interval_s!r}."}, 2
@@ -4314,6 +4668,10 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
         return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Clip not found: {clip_path}"}, 2
     if keyframe_path is not None and not keyframe_path.is_file():
         return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Keyframe not found: {keyframe_path}"}, 2
+    if storyboard_path is not None and not storyboard_path.is_file():
+        return {"ok": False, "error_code": "FILE_NOT_FOUND", "message": f"Storyboard not found: {storyboard_path}"}, 2
+    if proof_mode is not None and proof_mode not in VALID_PROOF_MODES:
+        return {"ok": False, "error_code": "INVALID_PROOF_MODE", "message": f"proof_mode must be in {sorted(VALID_PROOF_MODES)}, got {proof_mode!r}."}, 2
     if missing := [m for m in ("av", "numpy", "PIL") if not _has_mod(m)]:
         return {"ok": False, "error_code": "MISSING_DEPENDENCY", "message": f"clip-triage requires {missing}."}, 2
 
@@ -4324,9 +4682,32 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
     interval_f = float(interval_s)
     cwarns: set[str] = set()
     mads, fts, tiles, s_idx = [], [], [], set()
+    luma_by_idx: dict[int, Any] = {}
     prev_s = first_s = mid_s = last_s = last_fr = last_meta = None
     kf_tile: Any = None
     kf_match: dict[str, Any] | None = None
+    contract_meta: dict[str, Any] | None = None
+    eff_pm = proof_mode
+    if storyboard_path is not None:
+        sb_obj = load_json_strict(storyboard_path.read_text(encoding="utf-8"))
+        if isinstance(sb_obj, dict):
+            v_list = [v for v in (sb_obj.get("videos") or []) if isinstance(v, dict)]
+            tgt_v = None
+            if video_id:
+                tgt_v = next((v for v in v_list if str(v.get("id") or "").strip() == video_id.strip()), None)
+            if tgt_v is None:
+                cstem = clip_path.stem.lower()
+                tgt_v = next((v for v in v_list if str(v.get("id") or "").strip().lower() == cstem), None)
+            if tgt_v is not None:
+                if eff_pm is None and tgt_v.get("proof_mode") in VALID_PROOF_MODES:
+                    eff_pm = str(tgt_v["proof_mode"])
+                contract_meta = {
+                    "video_id": str(tgt_v.get("id") or ""),
+                    "proof_mode": eff_pm or tgt_v.get("proof_mode"),
+                    "action": str(tgt_v.get("action") or ""),
+                    "state_delta": str(tgt_v.get("state_delta") or ""),
+                    "invariants": list(tgt_v.get("invariants") or []),
+                }
 
     def _fast_luma_small(av_f: Any) -> Any:
         try:
@@ -4371,12 +4752,14 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
                 if ((fidx == 0) or (t_s >= next_t - 1e-6)) and len(tiles) < 60:
                     tiles.append((fidx, t_s, cmad, _frame_to_review_tile(fr, vs, np, Image, cwarns)))
                     s_idx.add(fidx)
+                    luma_by_idx[fidx] = sm
                     while next_t <= t_s + 1e-6:
                         next_t += interval_f
                 last_fr, last_meta = fr, (fidx, t_s, cmad)
                 fidx += 1
             if fidx >= 2 and last_meta and last_fr and last_meta[0] not in s_idx and len(tiles) < 64:
                 tiles.append((last_meta[0], last_meta[1], last_meta[2], _frame_to_review_tile(last_fr, vs, np, Image, cwarns)))
+                luma_by_idx[last_meta[0]] = last_s
         if fidx < 2:
             for _, _, _, im in tiles:
                 im.close()
@@ -4424,28 +4807,65 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
         mcls = "FROZEN" if frozen else ("SUBTLE_STEADY" if mean_m < 0.9 else "DYNAMIC")
         kf_fail = bool(kf_match is not None and not kf_match["pass"])
         verdict = "RETAKE_OR_DROP" if (frozen or kf_fail or gdur < float(min_golden_s)) else ("TRIM_RECOMMENDED" if (ts_f or te_f or anoms) else "CLEAN")
+        f1_info: dict[str, Any] | None = None
+        if eff_pm == "causal" and len(luma_by_idx) >= 2:
+            g_keys = sorted(k for k in luma_by_idx if sf <= k <= ef) or sorted(luma_by_idx.keys())
+            f1_info = _detect_f1_affine_static_pan_zoom(luma_by_idx[g_keys[0]], luma_by_idx[g_keys[-1]], np)
+            if f1_info["suspected"]:
+                anoms.append({"frame_index": sf, "t_s": round(fts[sf], 3), "kind": "static_pan_zoom_suspected", "affine_residual_mad": f1_info["affine_residual_mad"], "contact_p95_residual": f1_info["contact_p95_residual"]})
 
         out_png.parent.mkdir(parents=True, exist_ok=True)
         cols, tw_s = 5, min(216, tiles[0][3].size[0])
         th_s = max(1, int(round(tiles[0][3].size[1] * (tw_s / float(max(1, tiles[0][3].size[0]))))))
-        pad, hh, lh = 8, 28, 22
+        pad, hh, lh = 8, (50 if eff_pm == "causal" else 28), 22
+        causal_band_h = 0
+        tw_c, th_c = 180, max(16, int(round(tiles[0][3].size[1] * (180.0 / float(max(1, tiles[0][3].size[0]))))))
+        if eff_pm == "causal" and tiles:
+            causal_band_h = th_c + lh + pad
         total_cells = len(tiles) + (1 if kf_tile is not None else 0)
-        canvas = Image.new("RGB", (pad + cols * (tw_s + pad), hh + pad + max(1, math.ceil(total_cells / cols)) * (th_s + lh + pad)), (18, 20, 24))
+        canvas_w = max(pad + cols * (tw_s + pad), (pad + 6 * (tw_c + pad)) if eff_pm == "causal" else 0)
+        canvas = Image.new("RGB", (canvas_w, hh + causal_band_h + pad + max(1, math.ceil(total_cells / cols)) * (th_s + lh + pad)), (18, 20, 24))
         draw = ImageDraw.Draw(canvas)
         draw.text((pad, 6), f"CLIP-TRIAGE {clip_path.name} | {fidx}f @ {fps:.1f}fps ({tdur:.2f}s) | {verdict} | trim=[{ts_f}, {te_f}] -> {gdur:.2f}s"[:120], fill=(235, 240, 245))
+        if eff_pm == "causal":
+            f1_tag = " [F1 STATIC PAN/ZOOM SUSPECTED!]" if (f1_info and f1_info["suspected"]) else ""
+            c_hdr = f"CAUSAL (CAPTION-FREE){f1_tag} | delta: {(contract_meta or {}).get('state_delta', '')} | action: {(contract_meta or {}).get('action', '')}"
+            draw.text((pad, 26), c_hdr[:135], fill=(255, 110, 90) if f1_tag else (120, 220, 170))
+            g_tiles = [t for t in tiles if sf <= t[0] <= ef] or tiles
+            tri_t = [g_tiles[0], g_tiles[len(g_tiles) // 2], g_tiles[-1]]
+            cbox = _active_region_crop_box([t[3] for t in tri_t], np)
+            c_items = [
+                (f"START {tri_t[0][1]:.2f}s", tri_t[0][3]),
+                (f"MID {tri_t[1][1]:.2f}s", tri_t[1][3]),
+                (f"END {tri_t[2][1]:.2f}s", tri_t[2][3]),
+                (f"2x START {tri_t[0][1]:.2f}s", tri_t[0][3].crop(cbox)),
+                (f"2x MID {tri_t[1][1]:.2f}s", tri_t[1][3].crop(cbox)),
+                (f"2x END {tri_t[2][1]:.2f}s", tri_t[2][3].crop(cbox)),
+            ]
+            for ci_c, (clbl, cim) in enumerate(c_items):
+                x0 = pad + ci_c * (tw_c + pad)
+                y0 = hh + pad
+                rz = cim.resize((tw_c, th_c), Image.Resampling.BILINEAR)
+                canvas.paste(rz, (x0, y0)); rz.close()
+                if ci_c >= 3:
+                    cim.close()
+                ccol = (70, 195, 130) if ci_c < 3 else (235, 175, 65)
+                draw.rectangle([x0, y0, x0 + tw_c - 1, y0 + th_c - 1], outline=ccol, width=2)
+                draw.text((x0 + 2, y0 + th_c + 3), clbl[:26], fill=ccol)
         jset = set(j_frames)
         cell_offset = 0
+        grid_top = hh + causal_band_h + pad
         if kf_tile is not None and kf_match is not None:
             rz_kf = kf_tile.resize((tw_s, th_s), Image.Resampling.BILINEAR)
-            canvas.paste(rz_kf, (pad, hh + pad)); rz_kf.close(); kf_tile.close(); kf_tile = None
+            canvas.paste(rz_kf, (pad, grid_top)); rz_kf.close(); kf_tile.close(); kf_tile = None
             kcol = (60, 190, 110) if kf_match["pass"] else (230, 60, 60)
             ktag = "OK" if kf_match["pass"] else "MISMATCH!"
-            draw.rectangle([pad, hh + pad, pad + tw_s - 1, hh + pad + th_s - 1], outline=kcol, width=2)
-            draw.text((pad + 2, hh + pad + th_s + 3), f"KF REF mad={kf_match['rgb_mad']:.1f} {ktag}"[:32], fill=kcol)
+            draw.rectangle([pad, grid_top, pad + tw_s - 1, grid_top + th_s - 1], outline=kcol, width=2)
+            draw.text((pad + 2, grid_top + th_s + 3), f"KF REF mad={kf_match['rgb_mad']:.1f} {ktag}"[:32], fill=kcol)
             cell_offset = 1
         for ti, (fi, st_s, smad, im) in enumerate(tiles):
             ri, ci = divmod(ti + cell_offset, cols)
-            x0, y0 = pad + ci * (tw_s + pad), hh + pad + ri * (th_s + lh + pad)
+            x0, y0 = pad + ci * (tw_s + pad), grid_top + ri * (th_s + lh + pad)
             rz = im.resize((tw_s, th_s), Image.Resampling.BILINEAR)
             canvas.paste(rz, (x0, y0)); rz.close(); im.close()
             bcol, tag = ((230, 60, 60), " JUMP!") if (fi in jset or smad >= j_thr) else (((210, 145, 45), " TRIM") if not (sf <= fi <= ef) else ((60, 190, 110), ""))
@@ -4465,6 +4885,15 @@ def triage_clip(clip_path: Path, out_png: Path, *, interval_s: float = 0.2, min_
         out_doc: dict[str, Any] = {"ok": True, "clip": str(clip_path), "fps": round(fps, 3), "total_frames": fidx, "duration_s": round(tdur, 3), "mean_mad": round(mean_m, 3), "median_mad": round(med_m, 3), "frozen_ratio": round(frz_r, 4), "static_ratio": round(stat_r, 4), "cumulative_displacement_mad": round(cum_disp, 3), "motion_class": mcls, "anomalies": anoms[:20], "suggested_trim": {"start_frame": sf, "end_frame": ef, "trim_start_frames": ts_f, "trim_end_frames": te_f, "golden_frames": gf, "golden_duration_s": round(gdur, 3)}, "verdict": verdict, "triage_sheet_path": str(out_png), "triage_sheet_sha256": _sha256_file(out_png), "color_warnings": sorted(cwarns)}
         if kf_match is not None:
             out_doc["keyframe_match"] = kf_match
+        if eff_pm is not None:
+            out_doc["proof_mode"] = eff_pm
+            out_doc["clip_sha256"] = _sha256_file(clip_path)
+            out_doc["candidate_golden_window"] = {"in_s": round(fts[sf], 3), "end_s": round(fts[ef], 3), "dur_s": round(gdur, 3)}
+        if contract_meta is not None:
+            out_doc["contract"] = contract_meta
+        if f1_info is not None:
+            out_doc["f1_static_pan_zoom"] = f1_info
+            out_doc["visual_physics_review_required"] = True
         return out_doc, 0
     except Exception as exc:
         if kf_tile is not None:
@@ -4890,7 +5319,90 @@ def _parse_single_review_entry(obj: dict[str, Any], *, min_score: float, explici
     return {"verdict": verdict, "score_100": score_val, "p0_count": p0_cnt, "p1_count": p1_cnt, "minor_notes_count": len(minor_list), "family": fam, "passed": not reasons, "reasons": reasons}, None
 
 
-def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict[str, Any] | list[Any] | None = None, builder_family: str | None = None, critic_a_family: str | None = None, critic_b_family: str | None = None, min_score: float = 90.0, rid: str | None = None, family_aliases: dict[str, str] | None = None, layer1_failed: bool = False) -> tuple[dict[str, Any], int]:
+def _validate_causal_proofs_for_critic(obj: dict[str, Any], manifest: dict[str, Any], *, label: str, expected_final_sha: str, expected_manifest_sha: str | None = None) -> tuple[list[str], list[str]]:
+    hard_reasons: list[str] = []
+    human_reasons: list[str] = []
+    cem = manifest.get("causal_evidence_manifest")
+    if not isinstance(cem, dict):
+        return [f"CAUSAL_MANIFEST_INVALID: {label} review_manifest missing causal_evidence_manifest."], []
+    c_fsha = str(obj.get("final_mp4_sha256") or "").strip().lower()
+    if not c_fsha or c_fsha != expected_final_sha.lower():
+        hard_reasons.append(f"CAUSAL_HASH_MISMATCH: {label} final_mp4_sha256 ({c_fsha or 'missing'}) != manifest ({expected_final_sha}).")
+    if expected_manifest_sha and obj.get("manifest_sha256") is not None:
+        c_msha = str(obj.get("manifest_sha256") or "").strip().lower()
+        if c_msha != expected_manifest_sha.lower():
+            hard_reasons.append(f"CAUSAL_HASH_MISMATCH: {label} manifest_sha256 ({c_msha or 'missing'}) != manifest ({expected_manifest_sha}).")
+    req_segs = cem.get("required_causal_segments") or []
+    raw_proofs = obj.get("causal_proofs")
+    proof_map: dict[str, dict[str, Any]] = {}
+    if isinstance(raw_proofs, dict):
+        for k, v in raw_proofs.items():
+            if isinstance(v, dict):
+                proof_map[str(k).strip()] = v
+    elif isinstance(raw_proofs, list):
+        for it in raw_proofs:
+            if isinstance(it, dict) and isinstance(it.get("seg_id"), str) and it["seg_id"].strip():
+                proof_map[it["seg_id"].strip()] = it
+    for seg in req_segs:
+        if not isinstance(seg, dict):
+            continue
+        sid = str(seg.get("seg_id") or "")
+        t0, t1 = float(seg.get("out_t0", 0.0)), float(seg.get("out_t1", 0.0))
+        pr = proof_map.get(sid)
+        if not isinstance(pr, dict):
+            hard_reasons.append(f"CAUSAL_PROOF_MISSING: {label} missing causal_proofs entry for required segment '{sid}'.")
+            continue
+        st_ts: dict[str, float] = {}
+        st_obs: dict[str, str] = {}
+        for sk in ("before", "action", "result", "end_state"):
+            sv = pr.get(sk)
+            if not isinstance(sv, dict):
+                hard_reasons.append(f"CAUSAL_PROOF_INCOMPLETE: {label} {sid}.{sk} must be an object with {{t_s, observed}}.")
+                continue
+            ts_v, obs_v = sv.get("t_s"), sv.get("observed")
+            if not _is_num(ts_v):
+                hard_reasons.append(f"CAUSAL_PROOF_INCOMPLETE: {label} {sid}.{sk}.t_s must be finite numeric.")
+            else:
+                tf = float(ts_v)
+                st_ts[sk] = tf
+                if tf < t0 - 0.25 or tf > t1 + 0.25:
+                    hard_reasons.append(f"CAUSAL_TIMESTAMP_OUT_OF_RANGE: {label} {sid}.{sk}.t_s={tf:.2f}s outside segment [{t0:.2f}s, {t1:.2f}s].")
+            if not isinstance(obs_v, str) or len(obs_v.strip()) < 4:
+                hard_reasons.append(f"CAUSAL_PROOF_INCOMPLETE: {label} {sid}.{sk}.observed must be non-empty concrete observation.")
+            else:
+                st_obs[sk] = obs_v.strip()
+        if len(st_ts) == 4:
+            if not (st_ts["before"] <= st_ts["action"] <= st_ts["result"] <= st_ts["end_state"]):
+                hard_reasons.append(f"CAUSAL_CHRONOLOGY_ERROR: {label} {sid} timestamps not monotonic ({st_ts['before']:.2f} <= {st_ts['action']:.2f} <= {st_ts['result']:.2f} <= {st_ts['end_state']:.2f}).")
+            elif st_ts["result"] <= st_ts["before"]:
+                hard_reasons.append(f"CAUSAL_RESULT_NOT_PROVEN: {label} {sid} result.t_s ({st_ts['result']:.2f}s) must be strictly after before.t_s ({st_ts['before']:.2f}s).")
+        if "before" in st_obs and "result" in st_obs and st_obs["before"].lower() == st_obs["result"].lower():
+            hard_reasons.append(f"CAUSAL_NO_STATE_CHANGE: {label} {sid} before and result observations are identical.")
+        for vk in ("effect_verified", "physics_plausible", "component_integrity", "copy_grounded"):
+            vv = str(pr.get(vk) or "").strip().upper()
+            if vv not in VALID_CAUSAL_SUB_VERDICTS:
+                hard_reasons.append(f"CAUSAL_PROOF_INCOMPLETE: {label} {sid}.{vk} must be PASS/FAIL/OCCLUDED (got {pr.get(vk)!r}).")
+            elif vv == "FAIL":
+                hard_reasons.append(f"CAUSAL_PROOF_FAILED: {label} {sid}.{vk}=FAIL (overrides overall score).")
+            elif vv == "OCCLUDED":
+                human_reasons.append(f"CAUSAL_PROOF_OCCLUDED: {label} {sid}.{vk}=OCCLUDED (requires human visual inspection).")
+    disp_segs = [str(d.get("seg_id") or "") for d in (cem.get("display_segments") or []) if isinstance(d, dict) and d.get("seg_id")]
+    if disp_segs:
+        da = obj.get("display_audit")
+        if not isinstance(da, dict):
+            hard_reasons.append(f"DISPLAY_AUDIT_INCOMPLETE: {label} missing display_audit covering display segments {disp_segs}.")
+        else:
+            chk = {str(x).strip() for x in (da.get("checked_seg_ids") or []) if isinstance(x, str) and x.strip()}
+            missing_d = [s for s in disp_segs if s not in chk]
+            if missing_d:
+                hard_reasons.append(f"DISPLAY_AUDIT_INCOMPLETE: {label} display_audit.checked_seg_ids missing {missing_d}.")
+            mislabeled = [str(x).strip() for x in (da.get("mislabeled_causal_seg_ids") or []) if isinstance(x, str) and x.strip()]
+            if mislabeled:
+                hard_reasons.append(f"MISLABELED_CAUSAL_SEGMENT: {label} flagged display segment(s) {mislabeled} making unverified causal claims.")
+    return hard_reasons, human_reasons
+
+
+def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict[str, Any] | list[Any] | None = None, builder_family: str | None = None, critic_a_family: str | None = None, critic_b_family: str | None = None, min_score: float = 90.0, rid: str | None = None, family_aliases: dict[str, str] | None = None, layer1_failed: bool = False, review_manifest: dict[str, Any] | None = None, final_mp4_sha256: str | None = None, manifest_sha256: str | None = None) -> tuple[dict[str, Any], int]:
     """Zero-cost L1 sequential short-circuit and 3-way cross-model-family mutual-exclusion gate."""
     l1_note = "Any Critic A/B APPROVE is invalid if Layer 1 mechanical probes (probe/probe-pacing/mix-check) failed."
     a_obj, a_err = _unwrap_review_payload(critic_a, rid)
@@ -4902,6 +5414,20 @@ def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict
     b_fam_raw = builder_family or a_obj.get("builder_family") or a_obj.get("builder_model")
     b_fam = normalize_model_family(b_fam_raw, aliases=family_aliases) if b_fam_raw else ""
     a_fam = a_eval["family"]
+    expected_final_sha = ""
+    a_causal_human: list[str] = []
+    if review_manifest is not None:
+        fv_m = review_manifest.get("final_video") if isinstance(review_manifest, dict) else None
+        expected_final_sha = str((fv_m or {}).get("sha256") or "").strip().lower()
+        if not expected_final_sha:
+            return {"ok": False, "approved": False, "run_second_reviewer": False, "action": "INVALID_REVIEW_INPUT", "reasons": ["review_manifest missing final_video.sha256."], "saved_second_review": False}, 2
+        if final_mp4_sha256 and final_mp4_sha256.strip().lower() != expected_final_sha:
+            return {"ok": False, "approved": False, "run_second_reviewer": False, "action": "MANIFEST_FINAL_HASH_MISMATCH", "reasons": [f"MANIFEST_FINAL_HASH_MISMATCH: live final MP4 sha256 ({final_mp4_sha256}) != review_manifest ({expected_final_sha})."], "saved_second_review": True, "layer1_prerequisite": l1_note}, 1
+        a_ch, a_causal_human = _validate_causal_proofs_for_critic(a_obj, review_manifest, label="critic_a", expected_final_sha=expected_final_sha, expected_manifest_sha=manifest_sha256)
+        if a_ch:
+            a_eval["passed"] = False
+            a_eval["reasons"].extend(a_ch)
+        a_eval["causal_proof_ok"] = (not a_ch and not a_causal_human)
     if layer1_failed:
         reasons = ["LAYER1_HARD_FAIL_INVALIDATES_APPROVAL: Layer 1 mechanical probes failed; all prior Critic A/B approvals are invalid until hard fails are fixed."]
         fams: dict[str, str | None] = {"builder": b_fam or None, "critic_a": a_fam or None}
@@ -4945,6 +5471,12 @@ def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict
             "families": {"builder": b_fam or None, "critic_a": a_fam or None},
             "critic_a": a_eval, "reasons": a_eval["reasons"], "saved_second_review": True, "layer1_prerequisite": l1_note,
         }, 1
+    if a_causal_human:
+        return {
+            "ok": True, "approved": False, "run_second_reviewer": False, "action": "HUMAN_REVIEW_REQUIRED",
+            "families": {"builder": b_fam or None, "critic_a": a_fam or None},
+            "critic_a": a_eval, "reasons": a_causal_human, "saved_second_review": True, "layer1_prerequisite": l1_note,
+        }, 1
     if critic_b is None:
         return {
             "ok": True, "approved": False, "run_second_reviewer": True, "action": "PROCEED_TO_SECOND_REVIEWER",
@@ -4958,6 +5490,13 @@ def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict
     b_eval, b_perr = _parse_single_review_entry(b_obj, min_score=min_score, explicit_family=critic_b_family, label="critic_b", family_aliases=family_aliases)
     if b_perr or b_eval is None:
         return {"ok": False, "approved": False, "run_second_reviewer": False, "action": "INVALID_REVIEW_INPUT", "reasons": [b_perr or "Invalid critic_b"], "saved_second_review": False}, 2
+    b_causal_human: list[str] = []
+    if review_manifest is not None:
+        b_ch, b_causal_human = _validate_causal_proofs_for_critic(b_obj, review_manifest, label="critic_b", expected_final_sha=expected_final_sha, expected_manifest_sha=manifest_sha256)
+        if b_ch:
+            b_eval["passed"] = False
+            b_eval["reasons"].extend(b_ch)
+        b_eval["causal_proof_ok"] = (not b_ch and not b_causal_human)
     c2_fam = b_eval["family"]
     fam_errs: list[str] = []
     if not c2_fam:
@@ -4977,6 +5516,12 @@ def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict
             "ok": True, "approved": False, "run_second_reviewer": False, "action": "REJECTED_BY_CRITIC_B",
             "families": {"builder": b_fam or None, "critic_a": a_fam or None, "critic_b": c2_fam or None},
             "critic_a": a_eval, "critic_b": b_eval, "reasons": b_eval["reasons"], "saved_second_review": False, "layer1_prerequisite": l1_note,
+        }, 1
+    if b_causal_human:
+        return {
+            "ok": True, "approved": False, "run_second_reviewer": False, "action": "HUMAN_REVIEW_REQUIRED",
+            "families": {"builder": b_fam or None, "critic_a": a_fam or None, "critic_b": c2_fam or None},
+            "critic_a": a_eval, "critic_b": b_eval, "reasons": b_causal_human, "saved_second_review": False, "layer1_prerequisite": l1_note,
         }, 1
     return {
         "ok": True, "approved": True, "run_second_reviewer": False, "action": "FINAL_APPROVE",
@@ -5016,6 +5561,21 @@ def cmd_review_gate(args: argparse.Namespace) -> int:
         if b_err:
             print(_dump_json({"ok": False, "approved": False, "action": "INVALID_REVIEW_INPUT", "reasons": [b_err]}))
             return 2
+    rm_obj = None
+    rm_sha = None
+    if getattr(args, "review_manifest", None):
+        rm_obj, rm_err = _load(args.review_manifest, "review_manifest")
+        if rm_err:
+            print(_dump_json({"ok": False, "approved": False, "action": "INVALID_REVIEW_INPUT", "reasons": [rm_err]}))
+            return 2
+        rm_sha = _sha256_file(Path(args.review_manifest))
+    live_final_sha = None
+    if getattr(args, "final", None):
+        fp_fin = Path(args.final)
+        if not fp_fin.is_file():
+            print(_dump_json({"ok": False, "approved": False, "action": "INVALID_REVIEW_INPUT", "reasons": [f"final MP4 not found: {fp_fin}"]}))
+            return 2
+        live_final_sha = _sha256_file(fp_fin)
     aliases: dict[str, str] = {}
     for spec in (args.family_alias or []):
         if "=" not in spec:
@@ -5036,6 +5596,9 @@ def cmd_review_gate(args: argparse.Namespace) -> int:
         rid=args.rid,
         family_aliases=aliases or None,
         layer1_failed=bool(args.layer1_failed),
+        review_manifest=rm_obj,
+        final_mp4_sha256=live_final_sha,
+        manifest_sha256=rm_sha,
     )
     print(_dump_json(res))
     return rc
@@ -5050,6 +5613,9 @@ def cmd_clip_triage(args: argparse.Namespace) -> int:
         keyframe_path=Path(args.keyframe) if args.keyframe else None,
         max_f0_mad=float(args.max_f0_mad),
         min_f0_corr=float(args.min_f0_corr),
+        proof_mode=getattr(args, "proof_mode", None),
+        storyboard_path=Path(args.storyboard) if getattr(args, "storyboard", None) else None,
+        video_id=getattr(args, "video_id", None),
     )
     print(_dump_json(res))
     return rc
@@ -5062,7 +5628,15 @@ def cmd_keyframe_gate(args: argparse.Namespace) -> int:
 
 
 def cmd_review_sheet(args: argparse.Namespace) -> int:
-    res, rc = generate_review_sheets(Path(args.final), Path(args.out_dir), benchmark_path=Path(args.benchmark) if args.benchmark else None, interval_s=args.interval, pairs_per_page=args.max_pairs_per_page)
+    res, rc = generate_review_sheets(
+        Path(args.final),
+        Path(args.out_dir),
+        benchmark_path=Path(args.benchmark) if args.benchmark else None,
+        interval_s=args.interval,
+        pairs_per_page=args.max_pairs_per_page,
+        spec_path=Path(args.spec) if getattr(args, "spec", None) else None,
+        storyboard_path=Path(args.storyboard) if getattr(args, "storyboard", None) else None,
+    )
     print(_dump_json(res))
     return rc
 
@@ -5127,12 +5701,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_rs = sub.add_parser("review-sheet")
     p_rs.add_argument("final"); p_rs.add_argument("--benchmark", default=None); p_rs.add_argument("--out-dir", required=True)
+    p_rs.add_argument("--spec", default=None, help="Optional assembly_spec.json to generate causal-first 0.2s evidence sheets and hash-bound manifest.")
+    p_rs.add_argument("--storyboard", default=None, help="Optional storyboard.json joined with --spec to extract proof_mode/state_delta/invariants.")
     p_rs.add_argument("--interval", type=float, default=1.0); p_rs.add_argument("--max-pairs-per-page", type=int, default=MAX_REVIEW_PAIRS_PER_PAGE)
     p_rs.add_argument("--json", action="store_true"); p_rs.set_defaults(func=cmd_review_sheet)
 
     p_ct = sub.add_parser("clip-triage")
     p_ct.add_argument("clip"); p_ct.add_argument("--out", required=True)
     p_ct.add_argument("--keyframe", default=None, help="Optional reference keyframe image to verify clip frame-0 visual consistency.")
+    p_ct.add_argument("--proof-mode", choices=sorted(VALID_PROOF_MODES), default=None, help="Optional causal/display mode; causal adds Start/Mid/End + 2x crop + F1 affine static highlight.")
+    p_ct.add_argument("--storyboard", default=None, help="Optional storyboard.json to auto-load proof_mode/state_delta/invariants for the clip.")
+    p_ct.add_argument("--video-id", default=None, help="Optional storyboard videos[].id to match when --storyboard is supplied.")
     p_ct.add_argument("--max-f0-mad", type=float, default=12.0); p_ct.add_argument("--min-f0-corr", type=float, default=0.88)
     p_ct.add_argument("--interval", type=float, default=0.2); p_ct.add_argument("--min-golden", type=float, default=2.0)
     p_ct.add_argument("--json", action="store_true"); p_ct.set_defaults(func=cmd_clip_triage)
@@ -5154,6 +5733,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rg.add_argument("critic_a_json"); p_rg.add_argument("--critic-b", default=None)
     p_rg.add_argument("--builder-family", default=None); p_rg.add_argument("--critic-a-family", default=None); p_rg.add_argument("--critic-b-family", default=None)
     p_rg.add_argument("--family-alias", action="append", default=[], help="Repeatable ALIAS=CANONICAL vendor/model family binding.")
+    p_rg.add_argument("--review-manifest", default=None, help="Optional review_sheet_manifest.json enforcing per-segment causal_proofs, display_audit, and hash binding.")
+    p_rg.add_argument("--final", default=None, help="Optional final MP4 path to verify live SHA-256 matches review_manifest.")
     p_rg.add_argument("--layer1-failed", action="store_true", help="Flag that Layer 1 mechanical probes (probe/probe-pacing/mix-check) failed, invalidating all prior approvals.")
     p_rg.add_argument("--min-score", type=float, default=90.0); p_rg.add_argument("--rid", "--key", dest="rid", default=None)
     p_rg.add_argument("--json", action="store_true"); p_rg.set_defaults(func=cmd_review_gate)

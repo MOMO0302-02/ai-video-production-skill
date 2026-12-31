@@ -227,7 +227,6 @@ PUBLIC_SKILL_ANCHOR_ALLOWLIST: dict[str, frozenset[str]] = {
         "references/ecom-platform-specs.md",
         "references/qa-and-delivery.md",
         "references/anti-repeat-and-cooldown.md",
-        "references/chorus-cut-ducking-and-qa.md",
     }),
 }
 PUBLIC_CAPABILITY_BRANCHES: dict[str, str] = {
@@ -268,7 +267,6 @@ BRANCH_ANCHOR_ALLOWLIST: dict[str, frozenset[str]] = {
     "bgm": frozenset({
         "SKILL.md",
         "references/anti-repeat-and-cooldown.md",
-        "references/chorus-cut-ducking-and-qa.md",
     }),
 }
 ANCHOR_REF_REL_RE = re.compile(r"^(?:SKILL\.md|references/[a-z0-9][a-z0-9_-]*\.md)$")

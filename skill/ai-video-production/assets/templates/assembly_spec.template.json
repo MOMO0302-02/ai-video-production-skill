@@ -1,60 +1,59 @@
 {
-  "schema_version": "1.1", "video_id": "V01_product_demo_9x16", "audio_mode": "vo_plus_bgm",
-  "delivery_meta": {"revision": "R1", "planned_publish_date": "2026-12-20", "sku_ids": ["SKU_01"]},
+  "schema_version": "1.1",
+  "video_id": "V01_product_demo_9x16",
+  "audio_mode": "vo_plus_bgm",
+  "delivery_meta": {"revision":"R1","planned_publish_date":"2026-12-20","sku_ids":["SKU_01"]},
   "output": {
     "final_mp4": "deliverables/V01_product_demo_9x16/01_final.mp4",
     "qa_contact_sheet": "deliverables/V01_product_demo_9x16/02_qa_contact_sheet.jpg",
-    "width": 1080, "height": 1920, "fps": 24, "fps_policy": "match_master_cfr",
-    "caption_renderer": "auto_probe", "color_space": "bt709", "pix_fmt": "yuv420p", "crf": 17
+    "width": 1080,
+    "height": 1920,
+    "fps": 24,
+    "fps_policy": "match_master_cfr",
+    "caption_renderer": "auto_probe",
+    "color_space": "bt709",
+    "pix_fmt": "yuv420p",
+    "crf": 17
   },
   "optics_profile": {
-    "mode": "ugc_tier_a_2_0", "apply_before_overlays": true, "disable_artificial_sharpen": true,
-    "neutral_awb_highlight_protect": true, "mtf_soften_radius_px": 0.45, "chroma_420_soften": true,
-    "handheld_micro_shake_px": 3.0, "luma_cmos_grain_sigma": 1.25, "skip_optics_on_web_recordings": true
+    "mode": "ugc_tier_a_2_0",
+    "apply_before_overlays": true,
+    "disable_artificial_sharpen": true,
+    "neutral_awb_highlight_protect": true,
+    "mtf_soften_radius_px": 0.45,
+    "chroma_420_soften": true,
+    "handheld_micro_shake_px": 3.0,
+    "luma_cmos_grain_sigma": 1.25,
+    "skip_optics_on_web_recordings": true
   },
   "segments": [
-    {
-      "seg_id": "SEG_01", "source_type": "ai_clip", "storyboard_video_id": "V01_unfold_fl2v", "source_duration_s": 4.0,
-      "path": "production/V01_product_demo_9x16/clips/V01_unfold_fl2v.mp4",
-      "in_s": 0.1, "dur_s": 2.5, "speed": 1.0, "keep_audio": false, "frame_interp": "off"
-    },
-    {
-      "seg_id": "SEG_02", "source_type": "web_recording",
-      "path": "assets/web_recordings/R01_site_browse_1080x1920.mp4",
-      "in_s": 0.4, "dur_s": 3.0, "speed": 1.0, "keep_audio": false, "frame_interp": "off",
-      "transition_in": "blend_4f_dark_to_light"
-    }
+    {"seg_id":"SEG_01","source_type":"ai_clip","storyboard_video_id":"V01_unfold_fl2v","source_duration_s":4.0,"path":"production/V01_product_demo_9x16/clips/V01_unfold_fl2v.mp4","in_s":0.1,"dur_s":2.5,"speed":1.0,"keep_audio":false,"frame_interp":"off"},
+    {"seg_id":"SEG_02","source_type":"web_recording","path":"assets/web_recordings/R01_site_browse_1080x1920.mp4","in_s":0.4,"dur_s":3.0,"speed":1.0,"keep_audio":false,"frame_interp":"off","transition_in":"blend_4f_dark_to_light"}
   ],
   "static_exempt_ranges": [],
   "overlays": [
-    {
-      "id": "CAP_01", "t0": 0.0, "t1": 2.4, "style": "native_outline", "font_size_px": 64,
-      "full_line_backing": false, "max_width_px": 868, "auto_wrap": true,
-      "text": "Opens upright in one hand",
-      "safe_zone_anchor": "upper_center", "y_px": 260
-    },
-    {
-      "id": "CTA_END", "enabled": false, "promo_requires_card": false,
-      "backdrop_scrim": {"enabled": true, "opacity": 0.65, "verify_no_underlying_text_or_product_occlusion": false},
-      "t0": 3.8, "t1": 5.5, "style": "dual_layer_cta_card", "max_width_px": 868, "auto_wrap": true,
-      "headline": "example.com", "button_text": "Search example.com",
-      "safe_zone_anchor": "lower_safe", "y_px": 1340
-    }
+    {"id":"CAP_01","t0":0.0,"t1":2.4,"style":"native_outline","font_size_px":64,"full_line_backing":false,"max_width_px":868,"auto_wrap":true,"text":"Opens upright in one hand","safe_zone_anchor":"upper_center","y_px":260},
+    {"id":"CTA_END","enabled":false,"promo_requires_card":false,"backdrop_scrim":{"enabled":true,"opacity":0.65,"verify_no_underlying_text_or_product_occlusion":false},"t0":3.8,"t1":5.5,"style":"dual_layer_cta_card","max_width_px":868,"auto_wrap":true,"headline":"example.com","button_text":"Search example.com","safe_zone_anchor":"lower_safe","y_px":1340}
   ],
   "audio_mix": {
-    "sample_rate": 48000, "channels": 2, "loudness_mode": "ebur128_2pass",
-    "target_lufs_i": -14.5, "pre_encode_true_peak_ceiling_dbtp": -3.5, "true_peak_ceiling_dbtp": -2.0,
+    "sample_rate": 48000,
+    "channels": 2,
+    "loudness_mode": "ebur128_2pass",
+    "target_lufs_i": -14.5,
+    "pre_encode_true_peak_ceiling_dbtp": -3.5,
+    "true_peak_ceiling_dbtp": -2.0,
     "vo_path": "production/V01_product_demo_9x16/audio/vo_main_tight.wav",
-    "vo_highpass_hz": 80, "vo_consonant_safe_trim": true,
-    "bgm_path": "production/V01_product_demo_9x16/audio/bgm_lofi.mp3", "bgm_start_s": 4.0,
-    "bgm_duck_db_under_vo": -6.0, "bgm_duck_attack_alpha": 0.65, "bgm_duck_release_alpha": 0.14,
-    "bgm_intro_duck_until_s": null, "room_tone_dbfs": -52.0,
-    "foley_inserts": [{"at_s": 0.65, "path": "assets/sfx/metal_hinge_click_cc0.wav", "gain_db": -8.0}],
+    "vo_highpass_hz": 80,
+    "vo_consonant_safe_trim": true,
+    "bgm_path": "production/V01_product_demo_9x16/audio/bgm_lofi.mp3",
+    "bgm_start_s": 4.0,
+    "bgm_duck_db_under_vo": -6.0,
+    "bgm_duck_attack_alpha": 0.65,
+    "bgm_duck_release_alpha": 0.14,
+    "bgm_intro_duck_until_s": null,
+    "room_tone_dbfs": -52.0,
+    "foley_inserts": [{"at_s":0.65,"path":"assets/sfx/metal_hinge_click_cc0.wav","gain_db":-8.0}],
     "soft_tap_times_s": [3.4]
   },
-  "qa_contact_sheet": {
-    "tile_gap_px": 6,
-    "ref_images": ["assets/refs/SKU_01/03_folded_flat.jpg", "assets/refs/SKU_01/02_open_angle.jpg"],
-    "sample_action_timestamps_s": [0.3, 0.9, 1.5, 2.2, 3.2, 4.5]
-  }
+  "qa_contact_sheet": {"tile_gap_px":6,"ref_images":["assets/refs/SKU_01/03_folded_flat.jpg","assets/refs/SKU_01/02_open_angle.jpg"],"sample_action_timestamps_s":[0.3,0.9,1.5,2.2,3.2,4.5]}
 }

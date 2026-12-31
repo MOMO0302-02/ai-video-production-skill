@@ -3629,6 +3629,152 @@ def run_suite_b(counters: dict[str, int]) -> None:
         _check(p_cnt, res_sbx_leak["valid"] is False and any("sandbox-only model 'veo_3_1_lite_fl2v'" in e for e in res_sbx_leak["errors"]), f"Sandbox-only model in storyboard fallback_models must fail bundle validation: {res_sbx_leak}")
         _check(p_cnt, isinstance(r_pd.get("orig_cut_times_s"), list) and isinstance(r_pd.get("cand_cut_times_s"), list) and isinstance(r_pd.get("orig_shot_durations_sec"), list), f"probe-pacing must expose exact cut timestamps: {r_pd}")
 
+        # 14. Causal proof contract, F1 affine static pan/zoom detection, causal review-sheet, and anti-bypass review-gate
+        sb_c_base = json.loads(STORYBOARD_PATH.read_text(encoding="utf-8"))
+        sb_c_base["primary_video_model"] = "kling_4_0_keyframe"
+        sb_c_base["single_model_lock"] = True
+        sb_c_base["videos"][0]["preferred_model"] = "kling_4_0_keyframe"
+        sb_c_base["benchmark_template"].update({
+            "status": "locked", "pre_shoot_locked": True, "heat_verified": True, "suitability_status": "PASS",
+            "source_url": "https://www.tiktok.com/@creator/video/7400000000000000099",
+            "engagement_metrics": {"views": 50000, "likes": 1200, "comments": 45, "published_at": "2026-12-10"},
+            "hook_pattern": "close-up unfold", "detected_cuts_s": [2.5], "action_chain": ["unfold"], "comment_pain_points": ["bulk"],
+        })
+        sb_c_base["sourcing_verification"]["items"][0].update({
+            "verified_product_source_url": "https://detail.1688-demo-shop.cn/offer/77889900.html",
+            "overseas_hot_source_url": "https://www.amazon.com/dp/B0DEMOSTAND1",
+            "same_item_visual_match_verified": True, "same_item_match_features": ["single rivet"], "verified_at": "2026-12-26",
+        })
+        _check(p_cnt, postprod_kit.validate_storyboard(sb_c_base, mode="project")["valid"] is True, "Valid causal project storyboard failed")
+        sb_no_pm = copy.deepcopy(sb_c_base)
+        sb_no_pm["videos"][0].pop("proof_mode", None)
+        r_nopm = postprod_kit.validate_storyboard(sb_no_pm, mode="project")
+        _check(p_cnt, r_nopm["valid"] is False and any("proof_mode" in e for e in r_nopm["errors"]), f"Missing proof_mode in project mode must fail: {r_nopm}")
+        sb_tool_only = copy.deepcopy(sb_c_base)
+        sb_tool_only["videos"][0]["state_delta"] = "electric drill spins clockwise"
+        r_to = postprod_kit.validate_storyboard(sb_tool_only, mode="project")
+        _check(p_cnt, r_to["valid"] is False and any("state_delta" in e for e in r_to["errors"]), f"Tool-only state_delta without '->' must fail: {r_to}")
+        sb_same_sd = copy.deepcopy(sb_c_base)
+        sb_same_sd["videos"][0]["state_delta"] = "screw sticking out -> screw sticking out"
+        _check(p_cnt, postprod_kit.validate_storyboard(sb_same_sd, mode="project")["valid"] is False, "Identical before/after state_delta must fail")
+        sb_no_inv = copy.deepcopy(sb_c_base)
+        sb_no_inv["videos"][0]["invariants"] = []
+        _check(p_cnt, postprod_kit.validate_storyboard(sb_no_inv, mode="project")["valid"] is False, "Causal shot with empty invariants must fail")
+        sb_disp_sd = copy.deepcopy(sb_c_base)
+        sb_disp_sd["videos"][0]["proof_mode"] = "display"
+        _check(p_cnt, postprod_kit.validate_storyboard(sb_disp_sd, mode="project")["valid"] is False, "Display shot with causal '->' state_delta must fail")
+        sb_disp_sd["videos"][0]["state_delta"] = ""
+        _check(p_cnt, postprod_kit.validate_storyboard(sb_disp_sd, mode="project")["valid"] is True, "Clean display shot in project mode must pass")
+
+        asm_c_bad = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
+        asm_c_bad["segments"][0]["source_type"] = "still_card"
+        r_cb1 = postprod_kit.validate_project_bundle(spec=asm_c_bad, storyboard=sb_c_base, mode="template")
+        _check(p_cnt, r_cb1["valid"] is False and any("cannot use static source_type" in e for e in r_cb1["errors"]), f"Static card in causal segment must fail: {r_cb1}")
+        asm_c_bad2 = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
+        asm_c_bad2["segments"][0]["motion_mode"] = "static_pan_zoom"
+        r_cb2 = postprod_kit.validate_project_bundle(spec=asm_c_bad2, storyboard=sb_c_base, mode="template")
+        _check(p_cnt, r_cb2["valid"] is False and any("static pan/zoom" in e for e in r_cb2["errors"]), f"static_pan_zoom in causal segment must fail: {r_cb2}")
+
+        with tempfile.TemporaryDirectory() as c_dir_s:
+            c_dir = Path(c_dir_s)
+            from PIL import Image as _PILImg
+            base_np = _make_rich_scene(320, 180, 0, seed=77)
+            base_pil = _PILImg.fromarray(base_np)
+            zoom_only_frs = []
+            zoom_plus_action_frs = []
+            for fi in range(60):
+                sc = 1.0 + 0.09 * (fi / 59.0)
+                cw_z, ch_z = int(round(180 / sc)), int(round(320 / sc))
+                x0_z, y0_z = (180 - cw_z) // 2, (320 - ch_z) // 2
+                z_im = base_pil.crop((x0_z, y0_z, x0_z + cw_z, y0_z + ch_z)).resize((180, 320), _PILImg.Resampling.BILINEAR)
+                arr_z = np.asarray(z_im, dtype=np.uint8)
+                zoom_only_frs.append(arr_z)
+                arr_act = arr_z.copy()
+                yy0 = 90 + int(fi * 1.6)
+                arr_act[yy0 : yy0 + 44, 55:125] = np.array([235, 45, 45], dtype=np.uint8)
+                zoom_plus_action_frs.append(arr_act)
+            p_f1_only = c_dir / "f1_zoom_only.mp4"
+            p_f1_act = c_dir / "f1_zoom_plus_action.mp4"
+            _write_fp_mp4(p_f1_only, zoom_only_frs, fps=24)
+            _write_fp_mp4(p_f1_act, zoom_plus_action_frs, fps=24)
+            r_f1, rc_f1 = postprod_kit.triage_clip(p_f1_only, c_dir / "f1.png", proof_mode="causal")
+            r_f1a, rc_f1a = postprod_kit.triage_clip(p_f1_act, c_dir / "f1a.png", proof_mode="causal")
+            _check(
+                p_cnt,
+                rc_f1 == 0
+                and r_f1.get("f1_static_pan_zoom", {}).get("suspected") is True
+                and any(a.get("kind") == "static_pan_zoom_suspected" for a in r_f1.get("anomalies", []))
+                and r_f1["verdict"] != "RETAKE_OR_DROP",
+                f"F1 static pan/zoom on causal clip must flag advisory anomaly without blind hard-drop: {r_f1}",
+            )
+            _check(
+                p_cnt,
+                rc_f1a == 0 and r_f1a.get("f1_static_pan_zoom", {}).get("suspected") is False,
+                f"Real camera push-in with independent workpiece motion must NOT trigger F1 false positive: {r_f1a}",
+            )
+
+            # Causal review-sheet + hash-bound anti-bypass review-gate
+            p_cfin = c_dir / "final_causal.mp4"
+            c_frs = [_make_rich_scene(320, 180, fi, seed=91) for fi in range(132)]
+            _write_fp_mp4(p_cfin, c_frs, fps=24)
+            sb_fp = c_dir / "storyboard.json"
+            asm_fp = c_dir / "assembly_spec.json"
+            sb_fp.write_text(json.dumps(sb_c_base, indent=2), encoding="utf-8")
+            asm_fp.write_text(TEMPLATE_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+            rs_c_dir = c_dir / "rs_causal"
+            r_rsc, rc_rsc = postprod_kit.generate_review_sheets(p_cfin, rs_c_dir, interval_s=1.0, spec_path=asm_fp, storyboard_path=sb_fp)
+            _check(
+                p_cnt,
+                rc_rsc == 0
+                and r_rsc.get("causal_page_count", 0) >= 1
+                and r_rsc.get("required_causal_seg_ids") == ["SEG_01"]
+                and r_rsc.get("display_seg_ids") == ["SEG_02"]
+                and (rs_c_dir / "causal_page_001.png").is_file(),
+                f"Causal review-sheet generation failed: {r_rsc}",
+            )
+            c_man = json.loads((rs_c_dir / "review_sheet_manifest.json").read_text(encoding="utf-8"))
+            c_fsha = c_man["final_video"]["sha256"]
+            c_msha = r_rsc["manifest_sha256"]
+            good_proof = {
+                "SEG_01": {
+                    "before": {"t_s": 0.1, "observed": "Stand lies folded flat on desk"},
+                    "action": {"t_s": 1.0, "observed": "Hand lifts arm around single pivot rivet"},
+                    "result": {"t_s": 2.0, "observed": "Stand opens upright into locked triangle"},
+                    "end_state": {"t_s": 2.4, "observed": "Stand rests flush with rivet intact"},
+                    "effect_verified": "PASS",
+                    "physics_plausible": "PASS",
+                    "component_integrity": "PASS",
+                    "copy_grounded": "PASS",
+                }
+            }
+            base_ca = {"verdict": "APPROVE", "score_100": 95, "p0_count": 0, "p1_count": 0, "reviewer_model": "deepseek-v4", "final_mp4_sha256": c_fsha, "manifest_sha256": c_msha, "causal_proofs": good_proof, "display_audit": {"checked_seg_ids": ["SEG_02"], "mislabeled_causal_seg_ids": []}}
+            base_cb = {"verdict": "APPROVE", "score_100": 94, "p0_count": 0, "p1_count": 0, "reviewer_model": "qwen-3-vl", "final_mp4_sha256": c_fsha, "manifest_sha256": c_msha, "causal_proofs": good_proof, "display_audit": {"checked_seg_ids": ["SEG_02"], "mislabeled_causal_seg_ids": []}}
+            rg_ok, rc_ok = postprod_kit.evaluate_review_gate(base_ca, critic_b=base_cb, builder_family="gpt-5", review_manifest=c_man, final_mp4_sha256=c_fsha, manifest_sha256=c_msha)
+            _check(p_cnt, rc_ok == 0 and rg_ok["approved"] is True and rg_ok["action"] == "FINAL_APPROVE", f"Valid dual causal review must approve: {rg_ok}")
+            rg_swp, rc_swp = postprod_kit.evaluate_review_gate(base_ca, critic_b=base_cb, builder_family="gpt-5", review_manifest=c_man, final_mp4_sha256="0" * 64)
+            _check(p_cnt, rc_swp == 1 and rg_swp["action"] == "MANIFEST_FINAL_HASH_MISMATCH", f"Swapped final MP4 hash must block: {rg_swp}")
+            ca_bad_hash = copy.deepcopy(base_ca); ca_bad_hash["final_mp4_sha256"] = "deadbeef"
+            rg_bh, rc_bh = postprod_kit.evaluate_review_gate(ca_bad_hash, builder_family="gpt-5", review_manifest=c_man)
+            _check(p_cnt, rc_bh == 1 and any("CAUSAL_HASH_MISMATCH" in r for r in rg_bh["reasons"]), f"Wrong critic hash must block: {rg_bh}")
+            ca_miss = copy.deepcopy(base_ca); ca_miss["causal_proofs"] = {}
+            rg_ms, rc_ms = postprod_kit.evaluate_review_gate(ca_miss, builder_family="gpt-5", review_manifest=c_man)
+            _check(p_cnt, rc_ms == 1 and any("CAUSAL_PROOF_MISSING" in r for r in rg_ms["reasons"]), f"Missing causal_proofs must block: {rg_ms}")
+            ca_trim = copy.deepcopy(base_ca); ca_trim["causal_proofs"]["SEG_01"]["result"]["t_s"] = 0.1
+            rg_tr, rc_tr = postprod_kit.evaluate_review_gate(ca_trim, builder_family="gpt-5", review_manifest=c_man)
+            _check(p_cnt, rc_tr == 1 and any("CAUSAL_CHRONOLOGY_ERROR" in r or "CAUSAL_RESULT_NOT_PROVEN" in r for r in rg_tr["reasons"]), f"Trimmed/non-advancing result timestamp must block: {rg_tr}")
+            ca_ovr = copy.deepcopy(base_ca); ca_ovr["score_100"] = 98; ca_ovr["causal_proofs"]["SEG_01"]["effect_verified"] = "FAIL"
+            rg_ov, rc_ov = postprod_kit.evaluate_review_gate(ca_ovr, builder_family="gpt-5", review_manifest=c_man)
+            _check(p_cnt, rc_ov == 1 and rg_ov["approved"] is False and any("CAUSAL_PROOF_FAILED" in r for r in rg_ov["reasons"]), f"Causal sub-verdict FAIL must override 98/100 APPROVE: {rg_ov}")
+            ca_occ = copy.deepcopy(base_ca); ca_occ["causal_proofs"]["SEG_01"]["physics_plausible"] = "OCCLUDED"
+            rg_oc, rc_oc = postprod_kit.evaluate_review_gate(ca_occ, builder_family="gpt-5", review_manifest=c_man)
+            _check(p_cnt, rc_oc == 1 and rg_oc["action"] == "HUMAN_REVIEW_REQUIRED", f"OCCLUDED sub-verdict must escalate to HUMAN_REVIEW_REQUIRED: {rg_oc}")
+            ca_mis = copy.deepcopy(base_ca); ca_mis["display_audit"]["mislabeled_causal_seg_ids"] = ["SEG_02"]
+            rg_ml, rc_ml = postprod_kit.evaluate_review_gate(ca_mis, builder_family="gpt-5", review_manifest=c_man)
+            _check(p_cnt, rc_ml == 1 and any("MISLABELED_CAUSAL_SEGMENT" in r for r in rg_ml["reasons"]), f"Mislabeled display segment must block: {rg_ml}")
+            ca_nda = copy.deepcopy(base_ca); ca_nda.pop("display_audit")
+            rg_nd, rc_nd = postprod_kit.evaluate_review_gate(ca_nda, builder_family="gpt-5", review_manifest=c_man)
+            _check(p_cnt, rc_nd == 1 and any("DISPLAY_AUDIT_INCOMPLETE" in r for r in rg_nd["reasons"]), f"Missing display_audit must block: {rg_nd}")
+
     counters["passed"] += p_cnt[0]
     print(f"  PASS: Suite B ({p_cnt[0]} media & boundary assertions verified).")
 

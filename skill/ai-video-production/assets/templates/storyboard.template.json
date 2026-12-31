@@ -1,84 +1,89 @@
 {
-  "schema_version": "1.1", "video_id": "V01_product_demo_9x16", "archetype_or_format": "ugc-ecom-9x16",
-  "aspect_ratio": "9:16", "target_resolution": "1080x1920", "target_fps": 24, "target_duration_s": 5.5,
-  "audio_mode": "vo_plus_bgm", "primary_video_model": "auto_from_provider_config", "single_model_lock": true,
-  "upscale_plan": {"mode": "native_720p_or_768P", "post_cut_upscale_target": null, "approved_native_hd_override": false},
+  "schema_version": "1.1",
+  "video_id": "V01_product_demo_9x16",
+  "archetype_or_format": "ugc-ecom-9x16",
+  "aspect_ratio": "9:16",
+  "target_resolution": "1080x1920",
+  "target_fps": 24,
+  "target_duration_s": 5.5,
+  "audio_mode": "vo_plus_bgm",
+  "primary_video_model": "auto_from_provider_config",
+  "single_model_lock": true,
+  "upscale_plan": {"mode":"native_720p_or_768P","post_cut_upscale_target":null,"approved_native_hd_override":false},
   "primary_goal": "Demo one-hand folding mechanism and drive click-through",
   "featured_items": ["SKU_01"],
-  "sourcing_verification": {
-    "mode": "direct_brand_or_store",
-    "items": [{"item_id": "SKU_01", "verified_product_source_url": "", "overseas_hot_source_url": "", "same_item_visual_match_verified": false, "same_item_match_features": [], "verified_at": ""}]
-  },
+  "sourcing_verification": {"mode":"direct_brand_or_store","items":[{"item_id":"SKU_01","verified_product_source_url":"","overseas_hot_source_url":"","same_item_visual_match_verified":false,"same_item_match_features":[],"verified_at":""}]},
   "market_context": {
-    "target_country": "US", "target_platform": "tiktok_us", "language_locale": "en-US",
+    "target_country": "US",
+    "target_platform": "tiktok_us",
+    "language_locale": "en-US",
     "cultural_and_custom_notes": ["US desk; 120V/USB-C"],
     "idiomatic_tone": "US UGC; 0-3s hook, USD/Imperial, <=145 WPM",
-    "seasonal_or_calendar_window": "evergreen", "trend_hook_strategy": "evergreen_core",
-    "holiday_or_seasonal_hook": "Evergreen desk setup", "local_meme_or_slang": ["desk setup staple"],
+    "seasonal_or_calendar_window": "evergreen",
+    "trend_hook_strategy": "evergreen_core",
+    "holiday_or_seasonal_hook": "Evergreen desk setup",
+    "local_meme_or_slang": ["desk setup staple"],
     "cultural_setting_details": "US oak desk; LHD; 120V/USB-C; Imperial; USD $",
-    "bgm_cultural_fit": "Clean lo-fi instrumental; no seasonal jingles", "ad_disclosure_tag": "#ad",
-    "taboo_checklist": ["no expired holiday claims", "single unit system", "upfront #ad"]
+    "bgm_cultural_fit": "Clean lo-fi instrumental; no seasonal jingles",
+    "ad_disclosure_tag": "#ad",
+    "taboo_checklist": ["no expired holiday claims","single unit system","upfront #ad"]
   },
   "benchmark_template": {
-    "status": "draft", "track": "product_viral_benchmark",
-    "pre_shoot_locked": false, "heat_verified": false, "cold_sku_swap_candidate": false,
-    "search_pool": ["tiktok", "instagram_reels", "facebook_reels", "youtube_shorts", "douyin", "xiaohongshu"],
-    "match_tier": "exact_same_sku", "source_platform": "tiktok", "source_url": "",
-    "engagement_metrics": {"views": null, "likes": null, "comments": null, "published_at": null},
+    "status": "draft",
+    "track": "product_viral_benchmark",
+    "pre_shoot_locked": false,
+    "heat_verified": false,
+    "cold_sku_swap_candidate": false,
+    "search_pool": ["tiktok","instagram_reels","facebook_reels","youtube_shorts","douyin","xiaohongshu"],
+    "match_tier": "exact_same_sku",
+    "source_platform": "tiktok",
+    "source_url": "",
+    "engagement_metrics": {"views":null,"likes":null,"comments":null,"published_at":null},
     "normalized_video_path": "assets/benchmarks/V01_product_demo_9x16/bench_norm.mp4",
-    "hook_pattern": "", "detected_cuts_s": [], "action_chain": [], "comment_pain_points": [],
-    "localization_required": false, "suitability_status": "PENDING"
+    "hook_pattern": "",
+    "detected_cuts_s": [],
+    "action_chain": [],
+    "comment_pain_points": [],
+    "localization_required": false,
+    "suitability_status": "PENDING"
   },
-  "lighting_anchor": {"style_track": "ugc_real_phone", "environment": "5600K overhead desk LED, natural shadows", "anchor_keyframe_id": "K01_closed_hero"},
+  "lighting_anchor": {"style_track":"ugc_real_phone","environment":"5600K overhead desk LED, natural shadows","anchor_keyframe_id":"K01_closed_hero"},
   "voiceover": {
-    "enabled": true, "capability": "audio.tts", "provider": "auto", "model": "elevenlabs_v4", "voice_id": "locked_series_voice_01",
+    "enabled": true,
+    "capability": "audio.tts",
+    "provider": "auto",
+    "model": "elevenlabs_v4",
+    "voice_id": "locked_series_voice_01",
     "script": "Skip bulky desk stands. Watch this hinge unfold upright smoothly.",
-    "char_count": 65, "word_count": 10, "available_vo_s": 4.8, "actual_tts_s": null, "max_wpm": 145, "est_cost": 0.03
+    "char_count": 65,
+    "word_count": 10,
+    "available_vo_s": 4.8,
+    "actual_tts_s": null,
+    "max_wpm": 145,
+    "est_cost": 0.03
   },
   "bgm": {
-    "enabled": true, "capability": "audio.bgm_sfx", "provider": "auto", "model": "suno_v6_instrumental_or_cc0",
-    "style": "clean lo-fi beat, 102 BPM, instrumental", "negative_tags": "vocals, singing, distortion",
-    "cultural_fit": "clean_lo_fi_us_3c_desk", "batch_allocation_id": "BGM_BATCH_001_UNIQUE",
-    "intro_skip_s": 4.0, "seasonal_safe": true, "est_cost": 0.06
+    "enabled": true,
+    "capability": "audio.bgm_sfx",
+    "provider": "auto",
+    "model": "suno_v6_instrumental_or_cc0",
+    "style": "clean lo-fi beat, 102 BPM, instrumental",
+    "negative_tags": "vocals, singing, distortion",
+    "cultural_fit": "clean_lo_fi_us_3c_desk",
+    "batch_allocation_id": "BGM_BATCH_001_UNIQUE",
+    "intro_skip_s": 4.0,
+    "seasonal_safe": true,
+    "est_cost": 0.06
   },
   "keyframes": [
-    {
-      "id": "K01_closed_hero", "role": "anchor_and_first_frame", "capability": "image.realism_reflock",
-      "preferred_model": "auto_from_provider_config", "fallback_models": ["nano_banana_3", "seedream_4_5"],
-      "resolution": "1K", "refs": ["assets/refs/SKU_01/03_folded_flat.jpg", "assets/refs/SKU_01/04_retail_box.jpg"],
-      "prompt": "Raw handheld smartphone POV over oak desk. Matte slate folding stand lies CLOSED flat beside matte white 'BRAND' box; right hand hovers 6cm above hinge. 5600K overhead LED, dark contact shadows, ambient occlusion.",
-      "gate1_static_check": "Closed flat, 1 rivet, 'BRAND' legible at 2x, 0 knockoffs, 5600K.", "est_cost": 0.0
-    },
-    {
-      "id": "K01_open_last", "role": "last_frame_for_fl2v", "capability": "image.realism_reflock",
-      "preferred_model": "auto_from_provider_config", "fallback_models": ["nano_banana_3", "seedream_4_5"],
-      "resolution": "1K", "refs": ["@keyframe:K01_closed_hero", "assets/refs/SKU_01/02_open_angle.jpg"],
-      "prompt": "Exact same handheld camera and 5600K light as image 1. Same oak desk and box; right hand holds matte slate stand unfolded upright into open triangle with single circular pivot rivet and grey silicone pads, dark contact shadows.",
-      "gate1_static_check": "Identical desk/box to K01, 1 rivet, 2 arms, 1 hand, 2x logo legible.", "est_cost": 0.0
-    }
+    {"id":"K01_closed_hero","role":"anchor_and_first_frame","capability":"image.realism_reflock","preferred_model":"auto_from_provider_config","fallback_models":["nano_banana_3","seedream_4_5"],"resolution":"1K","refs":["assets/refs/SKU_01/03_folded_flat.jpg","assets/refs/SKU_01/04_retail_box.jpg"],"prompt":"Raw handheld smartphone POV over oak desk. Matte slate folding stand lies CLOSED flat beside matte white 'BRAND' box; right hand hovers 6cm above hinge. 5600K overhead LED, dark contact shadows, ambient occlusion.","gate1_static_check":"Closed flat, 1 rivet, 'BRAND' legible at 2x, 0 knockoffs, 5600K.","est_cost":0.0},
+    {"id":"K01_open_last","role":"last_frame_for_fl2v","capability":"image.realism_reflock","preferred_model":"auto_from_provider_config","fallback_models":["nano_banana_3","seedream_4_5"],"resolution":"1K","refs":["@keyframe:K01_closed_hero","assets/refs/SKU_01/02_open_angle.jpg"],"prompt":"Exact same handheld camera and 5600K light as image 1. Same oak desk and box; right hand holds matte slate stand unfolded upright into open triangle with single circular pivot rivet and grey silicone pads, dark contact shadows.","gate1_static_check":"Identical desk/box to K01, 1 rivet, 2 arms, 1 hand, 2x logo legible.","est_cost":0.0}
   ],
   "videos": [
-    {
-      "id": "V01_unfold_fl2v", "stage_role": "Hook + mechanical proof", "capability": "video.fl2v_physics",
-      "preferred_model": "auto_from_provider_config", "fallback_models": ["kling_4_0_keyframe", "minimax_h3", "veo_3_1_lite_fl2v"],
-      "resolution": "720p", "duration_s": 4, "first_frame": "K01_closed_hero", "last_frame": "K01_open_last",
-      "generate_audio": false, "unidirectional_action": true,
-      "state_delta": "stand_folded_flat -> stand_open_triangle_locked",
-      "clip_f0_vs_kf_verified": false,
-      "prompt": "Continuous take keeping frame 1 desk, box, and stand unchanged: 0-2s right hand unfolds two parallel arms around single silver rivet; 2-4s stand settles on desk with steady contact shadow. 5600K light.",
-      "fallback_prompt": "Continuous handheld desk shot: 0-2s right hand unfolds matte slate stand around single pivot rivet; 2-4s stand rests on oak desk with locked perspective.",
-      "veo_use_fallback_prompt": true, "est_cost": 0.16
-    }
+    {"id":"V01_unfold_fl2v","stage_role":"Hook + mechanical proof","proof_mode":"causal","action":"Right hand unfolds folding stand upright around single silver pivot rivet","state_delta":"stand_folded_flat -> stand_open_triangle_locked","invariants":["single silver pivot rivet preserved","two parallel support arms intact","stand rests flush on oak desk"],"capability":"video.fl2v_physics","preferred_model":"auto_from_provider_config","fallback_models":["kling_4_0_keyframe","minimax_h3","veo_3_1_lite_fl2v"],"resolution":"720p","duration_s":4,"first_frame":"K01_closed_hero","last_frame":"K01_open_last","generate_audio":false,"unidirectional_action":true,"clip_f0_vs_kf_verified":false,"prompt":"Continuous take keeping frame 1 desk, box, and stand unchanged: 0-2s right hand unfolds two parallel arms around single silver rivet; 2-4s stand settles on desk with steady contact shadow. 5600K light.","fallback_prompt":"Continuous handheld desk shot: 0-2s right hand unfolds matte slate stand around single pivot rivet; 2-4s stand rests on oak desk with locked perspective.","veo_use_fallback_prompt":true,"est_cost":0.16}
   ],
   "web_clips": [
-    {
-      "id": "W01_site_browse", "src": "assets/web_recordings/R01_site_browse_1080x1920.mp4",
-      "qa_strip": "assets/web_recordings/_qa_frames/R01_qa.jpg", "three_way_parity_verified": false,
-      "slices": [{"slice_id": "W01_a", "in_s": 0.4, "dur_s": 3.0, "note": "Scroll to SKU card; verify SKU/flag/currency"}]
-    }
+    {"id":"W01_site_browse","src":"assets/web_recordings/R01_site_browse_1080x1920.mp4","qa_strip":"assets/web_recordings/_qa_frames/R01_qa.jpg","three_way_parity_verified":false,"slices":[{"slice_id":"W01_a","in_s":0.4,"dur_s":3.0,"note":"Scroll to SKU card; verify SKU/flag/currency"}]}
   ],
-  "budget_summary": {
-    "currency": "USD", "image_est": 0.0, "video_est": 0.16, "audio_est": 0.09, "total_est": 0.25, "cap_limit": 0.30,
-    "pricing_basis_note": "Per-shot min billable duration; add V2A/upscale before approval.", "status": "draft"
-  }
+  "budget_summary": {"currency":"USD","image_est":0.0,"video_est":0.16,"audio_est":0.09,"total_est":0.25,"cap_limit":0.3,"pricing_basis_note":"Per-shot min billable duration; add V2A/upscale before approval.","status":"draft"}
 }

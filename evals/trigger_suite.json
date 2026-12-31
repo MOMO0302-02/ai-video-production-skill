@@ -327,7 +327,6 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/chorus-cut-ducking-and-qa.md",
       "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
@@ -363,7 +362,7 @@
       "SKILL.md",
       "references/workflow-and-gates.md",
       "references/qa-and-delivery.md",
-      "references/chorus-cut-ducking-and-qa.md"
+      "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
       "双发共享 hero_refs 各自验审",
@@ -451,7 +450,7 @@
     "anchor_refs": [
       "SKILL.md",
       "references/localization-cn-and-global.md",
-      "references/chorus-cut-ducking-and-qa.md"
+      "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
       "7 维本地化",
@@ -671,8 +670,7 @@
     ],
     "anchor_refs": [
       "SKILL.md",
-      "references/anti-repeat-and-cooldown.md",
-      "references/chorus-cut-ducking-and-qa.md"
+      "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
       "私域探针与账本对账",
@@ -701,7 +699,7 @@
       "SKILL.md",
       "references/qa-and-postprod.md",
       "references/qa-and-delivery.md",
-      "references/chorus-cut-ducking-and-qa.md"
+      "references/anti-repeat-and-cooldown.md"
     ],
     "must_include_concepts": [
       "1 私域 + 1 公域协同",

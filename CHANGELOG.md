@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 **English** · [简体中文](CHANGELOG_CN.md)
 
+## [0.13.0-beta] - 2026-12-31
+
+### Added
+- **4-Layer Physical-Causality & Anti-Dry-Spin QA Gate (`scripts/postprod_kit.py`, `references/craft-realism-and-physics.md`, `references/qa-and-postprod.md`, `references/workflow-and-gates.md`, `assets/templates/storyboard.template.json`)**:
+  - **Layer 1 Contract Lock (`plan`)**: Enforces explicit `proof_mode: "causal" | "display"` (required in `project` mode, never defaulting to `display`), `action`, `state_delta` (`before -> after`), and `invariants` on causal shots; blocks `display` shots carrying `->` `state_delta` and blocks `still_card` / `static_pan_zoom` / `ken_burns` on causal segments.
+  - **Layer 2 Caption-Free Physics Triage (`clip-triage --storyboard --video-id`)**: Renders `START / MID / END` + `2x` active-region contact crops on top of the filmstrip for pre-copy physics checks, plus a lightweight advisory-only affine static-pan/zoom detector (`_detect_f1_affine_static_pan_zoom`) without fragile pixel-diff hard gates.
+  - **Layer 3 Hash-Bound Causal Proof Sheets (`review-sheet --spec --storyboard`)**: Generates per-segment `causal_page_*.png` (`START/MID/END` + `2x` crops + `0.2s` filmstrip + action/delta/captions) and writes SHA-256-bound `causal_evidence_manifest` into `review_sheet_manifest.json`.
+  - **Layer 4 Anti-Bypass Blind Gate (`review-gate --review-manifest --final`)**: Verifies live MP4 & manifest SHA-256 hashes, enforces monotonic in-range `before/action/result/end_state` observations and 4 sub-verdicts (`effect_verified`, `physics_plausible`, `component_integrity`, `copy_grounded`) that override `>=90` overall scores, routes `OCCLUDED` to `HUMAN_REVIEW_REQUIRED`, and checks `display_audit` (`checked_seg_ids`, `mislabeled_causal_seg_ids`) to block mislabeled action shots.
+
+### Changed
+- **BGM Reference Consolidation & Template/Rule Slim-Down (`11 → 10` Manuals, `22 → 21` Distributable Files)**: Merged BGM cutting/ducking/mastering QA into [references/anti-repeat-and-cooldown.md](skill/ai-video-production/references/anti-repeat-and-cooldown.md) and removed redundant `references/chorus-cut-ducking-and-qa.md`, compacted all `7` JSON templates (`23.0 KB → 21.5 KB`, `-6.4%`), tightened Skill Markdown (`41.0 KB → 38.7 KB`, `-5.7%` net after adding the 4-layer causal rules; [SKILL.md](skill/ai-video-production/SKILL.md) at `38` lines / `~1,039` tokens), and updated [evals/trigger_suite.json](evals/trigger_suite.json) & [tools/validate_skill.py](tools/validate_skill.py) allowlists.
+- **Expanded Regression Suite & Empirical Validation**: Added Section 14 causal-gate & anti-bypass tests in [tools/test_postprod.py](tools/test_postprod.py), bringing strict local tests to **`1,161/1,161` passing** (`test_postprod.py`: `845`, `test_image_qa.py`: `284`, `test_bgm_skill.py`: `32`, `0` skipped); empirically validated across negative dry-spin/vanishing-part clips (`4/4` cross-family blind rejects, `7/7` anti-bypass CLI blocks), positive end-to-end local video builds, and a 27-video historical blind regression (`0%` false-positive rate across good videos and apparel controls, `100%` precision on genuine fake-action clips).
+
 ## [0.12.0-beta] - 2026-12-30
 
 ### Added

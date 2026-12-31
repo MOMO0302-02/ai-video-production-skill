@@ -4,6 +4,19 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
+## [0.13.0-beta] - 2026-12-31
+
+### 新增（Added）
+- **四层物理因果与防假动作/防空转质检门禁（`scripts/postprod_kit.py`、`references/craft-realism-and-physics.md`、`references/qa-and-postprod.md`、`references/workflow-and-gates.md`、`assets/templates/storyboard.template.json`）**：
+  - **第一层合约硬锁（`plan`）**：强制标注 `proof_mode: "causal" | "display"`（`project` 模式必填且不默认 `display`），`causal` 镜头必填 `action`、`state_delta`（`before -> after`）与 `invariants`；拦截 `display` 镜头夹带 `->` 效果宣称，并禁止对因果动作段使用 `still_card` / `static_pan_zoom` / `ken_burns`。
+  - **第二层无字幕先验物理抽检（`clip-triage --storyboard --video-id`）**：在审片条顶部渲染 `START / MID / END` 与 `2×` 活性接触区局部放大图供定稿文案前核验真实动作，并附带轻量级仅提示仿射静图推近检测（`_detect_f1_affine_static_pan_zoom`），不设易误杀的像素差硬闸。
+  - **第三层哈希绑定因果审片页（`review-sheet --spec --storyboard`）**：逐段生成 `causal_page_*.png`（`START/MID/END` + `2×` 放大 + `0.2s` 连续条 + 动作/变化/字幕对照），并在 `review_sheet_manifest.json` 写入绑定成片与清单 SHA-256 的 `causal_evidence_manifest`。
+  - **第四层防绕过盲审闸（`review-gate --review-manifest --final`）**：校验成片与清单实时 SHA-256，强制逐段提交时间单调且落区间内的 `before/action/result/end_state` 实证与 4 项子判定（`effect_verified`、`physics_plausible`、`component_integrity`、`copy_grounded`），任一 `FAIL` 直接覆盖 `>=90` 总分，`OCCLUDED` 强制转 `HUMAN_REVIEW_REQUIRED`，并校验 `display_audit` 防止把假动作伪装成展示镜绕过。
+
+### 变更（Changed）
+- **配乐手册二合一瘦身与模板精简（参考卡 `11 → 10` 份，可分发文件 `22 → 21` 个）**：将副歌切点、人声闪避与母带质检合并入 [references/anti-repeat-and-cooldown.md](skill/ai-video-production/references/anti-repeat-and-cooldown.md) 并删除冗余的 `references/chorus-cut-ducking-and-qa.md`，7 份 JSON 模板进一步压实（`23.0 KB → 21.5 KB`，`-6.4%`），在新增四层因果规则后文档总净体量仍较上版下降（`41.0 KB → 38.7 KB`，`-5.7%`，[SKILL.md](skill/ai-video-production/SKILL.md) 仅 `38` 行 / `~1,039` tokens），同步更新 [evals/trigger_suite.json](evals/trigger_suite.json) 与 [tools/validate_skill.py](tools/validate_skill.py) 白名单。
+- **回归单测扩容与多维实测闭环**：在 [tools/test_postprod.py](tools/test_postprod.py) 新增 Section 14 因果门禁与防绕过单测，本地严测提升至 **`1,161/1,161` 全过**（视频 `845` + 静图 `284` + 配乐 `32`，`0` 跳过）；完成反样本空转/丢件拦截实测（跨模型盲审 `4/4` 全拒、防绕过 CLI `7/7` 全拦）、正样本本地零成本实测成片闭环，以及 27 条历史成片脱敏盲测回归（好片与服装对照 `0%` 误杀，真假动作老片 `100%` 精准拦截）。
+
 ## [0.12.0-beta] - 2026-12-30
 
 ### 新增（Added）
