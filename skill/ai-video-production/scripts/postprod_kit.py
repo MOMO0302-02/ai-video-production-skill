@@ -5402,7 +5402,7 @@ def _validate_causal_proofs_for_critic(obj: dict[str, Any], manifest: dict[str, 
     return hard_reasons, human_reasons
 
 
-def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict[str, Any] | list[Any] | None = None, builder_family: str | None = None, critic_a_family: str | None = None, critic_b_family: str | None = None, min_score: float = 90.0, rid: str | None = None, family_aliases: dict[str, str] | None = None, layer1_failed: bool = False, review_manifest: dict[str, Any] | None = None, final_mp4_sha256: str | None = None, manifest_sha256: str | None = None) -> tuple[dict[str, Any], int]:
+def evaluate_review_gate(critic_a: dict[str, Any] | list[Any], *, critic_b: dict[str, Any] | list[Any] | None = None, builder_family: str | None = None, critic_a_family: str | None = None, critic_b_family: str | None = None, min_score: float = 80.0, rid: str | None = None, family_aliases: dict[str, str] | None = None, layer1_failed: bool = False, review_manifest: dict[str, Any] | None = None, final_mp4_sha256: str | None = None, manifest_sha256: str | None = None) -> tuple[dict[str, Any], int]:
     """Zero-cost L1 sequential short-circuit and 3-way cross-model-family mutual-exclusion gate."""
     l1_note = "Any Critic A/B APPROVE is invalid if Layer 1 mechanical probes (probe/probe-pacing/mix-check) failed."
     a_obj, a_err = _unwrap_review_payload(critic_a, rid)
@@ -5736,7 +5736,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rg.add_argument("--review-manifest", default=None, help="Optional review_sheet_manifest.json enforcing per-segment causal_proofs, display_audit, and hash binding.")
     p_rg.add_argument("--final", default=None, help="Optional final MP4 path to verify live SHA-256 matches review_manifest.")
     p_rg.add_argument("--layer1-failed", action="store_true", help="Flag that Layer 1 mechanical probes (probe/probe-pacing/mix-check) failed, invalidating all prior approvals.")
-    p_rg.add_argument("--min-score", type=float, default=90.0); p_rg.add_argument("--rid", "--key", dest="rid", default=None)
+    p_rg.add_argument("--min-score", type=float, default=80.0); p_rg.add_argument("--rid", "--key", dest="rid", default=None)
     p_rg.add_argument("--json", action="store_true"); p_rg.set_defaults(func=cmd_review_gate)
     return parser
 

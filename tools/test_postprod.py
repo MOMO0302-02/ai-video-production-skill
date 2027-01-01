@@ -3568,6 +3568,19 @@ def run_suite_b(counters: dict[str, int]) -> None:
         _check(p_cnt, rc_b_dup == 1 and rg_b_dup["action"] == "SAME_FAMILY_VIOLATION", f"Same family builder/critic_b must fail: {rg_b_dup}")
         rg_fin, rc_fin = postprod_kit.evaluate_review_gate({"EP01": rev_a_pass}, critic_b=[{"rid": "EP01", **rev_b_pass}], builder_family="gpt-5", rid="EP01")
         _check(p_cnt, rc_fin == 0 and rg_fin["approved"] is True and rg_fin["action"] == "FINAL_APPROVE", f"3-way distinct FINAL_APPROVE with RID unwrap failed: {rg_fin}")
+        # 80-point default floor boundary checks (80.0 + minor passes; 79.9 / P0 / P1 short-circuit reject)
+        rev_a_80 = {"verdict": "APPROVE", "score_100": 80.0, "p0_issues": [], "p1_issues": [], "minor_notes": ["AI macro texture micro-variance"], "reviewer_family": "deepseek"}
+        rev_b_80 = {"verdict": "APPROVE", "score_100": 80.0, "p0_issues": [], "p1_issues": [], "minor_notes": ["hardware bevel tolerance"], "reviewer_family": "qwen"}
+        rg_80_a, rc_80_a = postprod_kit.evaluate_review_gate(rev_a_80, builder_family="gpt-5")
+        _check(p_cnt, rc_80_a == 0 and rg_80_a["action"] == "PROCEED_TO_SECOND_REVIEWER" and rg_80_a["run_second_reviewer"] is True, f"80.0 floor with minor_notes must proceed to Critic B: {rg_80_a}")
+        rg_80_ab, rc_80_ab = postprod_kit.evaluate_review_gate(rev_a_80, critic_b=rev_b_80, builder_family="gpt-5")
+        _check(p_cnt, rc_80_ab == 0 and rg_80_ab["approved"] is True and rg_80_ab["action"] == "FINAL_APPROVE", f"80.0 dual review with minor_notes must FINAL_APPROVE: {rg_80_ab}")
+        rg_79, rc_79 = postprod_kit.evaluate_review_gate({**rev_a_80, "score_100": 79.9}, builder_family="gpt-5")
+        _check(p_cnt, rc_79 == 1 and rg_79["approved"] is False and rg_79["action"] == "SHORT_CIRCUIT_REJECT" and rg_79["saved_second_review"] is True and any("min_score=80.0" in r for r in rg_79["reasons"]), f"79.9 score must short-circuit reject under 80.0 floor: {rg_79}")
+        rg_p0_hi, rc_p0_hi = postprod_kit.evaluate_review_gate({**rev_a_80, "score_100": 95.0, "p0_issues": ["extra finger"]}, builder_family="gpt-5")
+        _check(p_cnt, rc_p0_hi == 1 and rg_p0_hi["approved"] is False and rg_p0_hi["action"] == "SHORT_CIRCUIT_REJECT", f"P0 issue must reject even at score 95.0: {rg_p0_hi}")
+        rg_p1_85, rc_p1_85 = postprod_kit.evaluate_review_gate({**rev_a_80, "score_100": 85.0, "p1_issues": ["prop disappears mid-shot"]}, builder_family="gpt-5")
+        _check(p_cnt, rc_p1_85 == 1 and rg_p1_85["approved"] is False and rg_p1_85["action"] == "SHORT_CIRCUIT_REJECT", f"P1 issue must reject even at score 85.0: {rg_p1_85}")
         _check(
             p_cnt,
             postprod_kit.normalize_model_family("openrouter/vendor_x/acme-5.5") == postprod_kit.normalize_model_family("agy-tui/acme-pro-5.5") == "acme",

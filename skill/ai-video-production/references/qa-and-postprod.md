@@ -17,11 +17,14 @@
   有声片同步跑 `bgm_kit.py mix-check --audio <mp4> --stage post_aac`；`review-gate <critic_a.json> [--critic-b <b.json>] --builder-family <fam> [--layer1-failed]`（Layer 1 硬失败时既有 `APPROVE` 作废）。
 - **天然两阶段因果举证（一票否决总分）**：① **选材无字先审** `clip-triage <clip> --storyboard <sb> --video-id <id>`（`causal` 镜出始/中/终+`2×` 放大+`0.2s` 帧条与 F1 警示，早拦废片）；
   ② **成片带字终审** `review-sheet <final> --spec <a> --storyboard <sb> --out-dir <dir>` 置顶因果镜 `0.2s` 帧条并绑成片 SHA-256，经 `review-gate --review-manifest <manifest.json> --final <mp4>`
-  核验 `causal_proofs`（四阶段帧秒数单调在镜内+4 项判定）与 `display_audit`（防漏标）；任一失败或偷标即否决（覆盖 `>=90`），遮挡转 `HUMAN_REVIEW_REQUIRED`。
+  核验 `causal_proofs`（四阶段帧秒数单调在镜内+4 项判定）与 `display_audit`（防漏标）；任一失败或偷标即否决（覆盖 `>=80`），遮挡转 `HUMAN_REVIEW_REQUIRED`。
 - **L1/L2/L3 异构盲审**：只喂主题、`FORMAT NOTE`、实交文案与参考/审片证据经 `review-gate` 裁决：
-  - **L1** `Critic A` 异于 `Builder` 家族，`<90` 或 `p0/p1>0` 短接止损；双过需三方互斥（`minor_notes` 不拦 `>=90`）；**L2** 零上下文新会话+探针；**L3** 标 `HUMAN_REVIEW_REQUIRED`/`HUMAN_LISTENING_REQUIRED`；
-    动价/SKU/链/字/音/轴/尾卡/披露必差异复审重绑哈希。
-- **7 否决、节奏机检与 `>=90` 8 点**：7 否决=异款/假光融指/偏离对标/丑黑框/假音效死静音超峰/死链仿标/无 `0–3s` 钩或 `2–3` 镜慢环绕；
+  - **L1** `Critic A` 异于 `Builder` 家族，`<80` 或 `p0/p1>0` 短接止损；双过需三方互斥（`minor_notes`/AI 微距公差不拦 `>=80`）；**L2** 零上下文新会话+探针；
+    **L3** 标 `HUMAN_REVIEW_REQUIRED`/`HUMAN_LISTENING_REQUIRED`；动价/SKU/链/字/音/轴/尾卡/披露必差异复审重绑哈希。
+- **80 分实战标尺与分级**：面向手机端买家，`90–100` 精品可投流、`80–89` 合格可发片（均须 `0 P0 / 0 P1`）、`70–79` 需返修、`<70` 拦截打回；
+  **P0**（0 容忍一票否决）=货不对板/多指融指/假物理/虚假实测/乱码/黑边音画硬败；**P1**（70–79）=肉眼出戏的连续性断裂或字画矛盾；
+  **Minor**（不降到 80 下、不升格 P1）=AI 微距纹路深浅/密度轻微公差、小五金端帽/挂扣透视微差、合理跳切与文案微调。
+- **7 否决、节奏机检与 `>=80` 8 点**：7 否决=异款/假光融指/偏离对标/丑黑框/假音效死静音超峰/死链仿标/无 `0–3s` 钩或 `2–3` 镜慢环绕；
   `probe-pacing` 机检 `PACING_TOO_STATIC`/`SLOW_MOTION_PACING_ALERT`/`SHOT_TOO_LONG_DRAG`（单镜对标加 `--benchmark-single-take`）/`OPENING_HOOK_TOO_STATIC`；
   8 点=无跳变多手/返修 4 项一致/无过锐白闪/字不滞后/真独立对标/无禁词算术对/反 Ken Burns/`model_count==1` 且超分 `2×` 验字。
 
